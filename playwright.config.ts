@@ -1,16 +1,12 @@
-import { createHash } from "node:crypto";
 import { defineConfig, devices } from "@playwright/test";
+import { resolvePlaywrightTarget } from "./tests/playwright-target";
 
-// The suite always starts its own dev server, on a port worked out from this
-// worktree's absolute path: 3100 plus a hash of the path. Two worktrees get two
-// ports, so a run in one can never land on the other's `bun dev` on 3000 and
-// grade that worktree's pages against this branch. It never reuses a
-// server it finds: if the port is already taken, Playwright stops with
-// "already used" instead of testing whatever answers there. That includes your
-// own `bun dev`; stop it, or point PLAYWRIGHT_BASE_URL at it on purpose.
+// The suite starts its own dev server, `next dev -p <port>`, on a port picked
+// from where this checkout lives (tests/playwright-target.ts):
 //
-// The port is put in process.env so Playwright's worker processes, which load
-// this file again, read the same number rather than working it out afresh.
+// - In a factory ticket checkout, `.worktrees/T-NNN`, the port is 4000 + NNN,
+//   so two tickets in QA at once each test their own server.
+// - Anywhere else it is 3000, and a `bun dev` already running there is reused.
 //
 // It deliberately starts nothing when PLAYWRIGHT_BASE_URL is set: a run against
 // production must talk to production, and quietly booting a local Next beside
@@ -26,15 +22,11 @@ import { defineConfig, devices } from "@playwright/test";
 // the whole suite more than twice inside that window trips the limiter and
 // that one test fails with "Too many requests" — brute-force protection
 // working, not a regression. Wait out the window, or use
-// `--grep-invert "admin redirects"` while iterating on other tests.
-function worktreePort(dir: string): number {
-  return 3100 + (createHash("sha256").update(dir).digest().readUInt32BE(0) % 900);
-}
-
-process.env.PLAYWRIGHT_E2E_PORT ??= String(worktreePort(__dirname));
-const port = Number(process.env.PLAYWRIGHT_E2E_PORT);
-const ownServer = process.env.PLAYWRIGHT_BASE_URL === undefined;
-const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? `http://localhost:${port}`;
+// `--grep-invert "admin redirects"` while iterating on other tests. The count
+// is kept in Supabase, so every local server shares it; that is why the test
+// skips itself in a factory checkout, where two suites can run at once.
+const target = resolvePlaywrightTarget(__dirname, process.env);
+const { baseURL } = target;
 
 export default defineConfig({
   testDir: "./tests/e2e",
@@ -47,12 +39,12 @@ export default defineConfig({
   workers: 1,
   reporter: [["list"], ["html", { open: "never" }]],
   // Only when PLAYWRIGHT_BASE_URL is unset. See the note at the top.
-  webServer: ownServer
+  webServer: target.startServer
     ? {
-        command: "bun run dev",
+        command: `bun run dev -p ${target.port}`,
         url: baseURL,
-        env: { PORT: String(port) },
-        reuseExistingServer: false,
+        // A ticket's port is its own, so what answers there is this checkout.
+        reuseExistingServer: true,
         // A cold Next dev server compiles on first request, and this suite's
         // first request is its slowest.
         timeout: 180_000,
