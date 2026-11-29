@@ -1,5 +1,6 @@
 import { test, expect, type APIRequestContext } from "@playwright/test";
 import { RUN_STAMP, testEmail } from "./test-email";
+import { isFactoryCheckout } from "../playwright-target";
 
 // Two groups reach production when .env.local holds the live keys: "Funnel
 // submissions" posts real leads (Supabase rows, Resend mail, Lofty leads),
@@ -696,6 +697,13 @@ test.describe("Admin", () => {
   test("/admin redirects to login, login lands on /admin/leads", async ({ page }) => {
     // Never hardcode the admin password here — this repo is public. It comes
     // from ADMIN_PASSWORD, loaded by tests/e2e/global-setup.ts.
+    // Each run spends 2 of the 5 logins per IP per 15 minutes, counted in
+    // Supabase and so shared by every local server. Two ticket checkouts
+    // running at once would trip it for each other.
+    test.skip(
+      isFactoryCheckout(__dirname),
+      "factory checkout: the shared login rate limit would be spent by parallel suites",
+    );
     const password = process.env.ADMIN_PASSWORD;
     test.skip(!password, "ADMIN_PASSWORD is not set in the environment");
 
