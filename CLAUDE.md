@@ -23,7 +23,7 @@ bun run type-check      # tsc --noEmit
 bun run build           # production build; also type-checks
 bun run start           # serve the build
 
-bunx playwright test                            # e2e — dev server must ALREADY be running
+bunx playwright test                            # e2e; starts or reuses its own dev server
 bunx playwright test -g "hero renders"          # single test by title
 bunx playwright test --project=chromium-mobile  # one viewport; desktop + mobile both run by default
 
@@ -32,7 +32,7 @@ bunx supabase db query --linked --file supabase/migrations/00NN_x.sql   # apply 
 
 ESLint is configured in `eslint.config.mjs`; there is no Prettier config. `.github/workflows/ci.yml` runs lint, type-check and build on push and pull request for `dev` and `main`, and `bun tools/test-ci-workflow.mjs` proves that workflow goes red on broken code.
 
-`playwright.config.ts` has no `webServer`, so it will not start the server for you, and it runs serialized at `workers: 1`.
+`playwright.config.ts` starts `next dev` itself, on 4000 plus the ticket number inside a `.worktrees/T-NNN` checkout and on 3000 anywhere else, reusing a server already on that port. `PLAYWRIGHT_BASE_URL` overrides it and starts nothing. The port choice is `tests/playwright-target.ts`, proved by `bun run test`. The suite runs serialized at `workers: 1`.
 
 ## Architecture
 

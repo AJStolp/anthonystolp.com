@@ -62,7 +62,7 @@ export function Nav() {
           Anthony Stolp
         </Link>
 
-        <nav className="hidden items-center gap-8 md:flex">
+        <nav className="hidden items-center gap-8 lg:flex">
           {LINKS.map((l) => (
             <Link
               key={l.href}
@@ -79,7 +79,7 @@ export function Nav() {
           onClick={() => setMobileOpen((v) => !v)}
           aria-label="Toggle menu"
           aria-expanded={mobileOpen}
-          className="flex h-9 w-9 items-center justify-center text-ink md:hidden"
+          className="flex h-9 w-9 items-center justify-center text-ink lg:hidden"
         >
           {mobileOpen ? (
             <X className="h-5 w-5" strokeWidth={1.5} />
@@ -90,7 +90,7 @@ export function Nav() {
       </div>
 
       {mobileOpen ? (
-        <nav className="border-t border-ink/10 bg-white md:hidden">
+        <nav className="border-t border-ink/10 bg-white lg:hidden">
           <ul className="flex flex-col">
             {LINKS.map((l) => (
               <li key={l.href} className="border-b border-ink/5 last:border-b-0">

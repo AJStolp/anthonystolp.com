@@ -7,7 +7,7 @@
     "build": "bun tools/ensure-local-deps.mjs && next build",
     "start": "next start",
     "type-check": "tsc --noEmit",
-    "test": "bun test ./src",
+    "test": "bun test ./src ./tests/unit",
     "test:e2e": "bun tools/ensure-local-deps.mjs && playwright test",
     "test:e2e:ui": "bun tools/ensure-local-deps.mjs && playwright test --ui",
     "test:a11y": "bun tools/ensure-local-deps.mjs && playwright test accessibility",
