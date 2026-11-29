@@ -300,7 +300,7 @@ describe("a lead form's River Report box", () => {
   // emails and the Lofty pushes.
   async function submitForm(source: string, fields: Record<string, unknown>) {
     sent.length = 0;
-    lofty.length = 0;
+    lofty.posts.length = 0;
     db = fakeSupabase({ funnel_leads: [] });
     const res = await POST(
       new Request("http://localhost:3000/api/lead", {
@@ -338,7 +338,7 @@ describe("a lead form's River Report box", () => {
       signups: rows.filter((r) => r.source === SOURCE),
       alerts: sent.filter((m) => m.to === "anthony@exsellexperts.com"),
       confirms: confirms(),
-      lofty: [...lofty],
+      lofty: [...lofty.posts],
     };
   }
   const confirms = () => sent.filter((m) => m.subject === "Confirm your River Report signup");
@@ -370,7 +370,7 @@ describe("a lead form's River Report box", () => {
       const link = /lid=([^&\s]+)&t=([0-9a-f]+)/.exec(String(checked.confirms[0].text));
       expect(link?.[1]).toBe(signup.id as string);
       const { confirmNewsletter } = await import("@/lib/newsletter-mail");
-      expect(await confirmNewsletter(db!.client, link![1], link![2])).toBe("confirmed");
+      expect(await confirmNewsletter(db!.client, link![1], link![2])).toMatchObject({ result: "confirmed" });
       expect(signup.newsletter_confirmed_at).toEqual(expect.any(String));
 
       // The lead itself is saved, alerted and pushed as it is without the box.
