@@ -5,7 +5,7 @@ import { generateDraft, type LeadDraftInput } from "@/lib/ai-draft";
 import { runLeadDefenses } from "@/lib/bot-defense";
 import { getSupabase } from "@/lib/supabase-server";
 import { resolveToken, type LinkTokenContext } from "@/lib/link-tokens";
-import { createLoftyLead } from "@/lib/lofty";
+import { createLoftyLead, LOFTY_SOURCE } from "@/lib/lofty";
 import { contactLoftyLead, isContactLeadSource } from "@/lib/contact-leads";
 import { northwoodsCc } from "@/lib/northwoods";
 import { alertSubject, homeValueLoftyLead } from "@/lib/hot-lead";
@@ -116,6 +116,9 @@ const schema = z.object({
   // Consent
   smsConsent: z.boolean().optional(),
   termsConsent: z.boolean().optional(),
+  // The "Also send me The River Report" box on a lead form (T-138). Only
+  // true signs anyone up, and then only through the double opt in.
+  riverReport: z.boolean().optional(),
 
   // Attribution / context
   utm: utmSchema,
@@ -311,7 +314,8 @@ export async function POST(req: Request) {
 
     // A River Report signup is not on the list until its confirm link is
     // clicked. The confirm email goes out after the response, so a Resend
-    // failure never fails the signup (T-113). No Lofty push for this source.
+    // failure never fails the signup (T-113). No Lofty push here: a signup
+    // reaches Lofty only when its confirm link is clicked (T-137).
     if (lead.source === NEWSLETTER_SOURCE && leadId && lead.email) {
       const signup = {
         leadId,
@@ -323,6 +327,41 @@ export async function POST(req: Request) {
           await sendNewsletterConfirm(getSupabase(), signup);
         } catch (err) {
           console.error("[lead] newsletter confirm email failed:", err);
+        }
+      });
+    }
+
+    // A lead form with its River Report box checked (T-138) starts the same
+    // double opt in as the signup card: a market-report-subscribe row of its
+    // own, then the confirm email carrying that row's id. The lead above is
+    // untouched, and a failure here is logged, never returned. No Lofty push.
+    const email = lead.email;
+    if (lead.riverReport === true && lead.source !== NEWSLETTER_SOURCE && email) {
+      const signup: LeadInput = {
+        source: NEWSLETTER_SOURCE,
+        funnelStep: "completed",
+        intent: "exploring",
+        email,
+        name: lead.name,
+        firstName: lead.firstName,
+        lastName: lead.lastName,
+        postalCode: lead.postalCode,
+        termsConsent: lead.termsConsent,
+        visitorId: lead.visitorId,
+        landingPage: lead.landingPage,
+        placement: lead.source,
+      };
+      after(async () => {
+        try {
+          const signupId = await persistLead(signup, { userAgent, ip });
+          if (!signupId) return;
+          await sendNewsletterConfirm(getSupabase(), {
+            leadId: signupId,
+            email,
+            firstName: lead.firstName ?? lead.name?.split(" ")[0],
+          });
+        } catch (err) {
+          console.error("[lead] River Report box signup failed:", err);
         }
       });
     }
@@ -735,9 +774,10 @@ async function pushOpenHouseToLofty(lead: LeadInput): Promise<void> {
     lastName,
     email: lead.email ?? null,
     phone: lead.phone ?? null,
-    source: "Open House",
+    source: LOFTY_SOURCE.openHouse,
     tags,
     note: `Signed in at ${propertyLabel} open house. Working with an agent: ${agentNote}.`,
+    smsConsent: lead.smsConsent,
   });
 }
 

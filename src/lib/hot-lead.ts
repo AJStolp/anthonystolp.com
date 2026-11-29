@@ -7,7 +7,7 @@
 // Anthony. The alert goes only to Anthony, never to the lead.
 
 import { COMMUNITIES } from "@/lib/communities";
-import type { LoftyLeadInput } from "@/lib/lofty";
+import { LOFTY_SOURCE, type LoftyLeadInput } from "@/lib/lofty";
 
 export type HomeValueLead = {
   source: string;
@@ -19,6 +19,7 @@ export type HomeValueLead = {
   city?: string | null;
   message?: string | null;
   bndryiqEstimate?: { low?: number; high?: number } | null;
+  smsConsent?: boolean | null;
 };
 
 const TIMEFRAME_WORDS: Record<string, string> = {
@@ -95,8 +96,9 @@ export function homeValueLoftyLead(lead: HomeValueLead): LoftyLeadInput | null {
     lastName: rest.join(" ") || null,
     email: lead.email ?? null,
     phone: lead.phone ?? null,
-    source: "Website Home Value",
+    source: LOFTY_SOURCE.homeValue,
     tags,
     note,
+    smsConsent: lead.smsConsent,
   };
 }

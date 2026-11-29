@@ -400,7 +400,7 @@ test.describe("/buy's own alert card", () => {
     await expect.poll(() => trackEvents).toContain("listing_alert_view");
     await card.getByLabel("First name").fill("Jamie");
     await card.getByLabel("Last name").fill("Rivera");
-    await card.getByLabel("Email").fill(testEmail("buy-no-town"));
+    await card.getByLabel("Email", { exact: true }).fill(testEmail("buy-no-town"));
     await card.getByLabel(/I agree to the/).check();
     await card.getByRole("button", { name: "Get Ozaukee County listings" }).click();
     await expect(card.getByRole("alert")).toHaveText("Choose a town");

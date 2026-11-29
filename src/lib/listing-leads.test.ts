@@ -17,7 +17,7 @@ describe("listing sign ups in Lofty", () => {
       firstName: "Jamie",
       lastName: "Rivera",
       email: "buyer@example.com",
-      source: "Website Listing Alert",
+      source: "anthonystolp.com Listing Alert",
       tags: ["Buyer", "Listing alert: Cedarburg"],
       note: "Asked for new Cedarburg listings first ($300K to $500K, 3+ beds). Set up their saved search.",
     });
@@ -33,7 +33,7 @@ describe("listing sign ups in Lofty", () => {
       propertySlug: "521-alta-loma",
     });
     expect(lead?.tags).toEqual(["Buyer", "Saved home: 521 Alta Loma"]);
-    expect(lead?.source).toBe("Website Saved Home");
+    expect(lead?.source).toBe("anthonystolp.com Saved Home");
   });
 
   test("homes like a sold one are tagged Similar homes", () => {

@@ -60,7 +60,7 @@ test.describe("Listing alert on a town page", () => {
     await card.scrollIntoViewIfNeeded();
     await card.getByLabel("First name").fill("Jamie");
     await card.getByLabel("Last name").fill("Rivera");
-    await card.getByLabel("Email").fill(testEmail("cedarburg-alert"));
+    await card.getByLabel("Email", { exact: true }).fill(testEmail("cedarburg-alert"));
     await card.getByLabel("Price range (optional)").selectOption("300k-500k");
     await card.getByLabel("Beds (optional)").selectOption("3");
     await card.getByLabel(/I agree to the/).check();
@@ -99,7 +99,7 @@ test.describe("Listing alert on a town page", () => {
     const card = page.getByRole("region", { name: "Get new Mequon listings first" }).first();
     await card.getByLabel("First name").fill("Jamie");
     await card.getByLabel("Last name").fill("Rivera");
-    await card.getByLabel("Email").fill(testEmail("mequon-no-terms"));
+    await card.getByLabel("Email", { exact: true }).fill(testEmail("mequon-no-terms"));
     await card.getByRole("button", { name: "Get Mequon listings" }).click();
     await expect(card.getByRole("alert")).toContainText("You must agree to continue");
     expect(leads).toHaveLength(0);
@@ -109,7 +109,7 @@ test.describe("Listing alert on a town page", () => {
     const { leads } = await watch(page);
     await page.goto("/search/grafton-homes-for-sale");
     const card = page.getByRole("region", { name: "Get new Grafton listings first" }).first();
-    await card.getByLabel("Email").fill(testEmail("grafton-no-name"));
+    await card.getByLabel("Email", { exact: true }).fill(testEmail("grafton-no-name"));
     await card.getByLabel(/I agree to the/).check();
     await card.getByRole("button", { name: "Get Grafton listings" }).click();
     await expect(card.getByText("First name is required")).toBeVisible();

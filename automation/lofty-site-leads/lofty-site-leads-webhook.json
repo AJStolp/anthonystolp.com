@@ -1,0 +1,304 @@
+{
+  "name": "lofty-site-leads",
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Chicago",
+    "saveManualExecutions": true
+  },
+  "pinData": {},
+  "nodes": [
+    {
+      "id": "d4000000-0000-4a00-9000-000000000001",
+      "name": "Site Lead Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -200,
+        300
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "lofty-site-lead",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "d4000000-0000-4a00-9000-0000000000ee",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_RELAY_SECRET_CRED_ID",
+          "name": "Lofty Relay Secret"
+        }
+      }
+    },
+    {
+      "id": "d4000000-0000-4a00-9000-000000000002",
+      "name": "Validate Lead",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        20,
+        300
+      ],
+      "parameters": {
+        "jsCode": "// Check the lead the site posted (src/lib/lofty.ts) and build the body for\n// Lofty's create-lead call. Only the fields the site sends are accepted, and\n// lengths are capped as lofty.ts caps them, so a request that got past the\n// secret still cannot write anything else into Lofty. Anything wrong answers\n// 400 and nothing is sent to Lofty.\nconst input = $('Site Lead Webhook').first().json.body;\nconst bad = (error) => [{ json: { ok: false, reply: { status: 400, id: null, error } } }];\n\nif (!input || typeof input !== 'object' || Array.isArray(input)) {\n  return bad('body must be a JSON object');\n}\nconst ALLOWED = ['firstName', 'lastName', 'emails', 'phones', 'source', 'tags', 'content'];\nconst extra = Object.keys(input).filter((k) => !ALLOWED.includes(k));\nif (extra.length) return bad(`unexpected fields: ${extra.join(', ')}`);\n\nconst isText = (v) => typeof v === 'string' && v.trim() !== '';\nconst isList = (v) => Array.isArray(v) && v.length > 0 && v.every(isText);\n\nif (!isText(input.firstName)) return bad('firstName is required');\nconst lead = { firstName: input.firstName.slice(0, 30) };\n\nif (input.lastName !== undefined) {\n  if (!isText(input.lastName)) return bad('lastName must be text');\n  lead.lastName = input.lastName.slice(0, 30);\n}\nfor (const key of ['emails', 'phones']) {\n  if (input[key] === undefined) continue;\n  if (!isList(input[key])) return bad(`${key} must be a list of text`);\n  lead[key] = input[key];\n}\nif (input.source !== undefined) {\n  if (!isText(input.source)) return bad('source must be text');\n  lead.source = input.source;\n}\nif (input.tags !== undefined) {\n  if (!isList(input.tags)) return bad('tags must be a list of text');\n  lead.tags = input.tags.map((t) => t.slice(0, 64));\n}\nif (input.content !== undefined) {\n  if (!isText(input.content)) return bad('content must be text');\n  lead.content = input.content;\n}\n\nreturn [{ json: { ok: true, lead } }];\n"
+      }
+    },
+    {
+      "id": "d4000000-0000-4a00-9000-000000000003",
+      "name": "IF Valid",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-3",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "d4000000-0000-4a00-9000-000000000004",
+      "name": "Lofty: Create Lead",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        460,
+        200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.lofty.com/v1.0/leads",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.lead) }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_LOFTY_N8N_LEADS_CRED_ID",
+          "name": "Lofty n8n_leads"
+        }
+      }
+    },
+    {
+      "id": "d4000000-0000-4a00-9000-000000000005",
+      "name": "Read Lofty Reply",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        680,
+        200
+      ],
+      "parameters": {
+        "jsCode": "// Read Lofty's answer into the reply the site gets: Lofty's status and the\n// new lead id. Anything but a 2xx goes back to the site as a 502, so a Lofty\n// refusal shows in the site's log. A network error reaches here as an item\n// with no statusCode, because this HTTP node continues on error.\nconst r = $json;\nconst status = typeof r.statusCode === 'number' ? r.statusCode : null;\nconst body = r.body && typeof r.body === 'object' ? r.body : {};\nconst raw = body.id ?? body.leadId ?? null;\nconst created = status !== null && status >= 200 && status < 300;\n\nconst reply = { status, id: raw == null ? null : String(raw) };\nif (!created) {\n  const detail = r.error ? (r.error.message || String(r.error)) : r.body;\n  reply.error = String(typeof detail === 'string' ? detail : JSON.stringify(detail ?? null)).slice(0, 300);\n}\nreturn [{ json: { created, reply } }];\n"
+      }
+    },
+    {
+      "id": "d4000000-0000-4a00-9000-000000000006",
+      "name": "IF Created",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        900,
+        200
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-6",
+              "leftValue": "={{ $json.created }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "d4000000-0000-4a00-9000-000000000007",
+      "name": "Respond Created",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1120,
+        120
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json.reply) }}",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    },
+    {
+      "id": "d4000000-0000-4a00-9000-000000000008",
+      "name": "Respond Lofty Failed",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1120,
+        280
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json.reply) }}",
+        "options": {
+          "responseCode": 502
+        }
+      }
+    },
+    {
+      "id": "d4000000-0000-4a00-9000-000000000009",
+      "name": "Respond Bad Request",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        460,
+        420
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json.reply) }}",
+        "options": {
+          "responseCode": 400
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Site Lead Webhook": {
+      "main": [
+        [
+          {
+            "node": "Validate Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Lead": {
+      "main": [
+        [
+          {
+            "node": "IF Valid",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF Valid": {
+      "main": [
+        [
+          {
+            "node": "Lofty: Create Lead",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Bad Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lofty: Create Lead": {
+      "main": [
+        [
+          {
+            "node": "Read Lofty Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Lofty Reply": {
+      "main": [
+        [
+          {
+            "node": "IF Created",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF Created": {
+      "main": [
+        [
+          {
+            "node": "Respond Created",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Lofty Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}
