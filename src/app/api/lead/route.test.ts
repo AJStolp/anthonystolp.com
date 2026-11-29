@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, mock, test } from "bun:test";
+import { afterAll, beforeEach, describe, expect, mock, test } from "bun:test";
+import { fakeLofty } from "@/lib/fake-lofty";
 import { fakeSupabase, type FakeSupabase } from "@/lib/fake-supabase";
 
 // What the route hands to Resend, one entry per emails.send call.
@@ -15,7 +16,8 @@ mock.module("resend", () => ({
   },
 }));
 // No database unless a test sets `db`: persistLead logs and carries on, which
-// is how the route behaves when Supabase is down. No Lofty and no Claude.
+// is how the route behaves when Supabase is down. No Claude, and Lofty's
+// create-lead request is caught at fetch, so the real createLoftyLead runs.
 let db: FakeSupabase | null = null;
 mock.module("@/lib/supabase-server", () => ({
   getSupabase: () => {
@@ -23,10 +25,8 @@ mock.module("@/lib/supabase-server", () => ({
     return db.client;
   },
 }));
-const lofty: unknown[] = [];
-mock.module("@/lib/lofty", () => ({
-  createLoftyLead: async (lead: unknown) => (lofty.push(lead), null),
-}));
+const lofty = fakeLofty();
+afterAll(() => lofty.restore());
 mock.module("@/lib/ai-draft", () => ({ generateDraft: async () => null }));
 // after() work is held here, and a test that needs it runs it with flush().
 const deferred: (() => Promise<unknown> | unknown)[] = [];
@@ -76,7 +76,7 @@ async function submit(source: string) {
 
 beforeEach(() => {
   sent.length = 0;
-  lofty.length = 0;
+  lofty.posts.length = 0;
   deferred.length = 0;
   db = null;
 });
@@ -97,6 +97,70 @@ describe("the lead notification email", () => {
       sent.length = 0;
       const email = await submit(source);
       expect(email.cc).toBeUndefined();
+    }
+  });
+});
+
+// T-137: each form's lead reaches Lofty under its anthonystolp.com source,
+// and the No phone and SMS consent tags come through from every one of them.
+describe("the Lofty push from each form", () => {
+  const FORMS: [source: string, loftySource: string][] = [
+    ["contact-form", "anthonystolp.com Contact"],
+    ["northwoods", "anthonystolp.com Northwoods"],
+    ["home-value", "anthonystolp.com Home Value"],
+    ["listing-alert", "anthonystolp.com Listing Alert"],
+    ["save-home", "anthonystolp.com Saved Home"],
+    ["similar-homes", "anthonystolp.com Similar Homes"],
+    ["open-house", "anthonystolp.com Open House"],
+  ];
+
+  async function push(source: string, fields: Record<string, unknown>) {
+    lofty.posts.length = 0;
+    const res = await POST(
+      new Request("http://localhost:3000/api/lead", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          origin: "http://localhost:3000",
+          "x-forwarded-for": `10.0.2.${++ip}`,
+        },
+        body: JSON.stringify({
+          source,
+          funnelStep: "completed",
+          name: "Sam Tester",
+          firstName: "Sam",
+          lastName: "Tester",
+          email: "sam@example.com",
+          ...fields,
+        }),
+      }),
+    );
+    expect(res.status).toBe(200);
+    // Nothing reaches Lofty before the response.
+    expect(lofty.posts).toHaveLength(0);
+    await flush();
+    expect(lofty.posts).toHaveLength(1);
+    return lofty.posts[0] as { source: string; tags: string[] };
+  }
+
+  test("no phone and SMS consent given: both tags, under the form's source", async () => {
+    for (const [source, loftySource] of FORMS) {
+      const lead = await push(source, { smsConsent: true });
+      expect(lead.source).toBe(loftySource);
+      expect(lead.tags).toContain("No phone");
+      expect(lead.tags).toContain("SMS consent");
+    }
+  });
+
+  // The listing forms ask for no phone, so their leads are always No phone.
+  test("a phone and no SMS consent, on a form that takes a phone: neither tag", async () => {
+    const LISTING = ["listing-alert", "save-home", "similar-homes"];
+    for (const [source] of FORMS.filter(([s]) => !LISTING.includes(s))) {
+      for (const consent of [{ smsConsent: false }, {}]) {
+        const lead = await push(source, { phone: "262-555-0100", ...consent });
+        expect(lead.tags ?? []).not.toContain("No phone");
+        expect(lead.tags ?? []).not.toContain("SMS consent");
+      }
     }
   });
 });
@@ -216,10 +280,11 @@ describe("a River Report signup", () => {
     expect(warnings.some((w) => w.includes("NEWSLETTER_RESEND_API_KEY is not set"))).toBe(true);
   });
 
-  test("is never pushed to Lofty", async () => {
+  // T-137: it reaches Lofty only when the confirm link is clicked.
+  test("is never pushed to Lofty on signup", async () => {
     db = fakeSupabase({ funnel_leads: [] });
-    await signUp({ email: "sam@example.com", firstName: "Sam" });
+    await signUp({ email: "sam@example.com", firstName: "Sam", smsConsent: true });
     await flush();
-    expect(lofty).toHaveLength(0);
+    expect(lofty.posts).toHaveLength(0);
   });
 });

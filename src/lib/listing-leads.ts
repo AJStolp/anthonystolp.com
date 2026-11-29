@@ -4,7 +4,7 @@
 // goes into Lofty tagged with what the visitor asked for, so Anthony can set
 // up the saved search by hand. The forms promise only what he will do.
 
-import type { LoftyLeadInput } from "@/lib/lofty";
+import { LOFTY_SOURCE, type LoftyLeadInput, type LoftySource } from "@/lib/lofty";
 
 export const LISTING_LEAD_SOURCES = [
   "listing-alert",
@@ -59,12 +59,13 @@ export type ListingLead = {
   beds?: string | null;
   propertySlug?: string | null;
   address?: string | null;
+  smsConsent?: boolean | null;
 };
 
-const LOFTY_SOURCE: Record<ListingLeadSource, string> = {
-  "listing-alert": "Website Listing Alert",
-  "save-home": "Website Saved Home",
-  "similar-homes": "Website Similar Homes",
+const LISTING_LOFTY_SOURCE: Record<ListingLeadSource, LoftySource> = {
+  "listing-alert": LOFTY_SOURCE.listingAlert,
+  "save-home": LOFTY_SOURCE.savedHome,
+  "similar-homes": LOFTY_SOURCE.similarHomes,
 };
 
 // The Lofty lead for a listing sign up, or null when it is not one, or has no
@@ -109,8 +110,9 @@ export function listingLoftyLead(lead: ListingLead): LoftyLeadInput | null {
     firstName,
     lastName,
     email,
-    source: LOFTY_SOURCE[lead.source],
+    source: LISTING_LOFTY_SOURCE[lead.source],
     tags: ["Buyer", tag],
     note,
+    smsConsent: lead.smsConsent,
   };
 }
