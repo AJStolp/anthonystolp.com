@@ -25,7 +25,7 @@ test.describe("Anonymous visitor — home page", () => {
     await expect(page.getByText(/Ozaukee County/i).first()).toBeVisible();
     await expect(page.getByText(/WI Real Estate License/i)).toBeVisible();
     // Nav: desktop shows links inline; mobile collapses them behind a hamburger.
-    const isDesktop = (viewport?.width ?? 0) >= 768;
+    const isDesktop = (viewport?.width ?? 0) >= 1024;
     if (isDesktop) {
       await expect(page.getByRole("link", { name: /^sell$/i }).first()).toBeVisible();
       await expect(page.getByRole("link", { name: /about/i }).first()).toBeVisible();
@@ -61,6 +61,75 @@ test.describe("Anonymous visitor — home page", () => {
     await page.goto("/");
     await page.getByRole("link", { name: /what's my home worth/i }).click();
     await page.waitForURL(/\/home-value$/);
+  });
+});
+
+// T-143: name plus six links needs about 854 px, so the inline links start at
+// lg (1024 px). Below that the header holds only the name and the menu button.
+test.describe("The header name stays on one line and nothing collides", () => {
+  async function headerAt(page: import("@playwright/test").Page, width: number) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    // The display font decides whether the name wraps, so measure with it.
+    await page.evaluate(() => document.fonts.ready);
+    // Nav sits inside <main> on several pages, so it is not always a banner.
+    // The button is matched by CSS because at lg it is display:none.
+    const header = page
+      .locator("header")
+      .filter({ has: page.locator('button[aria-label="Toggle menu"]') });
+    await expect(header).toHaveCount(1);
+    const name = header.getByRole("link", { name: "Anthony Stolp", exact: true });
+    await expect(name).toBeVisible();
+    return { header, name };
+  }
+
+  // One rect per line the text is laid out on.
+  async function nameLines(name: import("@playwright/test").Locator) {
+    return name.evaluate((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
+    });
+  }
+
+  async function box(locator: import("@playwright/test").Locator) {
+    const b = await locator.boundingBox();
+    expect(b).not.toBeNull();
+    return b!;
+  }
+
+  for (const width of [768, 820]) {
+    test(`at ${width} px the name is one line and the menu button sits inside the header`, async ({ page }) => {
+      const { header, name } = await headerAt(page, width);
+      expect(await nameLines(name)).toBe(1);
+      await expect(header.getByRole("link", { name: "Buy", exact: true })).toBeHidden();
+      const button = header.getByRole("button", { name: "Toggle menu" });
+      await expect(button).toBeVisible();
+      const h = await box(header);
+      const n = await box(name);
+      const b = await box(button);
+      expect(n.x + n.width).toBeLessThan(b.x);
+      expect(b.x + b.width).toBeLessThanOrEqual(h.x + h.width);
+    });
+  }
+
+  test("at 1024 px the name is one line, Contact ends inside the header and the name clears Buy", async ({ page }) => {
+    const { header, name } = await headerAt(page, 1024);
+    expect(await nameLines(name)).toBe(1);
+    await expect(header.getByRole("button", { name: "Toggle menu" })).toBeHidden();
+    const h = await box(header);
+    const n = await box(name);
+    const buy = await box(header.getByRole("link", { name: "Buy", exact: true }));
+    const contact = await box(header.getByRole("link", { name: "Contact", exact: true }));
+    expect(n.x + n.width).toBeLessThan(buy.x);
+    // The header spans the window, so "inside" means inside the row's padding.
+    const padRight = await header
+      .locator(":scope > div")
+      .first()
+      .evaluate((el) => parseFloat(getComputedStyle(el).paddingRight));
+    expect(padRight).toBeGreaterThan(0);
+    expect(contact.x + contact.width).toBeLessThanOrEqual(h.x + h.width - padRight + 0.5);
+    expect(h.x + h.width).toBeLessThanOrEqual(1024);
   });
 });
 
