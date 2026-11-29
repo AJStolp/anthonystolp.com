@@ -1,15 +1,17 @@
-// Server-only Lofty CRM client. Creates leads via the Lofty Open API.
+// Server-only Lofty CRM client. Creates leads in Lofty through the n8n relay
+// (automation/lofty-site-leads/).
 //
-// Auth uses a personal API key (Lofty → Settings → Integrations → API) passed
-// as `Authorization: token <key>`, which Lofty documents for server-side
-// scripts. The create-lead docs mention a Bearer token, so if `token` is
-// rejected we retry once with `Bearer` — this resolves the doc ambiguity
-// automatically without a config change.
+// Lofty restricts an API key called from changing hosting provider IPs, which
+// is what Vercel functions run from, so the site never calls api.lofty.com.
+// It POSTs the lead to an n8n webhook on a fixed IP, which holds the Lofty key
+// and makes the create-lead call (T-139). The webhook checks the shared secret
+// in the X-Lofty-Relay-Secret header and answers with Lofty's status and the
+// new lead id.
 //
 // Callers treat this as best-effort: a Lofty failure must never block a lead
 // from being saved. Nothing here throws; failures return null and are logged.
 
-export const LOFTY_LEADS_URL = "https://api.lofty.com/v1.0/leads";
+export const LOFTY_RELAY_SECRET_HEADER = "X-Lofty-Relay-Secret";
 
 // The source every site form's lead carries in Lofty, one per form, all under
 // "anthonystolp.com" so a Lofty rule or report can match the whole site
@@ -45,26 +47,21 @@ export type LoftyLeadInput = {
   smsConsent?: boolean | null;
 };
 
-function postLofty(
-  body: Record<string, unknown>,
-  auth: string,
-): Promise<Response> {
-  return fetch(LOFTY_LEADS_URL, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: auth },
-    body: JSON.stringify(body),
-  });
-}
-
-// Creates a lead in Lofty. Returns the new lead id, or null when the API key
-// is unset or the call fails. Lofty silently truncates firstName/lastName to
-// 30 chars and tags to 64, so we pre-truncate to keep values intact.
+// Creates a lead in Lofty. Returns the new lead id, or null when the relay is
+// not configured or the call fails. Lofty silently truncates
+// firstName/lastName to 30 chars and tags to 64, so we pre-truncate to keep
+// values intact.
 export async function createLoftyLead(
   input: LoftyLeadInput,
 ): Promise<string | null> {
-  const apiKey = process.env.LOFTY_API_KEY;
-  if (!apiKey) {
-    console.warn("[lofty] LOFTY_API_KEY not set; skipping Lofty push");
+  const url = process.env.LOFTY_RELAY_URL;
+  const secret = process.env.LOFTY_RELAY_SECRET;
+  if (!url || !secret) {
+    const missing = [
+      !url && "LOFTY_RELAY_URL",
+      !secret && "LOFTY_RELAY_SECRET",
+    ].filter(Boolean);
+    console.warn(`[lofty] ${missing.join(" and ")} not set; skipping Lofty push`);
     return null;
   }
 
@@ -84,23 +81,27 @@ export async function createLoftyLead(
   if (input.note) body.content = input.note;
 
   try {
-    let res = await postLofty(body, `token ${apiKey}`);
-    if (res.status === 401) {
-      res = await postLofty(body, `Bearer ${apiKey}`);
-    }
+    const res = await fetch(url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        [LOFTY_RELAY_SECRET_HEADER]: secret,
+      },
+      body: JSON.stringify(body),
+    });
     if (!res.ok) {
       const text = await res.text().catch(() => "");
       console.error(
-        `[lofty] create-lead non-2xx: ${res.status} ${text.slice(0, 300)}`,
+        `[lofty] relay create-lead non-2xx: ${res.status} ${text.slice(0, 300)}`,
       );
       return null;
     }
     const data = (await res.json().catch(() => null)) as
-      | { id?: string; leadId?: string }
+      | { status?: number; id?: string | null }
       | null;
-    return data?.id ?? data?.leadId ?? null;
+    return data?.id ?? null;
   } catch (err) {
-    console.error("[lofty] create-lead request failed:", err);
+    console.error("[lofty] relay create-lead request failed:", err);
     return null;
   }
 }

@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, test } from "bun:test";
-import { fakeLofty } from "./fake-lofty";
+import { FAKE_RELAY_SECRET, FAKE_RELAY_URL, fakeLofty } from "./fake-lofty";
 import { createLoftyLead, LOFTY_SOURCE } from "./lofty";
 
 // T-137: every lead goes in under an anthonystolp.com source, and the two
@@ -10,6 +10,8 @@ const lofty = fakeLofty();
 afterAll(() => lofty.restore());
 beforeEach(() => {
   lofty.posts.length = 0;
+  lofty.headers.length = 0;
+  lofty.mode = "ok";
 });
 
 const base = {
@@ -78,5 +80,90 @@ describe("the SMS consent tag", () => {
   test("sits beside No phone on a lead with both", async () => {
     await createLoftyLead({ ...base, smsConsent: true });
     expect(lofty.posts[0].tags).toEqual(["Contact form", "No phone", "SMS consent"]);
+  });
+});
+
+// T-139: the lead goes to the n8n relay, never to api.lofty.com, because
+// Lofty refuses the key from Vercel's changing IPs.
+describe("the n8n relay", () => {
+  // Runs fn with console[level] captured, and hands back what it printed.
+  async function capture(level: "warn" | "error", fn: () => Promise<unknown>) {
+    const real = console[level];
+    const lines: string[] = [];
+    console[level] = (...args: unknown[]) => void lines.push(args.map(String).join(" "));
+    try {
+      return { result: await fn(), lines };
+    } finally {
+      console[level] = real;
+    }
+  }
+
+  // Runs fn with one relay variable deleted, then puts it back.
+  async function without<T>(name: "LOFTY_RELAY_URL" | "LOFTY_RELAY_SECRET", fn: () => Promise<T>) {
+    const value = process.env[name];
+    delete process.env[name];
+    try {
+      return await fn();
+    } finally {
+      process.env[name] = value;
+    }
+  }
+
+  test("gets the lead as JSON with the shared secret in the header, and its id comes back", async () => {
+    const id = await createLoftyLead({
+      firstName: "Samantha Josephine Alexandra Quinn",
+      lastName: "Tester",
+      email: "sam@example.com",
+      phone: " 262-555-0100 ",
+      source: LOFTY_SOURCE.homeValue,
+      tags: ["Seller", "x".repeat(70)],
+      note: "Wants a valuation.",
+      smsConsent: true,
+    });
+    expect(id).toBe("L1");
+    expect(lofty.posts).toEqual([
+      {
+        firstName: "Samantha Josephine Alexandra Q",
+        lastName: "Tester",
+        emails: ["sam@example.com"],
+        phones: ["262-555-0100"],
+        source: "anthonystolp.com Home Value",
+        tags: ["Seller", "x".repeat(64), "SMS consent"],
+        content: "Wants a valuation.",
+      },
+    ]);
+    const headers = lofty.headers[0];
+    expect(headers.get("x-lofty-relay-secret")).toBe(FAKE_RELAY_SECRET);
+    expect(headers.get("content-type")).toBe("application/json");
+    expect(headers.get("authorization")).toBeNull();
+    expect(process.env.LOFTY_RELAY_URL).toBe(FAKE_RELAY_URL);
+  });
+
+  for (const name of ["LOFTY_RELAY_URL", "LOFTY_RELAY_SECRET"] as const) {
+    test(`with ${name} unset: no call, null, and one warning naming it`, async () => {
+      const { result, lines } = await without(name, () =>
+        capture("warn", () => createLoftyLead(base)),
+      );
+      expect(result).toBeNull();
+      expect(lofty.posts).toHaveLength(0);
+      expect(lines).toHaveLength(1);
+      expect(lines[0]).toContain(name);
+    });
+  }
+
+  test("answering non-2xx: null, logged, nothing thrown", async () => {
+    lofty.mode = "error";
+    const { result, lines } = await capture("error", () => createLoftyLead(base));
+    expect(result).toBeNull();
+    expect(lofty.posts).toHaveLength(1);
+    expect(lines.some((l) => l.includes("500"))).toBe(true);
+  });
+
+  test("unreachable: null, logged, nothing thrown", async () => {
+    lofty.mode = "reject";
+    const { result, lines } = await capture("error", () => createLoftyLead(base));
+    expect(result).toBeNull();
+    expect(lofty.posts).toHaveLength(1);
+    expect(lines.some((l) => l.includes("fetch failed"))).toBe(true);
   });
 });

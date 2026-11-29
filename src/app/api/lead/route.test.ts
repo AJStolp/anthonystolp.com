@@ -77,6 +77,7 @@ async function submit(source: string) {
 beforeEach(() => {
   sent.length = 0;
   lofty.posts.length = 0;
+  lofty.mode = "ok";
   deferred.length = 0;
   db = null;
 });
@@ -163,6 +164,53 @@ describe("the Lofty push from each form", () => {
       }
     }
   });
+});
+
+// T-139: Lofty is reached through the n8n relay, after the response. When the
+// relay answers non-2xx or cannot be reached, only the Lofty copy is lost.
+describe("a lead when the n8n relay fails", () => {
+  for (const mode of ["error", "reject"] as const) {
+    test(`(${mode}): the row is saved, Anthony's alert goes, and the response is still success`, async () => {
+      db = fakeSupabase({ funnel_leads: [] });
+      lofty.mode = mode;
+      const res = await POST(
+        new Request("http://localhost:3000/api/lead", {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            origin: "http://localhost:3000",
+            "x-forwarded-for": `10.0.3.${++ip}`,
+          },
+          body: JSON.stringify({
+            source: "contact-form",
+            funnelStep: "completed",
+            firstName: "Sam",
+            lastName: "Tester",
+            email: "sam@example.com",
+            message: "Forty acres near Pembine.",
+          }),
+        }),
+      );
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as Record<string, unknown>;
+      expect(body).toMatchObject({ ok: true, accepted: true });
+      // The relay is not called before the response.
+      expect(lofty.posts).toHaveLength(0);
+
+      const error = console.error;
+      console.error = () => {};
+      try {
+        await flush();
+      } finally {
+        console.error = error;
+      }
+      expect(lofty.posts).toHaveLength(1);
+      const [row] = db.tables.funnel_leads;
+      expect(row).toMatchObject({ source: "contact-form", email: "sam@example.com" });
+      expect(body.leadId).toBe(row.id as string);
+      expect(sent.filter((m) => m.to === "anthony@exsellexperts.com")).toHaveLength(1);
+    });
+  }
 });
 
 // T-113: The River Report signup posts here as market-report-subscribe.
