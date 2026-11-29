@@ -288,3 +288,156 @@ describe("a River Report signup", () => {
     expect(lofty.posts).toHaveLength(0);
   });
 });
+
+// T-138: the listing alert, home value and contact forms carry an unchecked
+// "Also send me The River Report" box, sent as riverReport.
+describe("a lead form's River Report box", () => {
+  const SOURCE = "market-report-subscribe";
+  const FORMS = ["listing-alert", "home-value", "contact-form"];
+
+  // One submit from a lead form, with its deferred work run, from a fresh
+  // database. What a test compares: the rows, Anthony's alerts, the confirm
+  // emails and the Lofty pushes.
+  async function submitForm(source: string, fields: Record<string, unknown>) {
+    sent.length = 0;
+    lofty.posts.length = 0;
+    db = fakeSupabase({ funnel_leads: [] });
+    const res = await POST(
+      new Request("http://localhost:3000/api/lead", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          origin: "http://localhost:3000",
+          "x-forwarded-for": `10.0.2.${++ip}`,
+        },
+        body: JSON.stringify({
+          source,
+          funnelStep: "completed",
+          intent: "buy",
+          firstName: "Sam",
+          lastName: "Tester",
+          email: "sam@example.com",
+          town: "Cedarburg",
+          timeframe: "1-3mo",
+          address: "W63 N706 Washington Ave, Cedarburg, WI 53012",
+          termsConsent: true,
+          hp_company: "",
+          ...fields,
+        }),
+      }),
+    );
+    const body = (await res.json()) as Record<string, unknown>;
+    const confirmsBeforeFlush = confirms().length;
+    await flush();
+    const rows = db.tables.funnel_leads;
+    return {
+      status: res.status,
+      body,
+      confirmsBeforeFlush,
+      lead: rows.find((r) => r.source === source),
+      signups: rows.filter((r) => r.source === SOURCE),
+      alerts: sent.filter((m) => m.to === "anthony@exsellexperts.com"),
+      confirms: confirms(),
+      lofty: [...lofty.posts],
+    };
+  }
+  const confirms = () => sent.filter((m) => m.subject === "Confirm your River Report signup");
+
+  for (const form of FORMS) {
+    test(`checked on ${form}: one subscribe row, one confirm email for it, the lead as without the box`, async () => {
+      const without = await submitForm(form, { riverReport: false });
+      const checked = await submitForm(form, { riverReport: true });
+
+      expect(checked.status).toBe(200);
+      expect(checked.body).toMatchObject({ ok: true, accepted: true, leadId: checked.lead!.id });
+
+      // The subscription is a row of its own, under the signup card's source.
+      expect(checked.signups).toHaveLength(1);
+      const [signup] = checked.signups;
+      expect(signup).toMatchObject({
+        email: "sam@example.com",
+        name: "Sam Tester",
+        terms_consent: true,
+      });
+      expect(signup.newsletter_confirmed_at).toBeUndefined();
+      expect((signup.raw as Record<string, unknown>).placement).toBe(form);
+
+      // One confirm email, after the response, whose link names that row and
+      // puts the person on the list only once it is clicked.
+      expect(checked.confirmsBeforeFlush).toBe(0);
+      expect(checked.confirms).toHaveLength(1);
+      expect(checked.confirms[0].to).toBe("sam@example.com");
+      const link = /lid=([^&\s]+)&t=([0-9a-f]+)/.exec(String(checked.confirms[0].text));
+      expect(link?.[1]).toBe(signup.id as string);
+      const { confirmNewsletter } = await import("@/lib/newsletter-mail");
+      expect(await confirmNewsletter(db!.client, link![1], link![2])).toMatchObject({ result: "confirmed" });
+      expect(signup.newsletter_confirmed_at).toEqual(expect.any(String));
+
+      // The lead itself is saved, alerted and pushed as it is without the box.
+      // Each submit comes from its own address, so the ip is left out too.
+      const { id: _a, raw: _ra, ip: _ia, ...lead } = checked.lead!;
+      const { id: _b, raw: _rb, ip: _ib, ...leadWithout } = without.lead!;
+      expect(lead).toEqual(leadWithout);
+      expect(lead.source).toBe(form);
+      expect(checked.alerts).toHaveLength(1);
+      expect(checked.alerts.map((m) => m.subject)).toEqual(without.alerts.map((m) => m.subject));
+      expect(checked.lofty).toEqual(without.lofty);
+    });
+  }
+
+  test("unchecked: no subscribe row and no confirm email", async () => {
+    for (const form of FORMS) {
+      const r = await submitForm(form, { riverReport: false });
+      expect(r.status).toBe(200);
+      expect(r.lead).toBeDefined();
+      expect(r.alerts).toHaveLength(1);
+      expect(r.signups).toHaveLength(0);
+      expect(r.confirms).toHaveLength(0);
+    }
+  });
+
+  test("Terms agreed with no riverReport sent: no subscribe row and no confirm email", async () => {
+    for (const form of FORMS) {
+      const r = await submitForm(form, { termsConsent: true });
+      expect(r.status).toBe(200);
+      expect(r.lead).toBeDefined();
+      expect(r.signups).toHaveLength(0);
+      expect(r.confirms).toHaveLength(0);
+    }
+  });
+
+  test("the confirm email throwing: still a 200, Anthony's alert still goes", async () => {
+    // With no signing secret, building the confirm link throws inside
+    // sendNewsletterConfirm, after the subscribe row is saved.
+    const secret = process.env.UNSUBSCRIBE_SECRET;
+    const cron = process.env.CRON_SECRET;
+    delete process.env.UNSUBSCRIBE_SECRET;
+    delete process.env.CRON_SECRET;
+    const error = console.error;
+    const errors: string[] = [];
+    console.error = (...args: unknown[]) => void errors.push(args.map(String).join(" "));
+    try {
+      const r = await submitForm("listing-alert", { riverReport: true });
+      expect(r.status).toBe(200);
+      expect(r.body).toMatchObject({ ok: true, accepted: true });
+      expect(r.lead).toBeDefined();
+      expect(r.alerts).toHaveLength(1);
+      expect(r.confirms).toHaveLength(0);
+      // Left as a signup whose confirm never arrived: unconfirmed, off the list.
+      expect(r.signups).toHaveLength(1);
+      expect(r.signups[0].newsletter_confirmed_at).toBeUndefined();
+      expect(errors.some((e) => e.includes("River Report box signup failed"))).toBe(true);
+    } finally {
+      console.error = error;
+      process.env.UNSUBSCRIBE_SECRET = secret;
+      if (cron !== undefined) process.env.CRON_SECRET = cron;
+    }
+  });
+
+  test("on the signup card itself: still one subscribe row and one confirm email", async () => {
+    const r = await submitForm(SOURCE, { riverReport: true, intent: "exploring" });
+    expect(r.status).toBe(200);
+    expect(r.signups).toHaveLength(1);
+    expect(r.confirms).toHaveLength(1);
+  });
+});

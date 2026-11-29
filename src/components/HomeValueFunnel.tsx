@@ -71,6 +71,8 @@ const contactSchema = z.object({
   termsConsent: z
     .boolean()
     .refine((v) => v === true, { message: "You must agree to continue" }),
+  // The River Report, optional and unchecked by default (T-138).
+  riverReport: z.boolean().optional(),
 });
 type ContactValues = z.infer<typeof contactSchema>;
 
@@ -368,6 +370,7 @@ function ContactFormInline({
       timeframe: "" as TimeframeValue,
       smsConsent: false,
       termsConsent: false,
+      riverReport: false,
       ...(asking ? { homeAddress: askAddress } : {}),
     },
   });
@@ -378,6 +381,7 @@ function ContactFormInline({
   const smsId = useId();
   const termsId = useId();
   const termsErrorId = useId();
+  const riverReportId = useId();
 
   const startOnce = () => {
     if (hasStarted) return;
@@ -555,6 +559,18 @@ function ContactFormInline({
             {errors.termsConsent.message}
           </p>
         )}
+        <label
+          htmlFor={riverReportId}
+          className="flex items-start gap-3 text-[12px] leading-[1.55] text-ink-soft/70"
+        >
+          <input
+            id={riverReportId}
+            type="checkbox"
+            {...register("riverReport")}
+            className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-ink"
+          />
+          <span>Also send me The River Report, Anthony&apos;s monthly market email.</span>
+        </label>
       </div>
 
       <div className="mt-6 flex flex-col gap-3">

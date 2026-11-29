@@ -116,6 +116,9 @@ const schema = z.object({
   // Consent
   smsConsent: z.boolean().optional(),
   termsConsent: z.boolean().optional(),
+  // The "Also send me The River Report" box on a lead form (T-138). Only
+  // true signs anyone up, and then only through the double opt in.
+  riverReport: z.boolean().optional(),
 
   // Attribution / context
   utm: utmSchema,
@@ -324,6 +327,41 @@ export async function POST(req: Request) {
           await sendNewsletterConfirm(getSupabase(), signup);
         } catch (err) {
           console.error("[lead] newsletter confirm email failed:", err);
+        }
+      });
+    }
+
+    // A lead form with its River Report box checked (T-138) starts the same
+    // double opt in as the signup card: a market-report-subscribe row of its
+    // own, then the confirm email carrying that row's id. The lead above is
+    // untouched, and a failure here is logged, never returned. No Lofty push.
+    const email = lead.email;
+    if (lead.riverReport === true && lead.source !== NEWSLETTER_SOURCE && email) {
+      const signup: LeadInput = {
+        source: NEWSLETTER_SOURCE,
+        funnelStep: "completed",
+        intent: "exploring",
+        email,
+        name: lead.name,
+        firstName: lead.firstName,
+        lastName: lead.lastName,
+        postalCode: lead.postalCode,
+        termsConsent: lead.termsConsent,
+        visitorId: lead.visitorId,
+        landingPage: lead.landingPage,
+        placement: lead.source,
+      };
+      after(async () => {
+        try {
+          const signupId = await persistLead(signup, { userAgent, ip });
+          if (!signupId) return;
+          await sendNewsletterConfirm(getSupabase(), {
+            leadId: signupId,
+            email,
+            firstName: lead.firstName ?? lead.name?.split(" ")[0],
+          });
+        } catch (err) {
+          console.error("[lead] River Report box signup failed:", err);
         }
       });
     }

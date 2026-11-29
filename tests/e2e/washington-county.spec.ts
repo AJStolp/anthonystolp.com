@@ -110,7 +110,7 @@ test.describe("Washington County alert cards", () => {
     await card.scrollIntoViewIfNeeded();
     await card.getByLabel("First name").fill("Jamie");
     await card.getByLabel("Last name").fill("Rivera");
-    await card.getByLabel("Email").fill(testEmail("west-bend"));
+    await card.getByLabel("Email", { exact: true }).fill(testEmail("west-bend"));
     await card.getByLabel(/I agree to the/).check();
     await card.getByRole("button", { name: /Get West Bend listings/ }).click();
 
@@ -131,7 +131,7 @@ test.describe("Washington County alert cards", () => {
     await card.getByLabel("Town", { exact: true }).selectOption("Germantown");
     await card.getByLabel("First name").fill("Jamie");
     await card.getByLabel("Last name").fill("Rivera");
-    await card.getByLabel("Email").fill(testEmail("home-germantown"));
+    await card.getByLabel("Email", { exact: true }).fill(testEmail("home-germantown"));
     await card.getByLabel(/I agree to the/).check();
     await card.getByRole("button", { name: "Get Ozaukee County listings" }).click();
 

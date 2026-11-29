@@ -30,6 +30,8 @@ const schema = z.object({
   termsConsent: z
     .boolean()
     .refine((v) => v === true, { message: "You must agree to continue" }),
+  // The River Report, optional and unchecked by default (T-138).
+  riverReport: z.boolean().optional(),
 });
 
 type FormValues = z.infer<typeof schema>;
@@ -74,7 +76,7 @@ export function LeadForm({
     reset,
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
-    defaultValues: { intent: "buy", smsConsent: false, termsConsent: false },
+    defaultValues: { intent: "buy", smsConsent: false, termsConsent: false, riverReport: false },
   });
 
   // Capture attribution + prefill intent and address from URL on mount.
@@ -120,6 +122,7 @@ export function LeadForm({
   const smsId = useId();
   const termsId = useId();
   const termsErrorId = useId();
+  const riverReportId = useId();
   const formErrorId = useId();
 
   const onSubmit = async (values: FormValues) => {
@@ -370,6 +373,18 @@ export function LeadForm({
                     {errors.termsConsent.message}
                   </p>
                 )}
+                <label
+                  htmlFor={riverReportId}
+                  className="flex items-start gap-3 text-[12px] leading-[1.55] text-white/65"
+                >
+                  <input
+                    id={riverReportId}
+                    type="checkbox"
+                    {...register("riverReport")}
+                    className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-white"
+                  />
+                  <span>Also send me The River Report, Anthony&apos;s monthly market email.</span>
+                </label>
               </div>
 
               <div className="mt-6 flex flex-col gap-3">

@@ -21,6 +21,8 @@ const schema = z.object({
   termsConsent: z
     .boolean()
     .refine((v) => v === true, { message: "You must agree to continue" }),
+  // Unchecked unless the visitor ticks it, and separate from Terms (T-138).
+  riverReport: z.boolean(),
 });
 type FormValues = z.infer<typeof schema>;
 
@@ -66,6 +68,7 @@ export function ListingAlertCard({
   const bedsId = `${id}-beds`;
   const termsId = `${id}-terms`;
   const termsErrorId = `${id}-terms-error`;
+  const riverReportId = `${id}-river-report`;
   const formErrorId = `${id}-form-error`;
 
   const {
@@ -81,6 +84,7 @@ export function ListingAlertCard({
       priceRange: "",
       beds: "",
       termsConsent: false,
+      riverReport: false,
     },
   });
 
@@ -117,6 +121,7 @@ export function ListingAlertCard({
           ...(values.priceRange ? { priceRange: values.priceRange } : {}),
           ...(values.beds ? { beds: values.beds } : {}),
           termsConsent: values.termsConsent,
+          riverReport: values.riverReport,
           hp_company: honeypot,
           landingPage: window.location.href,
           ...captureAttribution(),
@@ -321,6 +326,20 @@ export function ListingAlertCard({
                   {errors.termsConsent.message}
                 </p>
               ) : null}
+            </div>
+            <div>
+              <label
+                htmlFor={riverReportId}
+                className="flex items-start gap-3 text-[13px] leading-[1.55] text-ink-soft"
+              >
+                <input
+                  id={riverReportId}
+                  type="checkbox"
+                  {...register("riverReport")}
+                  className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-ink"
+                />
+                <span>Also send me The River Report, Anthony&apos;s monthly market email.</span>
+              </label>
             </div>
             <div>
               <button
