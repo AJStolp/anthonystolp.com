@@ -13,9 +13,9 @@
 
 export const LOFTY_RELAY_SECRET_HEADER = "X-Lofty-Relay-Secret";
 
-// The source every site form's lead carries in Lofty, one per form, all under
-// "anthonystolp.com" so a Lofty rule or report can match the whole site
-// (T-137).
+// The name of each site form, one per form, all under "anthonystolp.com" so a
+// Lofty rule or report can match the whole site (T-137). Callers pass one as
+// the lead's source, and createLoftyLead sends it to Lofty as a tag.
 export const LOFTY_SOURCE = {
   contact: "anthonystolp.com Contact",
   northwoods: "anthonystolp.com Northwoods",
@@ -28,6 +28,14 @@ export const LOFTY_SOURCE = {
 } as const;
 
 export type LoftySource = (typeof LOFTY_SOURCE)[keyof typeof LOFTY_SOURCE];
+
+// Lofty files a lead under a source name only when it already knows the name;
+// any other name files as Other (T-141, measured 2026-11-28). So the Source
+// field Lofty gets is one it knows: Open House for open house sign ins and
+// Website for every other form.
+function loftySourceFor(form: LoftySource): "Open House" | "Website" {
+  return form === LOFTY_SOURCE.openHouse ? "Open House" : "Website";
+}
 
 // Added to every lead it applies to, whatever the form. Lofty's "My Market
 // Leads" rule needs a phone, so an email only lead is tagged for a rule of
@@ -72,12 +80,13 @@ export async function createLoftyLead(
   const tags = [...(input.tags ?? [])];
   if (!phone) tags.push(NO_PHONE_TAG);
   if (input.smsConsent === true) tags.push(SMS_CONSENT_TAG);
+  tags.push(input.source);
 
   if (input.lastName) body.lastName = input.lastName.slice(0, 30);
   if (input.email) body.emails = [input.email];
   if (phone) body.phones = [phone];
-  body.source = input.source;
-  if (tags.length) body.tags = tags.map((t) => t.slice(0, 64));
+  body.source = loftySourceFor(input.source);
+  body.tags = tags.map((t) => t.slice(0, 64));
   if (input.note) body.content = input.note;
 
   try {

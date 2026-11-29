@@ -121,8 +121,8 @@ describe("the confirm click and Lofty", () => {
       {
         firstName: "Sam",
         emails: ["sam@example.com"],
-        source: "anthonystolp.com Newsletter",
-        tags: ["River Report", "No phone"],
+        source: "Website",
+        tags: ["River Report", "No phone", "anthonystolp.com Newsletter"],
         content: "Confirmed their signup for The River Report on the website.",
       },
     ]);
@@ -170,7 +170,7 @@ describe("the confirm click and Lofty", () => {
       firstName: "Sam",
       lastName: "Tester",
       phones: ["262-555-0100"],
-      tags: ["River Report", "SMS consent"],
+      tags: ["River Report", "SMS consent", "anthonystolp.com Newsletter"],
     });
   });
 

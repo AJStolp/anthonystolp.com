@@ -102,17 +102,18 @@ describe("the lead notification email", () => {
   });
 });
 
-// T-137: each form's lead reaches Lofty under its anthonystolp.com source,
-// and the No phone and SMS consent tags come through from every one of them.
+// T-137: the No phone and SMS consent tags come through from every form.
+// T-141: each lead goes in under a source Lofty knows, Open House or Website,
+// and carries its form's anthonystolp.com name as a tag.
 describe("the Lofty push from each form", () => {
-  const FORMS: [source: string, loftySource: string][] = [
-    ["contact-form", "anthonystolp.com Contact"],
-    ["northwoods", "anthonystolp.com Northwoods"],
-    ["home-value", "anthonystolp.com Home Value"],
-    ["listing-alert", "anthonystolp.com Listing Alert"],
-    ["save-home", "anthonystolp.com Saved Home"],
-    ["similar-homes", "anthonystolp.com Similar Homes"],
-    ["open-house", "anthonystolp.com Open House"],
+  const FORMS: [source: string, loftySource: string, formTag: string][] = [
+    ["contact-form", "Website", "anthonystolp.com Contact"],
+    ["northwoods", "Website", "anthonystolp.com Northwoods"],
+    ["home-value", "Website", "anthonystolp.com Home Value"],
+    ["listing-alert", "Website", "anthonystolp.com Listing Alert"],
+    ["save-home", "Website", "anthonystolp.com Saved Home"],
+    ["similar-homes", "Website", "anthonystolp.com Similar Homes"],
+    ["open-house", "Open House", "anthonystolp.com Open House"],
   ];
 
   async function push(source: string, fields: Record<string, unknown>) {
@@ -144,23 +145,25 @@ describe("the Lofty push from each form", () => {
     return lofty.posts[0] as { source: string; tags: string[] };
   }
 
-  test("no phone and SMS consent given: both tags, under the form's source", async () => {
-    for (const [source, loftySource] of FORMS) {
+  test("no phone and SMS consent given: both tags and the form's tag, under its Lofty source", async () => {
+    for (const [source, loftySource, formTag] of FORMS) {
       const lead = await push(source, { smsConsent: true });
       expect(lead.source).toBe(loftySource);
       expect(lead.tags).toContain("No phone");
       expect(lead.tags).toContain("SMS consent");
+      expect(lead.tags).toContain(formTag);
     }
   });
 
   // The listing forms ask for no phone, so their leads are always No phone.
   test("a phone and no SMS consent, on a form that takes a phone: neither tag", async () => {
     const LISTING = ["listing-alert", "save-home", "similar-homes"];
-    for (const [source] of FORMS.filter(([s]) => !LISTING.includes(s))) {
+    for (const [source, , formTag] of FORMS.filter(([s]) => !LISTING.includes(s))) {
       for (const consent of [{ smsConsent: false }, {}]) {
         const lead = await push(source, { phone: "262-555-0100", ...consent });
-        expect(lead.tags ?? []).not.toContain("No phone");
-        expect(lead.tags ?? []).not.toContain("SMS consent");
+        expect(lead.tags).not.toContain("No phone");
+        expect(lead.tags).not.toContain("SMS consent");
+        expect(lead.tags).toContain(formTag);
       }
     }
   });

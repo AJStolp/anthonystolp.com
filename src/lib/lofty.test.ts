@@ -2,9 +2,9 @@ import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 import { FAKE_RELAY_SECRET, FAKE_RELAY_URL, fakeLofty } from "./fake-lofty";
 import { createLoftyLead, LOFTY_SOURCE } from "./lofty";
 
-// T-137: every lead goes in under an anthonystolp.com source, and the two
-// tags a Lofty rule can assign on are added to every lead they apply to,
-// whatever the form. The request body asserted on is the one the real
+// T-137: the two tags a Lofty rule can assign on are added to every lead
+// they apply to, whatever the form, and T-141 adds the form's anthonystolp.com
+// name after them. The request body asserted on is the one the real
 // createLoftyLead built and handed to fetch.
 const lofty = fakeLofty();
 afterAll(() => lofty.restore());
@@ -34,11 +34,34 @@ describe("the source names", () => {
       "anthonystolp.com Similar Homes",
     ]);
   });
+});
 
-  test("go to Lofty as the lead's source", async () => {
-    await createLoftyLead({ ...base, source: LOFTY_SOURCE.openHouse });
-    expect(lofty.posts[0].source).toBe("anthonystolp.com Open House");
+// T-141: Lofty files a lead under a source only when it knows the name, and
+// any other name reads Source: Other. So each form goes in as Open House or
+// Website, and its anthonystolp.com name rides along as a tag of its own.
+describe("each form in Lofty", () => {
+  const FORMS = [
+    [LOFTY_SOURCE.contact, "Website"],
+    [LOFTY_SOURCE.northwoods, "Website"],
+    [LOFTY_SOURCE.homeValue, "Website"],
+    [LOFTY_SOURCE.listingAlert, "Website"],
+    [LOFTY_SOURCE.savedHome, "Website"],
+    [LOFTY_SOURCE.similarHomes, "Website"],
+    [LOFTY_SOURCE.openHouse, "Open House"],
+    [LOFTY_SOURCE.newsletter, "Website"],
+  ] as const;
+
+  test("covers every form name", () => {
+    expect(FORMS.map(([form]) => form).sort()).toEqual(Object.values(LOFTY_SOURCE).sort());
   });
+
+  for (const [form, loftySource] of FORMS) {
+    test(`${form}: source ${loftySource}, its name as the last tag after today's tags`, async () => {
+      await createLoftyLead({ ...base, source: form, smsConsent: true });
+      expect(lofty.posts[0].source).toBe(loftySource);
+      expect(lofty.posts[0].tags).toEqual(["Contact form", "No phone", "SMS consent", form]);
+    });
+  }
 });
 
 describe("the No phone tag", () => {
@@ -46,40 +69,45 @@ describe("the No phone tag", () => {
     for (const phone of [undefined, null, "", "   "]) {
       lofty.posts.length = 0;
       await createLoftyLead({ ...base, phone });
-      expect(lofty.posts[0].tags).toEqual(["Contact form", "No phone"]);
+      expect(lofty.posts[0].tags).toEqual(["Contact form", "No phone", "anthonystolp.com Contact"]);
       expect(lofty.posts[0].phones).toBeUndefined();
     }
   });
 
   test("is not added when there is a phone", async () => {
     await createLoftyLead({ ...base, phone: "262-555-0100" });
-    expect(lofty.posts[0].tags).toEqual(["Contact form"]);
+    expect(lofty.posts[0].tags).toEqual(["Contact form", "anthonystolp.com Contact"]);
     expect(lofty.posts[0].phones).toEqual(["262-555-0100"]);
   });
 
   test("is added to a lead with no tags of its own", async () => {
     await createLoftyLead({ firstName: "Sam", source: LOFTY_SOURCE.newsletter });
-    expect(lofty.posts[0].tags).toEqual(["No phone"]);
+    expect(lofty.posts[0].tags).toEqual(["No phone", "anthonystolp.com Newsletter"]);
   });
 });
 
 describe("the SMS consent tag", () => {
   test("is added only when smsConsent is true", async () => {
     await createLoftyLead({ ...base, phone: "262-555-0100", smsConsent: true });
-    expect(lofty.posts[0].tags).toEqual(["Contact form", "SMS consent"]);
+    expect(lofty.posts[0].tags).toEqual(["Contact form", "SMS consent", "anthonystolp.com Contact"]);
   });
 
   test("is never added when smsConsent is false or missing", async () => {
     for (const smsConsent of [false, null, undefined]) {
       lofty.posts.length = 0;
       await createLoftyLead({ ...base, phone: "262-555-0100", smsConsent });
-      expect(lofty.posts[0].tags).toEqual(["Contact form"]);
+      expect(lofty.posts[0].tags).toEqual(["Contact form", "anthonystolp.com Contact"]);
     }
   });
 
   test("sits beside No phone on a lead with both", async () => {
     await createLoftyLead({ ...base, smsConsent: true });
-    expect(lofty.posts[0].tags).toEqual(["Contact form", "No phone", "SMS consent"]);
+    expect(lofty.posts[0].tags).toEqual([
+      "Contact form",
+      "No phone",
+      "SMS consent",
+      "anthonystolp.com Contact",
+    ]);
   });
 });
 
@@ -127,8 +155,8 @@ describe("the n8n relay", () => {
         lastName: "Tester",
         emails: ["sam@example.com"],
         phones: ["262-555-0100"],
-        source: "anthonystolp.com Home Value",
-        tags: ["Seller", "x".repeat(64), "SMS consent"],
+        source: "Website",
+        tags: ["Seller", "x".repeat(64), "SMS consent", "anthonystolp.com Home Value"],
         content: "Wants a valuation.",
       },
     ]);

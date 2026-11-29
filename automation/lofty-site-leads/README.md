@@ -35,6 +35,22 @@ Site Lead Webhook   POST /webhook/lofty-site-lead, Header Auth on X-Lofty-Relay-
 - **The body the site sends** is built in `createLoftyLead` in `src/lib/lofty.ts`. A field
   added there must be added to `ALLOWED` in **Validate Lead** too, or every lead answers 400.
 
+## The sources Lofty recognizes
+
+Lofty files a lead under its `source` only when it already knows the name. Measured through
+this relay on 2026-11-28 (T-141):
+
+| `source` sent | Lofty's Source field |
+|---|---|
+| `Website` | Website |
+| `Open House` | Open House |
+| any other name, such as `anthonystolp.com Contact` | Other, with the name added as a tag |
+
+Lofty's API docs list `source` as a plain string, with no list of valid names and no way to
+add one. So the site sends `Open House` for open house sign ins and `Website` for every
+other form, and puts the form's own name (`anthonystolp.com Contact`, `anthonystolp.com
+Home Value` and the rest) in `tags`. The relay passes both through unchanged.
+
 ## One time setup
 
 Done by AJ or a lead session after the site change is merged. Nothing here creates, prints
@@ -98,7 +114,7 @@ Run these from any machine. Replace `<URL>` and `<SECRET>` with the values above
 1. **No secret, nothing created.** Expect `403`:
    ```
    curl -s -i -X POST "<URL>" -H "Content-Type: application/json" \
-     -d '{"firstName":"Relay","source":"anthonystolp.com Contact"}'
+     -d '{"firstName":"Relay","source":"Website"}'
    ```
 2. **Bad body, nothing created.** Expect `400` and `"firstName is required"`:
    ```
@@ -109,13 +125,14 @@ Run these from any machine. Replace `<URL>` and `<SECRET>` with the values above
    ```
    curl -s -i -X POST "<URL>" -H "Content-Type: application/json" \
      -H "X-Lofty-Relay-Secret: <SECRET>" \
-     -d '{"firstName":"Relay","lastName":"Test","emails":["relay-test@example.com"],"source":"anthonystolp.com Contact","tags":["No phone"]}'
+     -d '{"firstName":"Relay","lastName":"Test","emails":["relay-test@example.com"],"source":"Website","tags":["No phone","anthonystolp.com Contact"]}'
    ```
-   Find the lead in Lofty under source **anthonystolp.com Contact**, then delete it. A
-   `502` with `"status":401` means the **Lofty n8n_leads** credential is wrong: check that
-   the value starts with `token ` and that it is the `n8n_leads` key.
+   Find the lead in Lofty under source **Website**, tagged **anthonystolp.com Contact**,
+   then delete it. A `502` with `"status":401` means the **Lofty n8n_leads** credential is
+   wrong: check that the value starts with `token ` and that it is the `n8n_leads` key.
 4. **From the site.** After the Vercel redeploy, submit one form on anthonystolp.com and
-   confirm the lead appears in Lofty under its anthonystolp.com source within a minute.
+   confirm the lead appears in Lofty within a minute, under source Website (Open House for
+   an open house sign in) and tagged with the form's anthonystolp.com name.
    Delete it in Lofty and in `/admin/leads` afterwards. If it does not appear, the Vercel
    function log carries a `[lofty]` line with the reason.
 
