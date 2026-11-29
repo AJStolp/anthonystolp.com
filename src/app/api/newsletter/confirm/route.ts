@@ -1,14 +1,20 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { z } from "zod";
 import { getAgentProfile } from "@/lib/agent-profile";
+import { createLoftyLead } from "@/lib/lofty";
 import { NEWSLETTER_NAME } from "@/lib/newsletter";
-import { confirmNewsletter, type ConfirmResult } from "@/lib/newsletter-mail";
+import {
+  confirmNewsletter,
+  newsletterLoftyLead,
+  type ConfirmOutcome,
+} from "@/lib/newsletter-mail";
 import { getSupabase } from "@/lib/supabase-server";
 
 // The link in the River Report confirm email (T-113). A good token confirms
 // the signup, sends the welcome email and lands on /newsletter/confirmed. A
 // bad one, including an unsubscribe token, gets an error page and changes
-// nothing.
+// nothing. A first confirm also puts the signup into Lofty after the
+// response, so a Lofty failure never touches the redirect (T-137).
 
 export const runtime = "nodejs";
 
@@ -37,20 +43,28 @@ export async function GET(req: Request): Promise<Response> {
     t: url.searchParams.get("t"),
   });
 
-  let result: ConfirmResult = "invalid";
+  let outcome: ConfirmOutcome = { result: "invalid" };
   if (parsed.success) {
     try {
-      result = await confirmNewsletter(getSupabase(), parsed.data.lid, parsed.data.t);
+      outcome = await confirmNewsletter(getSupabase(), parsed.data.lid, parsed.data.t);
     } catch (err) {
       console.error("[newsletter/confirm] failed:", err);
-      result = "error";
+      outcome = { result: "error" };
     }
   }
 
-  if (result === "confirmed") {
+  if (outcome.result === "confirmed") {
+    if (outcome.firstConfirm) {
+      const loftyLead = newsletterLoftyLead(outcome.signup);
+      // createLoftyLead never throws: a failure is logged and returns null.
+      after(async () => {
+        const id = await createLoftyLead(loftyLead);
+        if (!id) console.error("[newsletter/confirm] signup not created in Lofty");
+      });
+    }
     return NextResponse.redirect(new URL("/newsletter/confirmed", url), 303);
   }
-  if (result === "invalid") {
+  if (outcome.result === "invalid") {
     return page(
       "This confirm link doesn't work",
       `It may be incomplete or copied wrong. Open the link straight from your ${NEWSLETTER_NAME} confirm email, or <a href="/#market-report">sign up again</a>.`,

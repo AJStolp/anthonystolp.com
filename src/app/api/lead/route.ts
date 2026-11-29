@@ -5,7 +5,7 @@ import { generateDraft, type LeadDraftInput } from "@/lib/ai-draft";
 import { runLeadDefenses } from "@/lib/bot-defense";
 import { getSupabase } from "@/lib/supabase-server";
 import { resolveToken, type LinkTokenContext } from "@/lib/link-tokens";
-import { createLoftyLead } from "@/lib/lofty";
+import { createLoftyLead, LOFTY_SOURCE } from "@/lib/lofty";
 import { contactLoftyLead, isContactLeadSource } from "@/lib/contact-leads";
 import { northwoodsCc } from "@/lib/northwoods";
 import { alertSubject, homeValueLoftyLead } from "@/lib/hot-lead";
@@ -314,7 +314,8 @@ export async function POST(req: Request) {
 
     // A River Report signup is not on the list until its confirm link is
     // clicked. The confirm email goes out after the response, so a Resend
-    // failure never fails the signup (T-113). No Lofty push for this source.
+    // failure never fails the signup (T-113). No Lofty push here: a signup
+    // reaches Lofty only when its confirm link is clicked (T-137).
     if (lead.source === NEWSLETTER_SOURCE && leadId && lead.email) {
       const signup = {
         leadId,
@@ -773,9 +774,10 @@ async function pushOpenHouseToLofty(lead: LeadInput): Promise<void> {
     lastName,
     email: lead.email ?? null,
     phone: lead.phone ?? null,
-    source: "Open House",
+    source: LOFTY_SOURCE.openHouse,
     tags,
     note: `Signed in at ${propertyLabel} open house. Working with an agent: ${agentNote}.`,
+    smsConsent: lead.smsConsent,
   });
 }
 

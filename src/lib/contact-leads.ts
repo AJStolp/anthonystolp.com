@@ -1,10 +1,10 @@
-import type { LoftyLeadInput } from "./lofty";
+import { LOFTY_SOURCE, type LoftyLeadInput } from "./lofty";
 
 // The contact forms that reach Lofty directly: the home page's and the
 // Northwoods page's, both the shared LeadForm, which asks for a name (T-080).
 const CONTACT_SOURCES = {
-  "contact-form": { source: "Website Contact", tag: "Contact form", form: "the contact form" },
-  northwoods: { source: "Website Northwoods", tag: "Northwoods", form: "the Northwoods contact form" },
+  "contact-form": { source: LOFTY_SOURCE.contact, tag: "Contact form", form: "the contact form" },
+  northwoods: { source: LOFTY_SOURCE.northwoods, tag: "Northwoods", form: "the Northwoods contact form" },
 } as const;
 
 type ContactSource = keyof typeof CONTACT_SOURCES;
@@ -27,6 +27,7 @@ export type ContactLead = {
   phone?: string | null;
   intent?: string | null;
   message?: string | null;
+  smsConsent?: boolean | null;
 };
 
 // The Lofty lead for a contact form, or null when it is not one, or has no
@@ -56,5 +57,6 @@ export function contactLoftyLead(lead: ContactLead): LoftyLeadInput | null {
     source,
     tags,
     note,
+    smsConsent: lead.smsConsent,
   };
 }

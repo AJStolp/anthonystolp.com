@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, mock, test } from "bun:test";
+import { afterAll, beforeEach, describe, expect, mock, spyOn, test } from "bun:test";
+import { fakeLofty } from "@/lib/fake-lofty";
 import { fakeSupabase, type FakeSupabase } from "@/lib/fake-supabase";
 
 // T-113: the confirm link in the River Report confirm email, and the
@@ -17,6 +18,22 @@ mock.module("resend", () => ({
 }));
 let db: FakeSupabase;
 mock.module("@/lib/supabase-server", () => ({ getSupabase: () => db.client }));
+// Lofty's create-lead request is caught at fetch (T-137), so the real
+// createLoftyLead runs and its request body is what the tests read.
+const lofty = fakeLofty();
+afterAll(() => lofty.restore());
+// after() work is held here, and a test that needs it runs it with flush().
+const deferred: (() => Promise<unknown> | unknown)[] = [];
+const nextServer = await import("next/server");
+mock.module("next/server", () => ({
+  ...nextServer,
+  after: (fn: () => Promise<unknown> | unknown) => {
+    deferred.push(fn);
+  },
+}));
+async function flush() {
+  while (deferred.length) await deferred.shift()!();
+}
 
 process.env.UNSUBSCRIBE_SECRET = "test-secret";
 process.env.RESEND_API_KEY = "re_test";
@@ -33,6 +50,9 @@ const SOURCE = "market-report-subscribe";
 
 beforeEach(() => {
   sent.length = 0;
+  deferred.length = 0;
+  lofty.posts.length = 0;
+  lofty.mode = "ok";
   db = fakeSupabase({
     funnel_leads: [
       {
@@ -84,6 +104,98 @@ describe("GET /api/newsletter/confirm", () => {
     expect(res.status).toBe(400);
     expect(row().newsletter_confirmed_at).toBeNull();
     expect(sent).toHaveLength(0);
+  });
+});
+
+// T-137: a signup reaches Lofty when its confirm link is clicked, once.
+describe("the confirm click and Lofty", () => {
+  const OTHER = "22222222-2222-4222-8222-222222222222";
+
+  test("a first confirm pushes one Lofty lead after the redirect", async () => {
+    const res = await confirm(LID, confirmToken(LID));
+    expect(res.status).toBe(303);
+    // Off the response path: nothing reached Lofty before the redirect.
+    expect(lofty.posts).toHaveLength(0);
+    await flush();
+    expect(lofty.posts).toEqual([
+      {
+        firstName: "Sam",
+        emails: ["sam@example.com"],
+        source: "anthonystolp.com Newsletter",
+        tags: ["River Report", "No phone"],
+        content: "Confirmed their signup for The River Report on the website.",
+      },
+    ]);
+  });
+
+  test("clicking the same link twice pushes once", async () => {
+    await confirm(LID, confirmToken(LID));
+    await flush();
+    const again = await confirm(LID, confirmToken(LID));
+    expect(again.status).toBe(303);
+    await flush();
+    expect(lofty.posts).toHaveLength(1);
+  });
+
+  test("a bad link or an unsubscribe token pushes nothing", async () => {
+    await confirm(LID, "0".repeat(32));
+    await confirm(LID, unsubscribeToken(LID));
+    await flush();
+    expect(lofty.posts).toHaveLength(0);
+  });
+
+  test("confirming again after unsubscribing, from a new signup, pushes nothing", async () => {
+    db.tables.funnel_leads.push({
+      id: OTHER,
+      agent_id: null,
+      source: SOURCE,
+      email: "sam@example.com",
+      name: "Sam",
+      newsletter_confirmed_at: null,
+      unsubscribed_at: null,
+    });
+    // The first signup was confirmed once and then unsubscribed.
+    row().newsletter_confirmed_at = "2026-11-01T00:00:00Z";
+    const res = await confirm(OTHER, confirmToken(OTHER));
+    expect(res.status).toBe(303);
+    await flush();
+    expect(lofty.posts).toHaveLength(0);
+  });
+
+  test("a phone and SMS consent on the row reach Lofty, with no No phone tag", async () => {
+    Object.assign(row(), { name: "Sam Tester", phone: "262-555-0100", sms_consent: true });
+    await confirm(LID, confirmToken(LID));
+    await flush();
+    expect(lofty.posts[0]).toMatchObject({
+      firstName: "Sam",
+      lastName: "Tester",
+      phones: ["262-555-0100"],
+      tags: ["River Report", "SMS consent"],
+    });
+  });
+
+  test("a signup with no name goes in as River Report Subscriber", async () => {
+    row().name = null;
+    await confirm(LID, confirmToken(LID));
+    await flush();
+    expect(lofty.posts[0]).toMatchObject({ firstName: "River Report", lastName: "Subscriber" });
+  });
+
+  test("a Lofty failure leaves the redirect, the confirm and the welcome intact", async () => {
+    lofty.mode = "reject";
+    const error = spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const res = await confirm(LID, confirmToken(LID));
+      expect(res.status).toBe(303);
+      expect(res.headers.get("location")).toBe("https://anthonystolp.com/newsletter/confirmed");
+      await flush();
+      expect(lofty.posts).toHaveLength(1);
+      expect(error).toHaveBeenCalled();
+    } finally {
+      error.mockRestore();
+    }
+    expect(row().newsletter_confirmed_at).toBeTruthy();
+    expect(sent.map((m) => m.subject)).toEqual(["You're on the list"]);
   });
 });
 

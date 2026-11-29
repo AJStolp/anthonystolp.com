@@ -55,7 +55,7 @@ describe("the Lofty lead for a home value request", () => {
     const l = homeValueLoftyLead(hot)!;
     expect(l.firstName).toBe("Test");
     expect(l.lastName).toBe("Lead ContentEngine");
-    expect(l.source).toBe("Website Home Value");
+    expect(l.source).toBe("anthonystolp.com Home Value");
     expect(l.tags).toEqual(["Seller", "Home Value", "Cedarburg", "1 to 3 months", "Hot"]);
     expect(l.note).toBe(
       "Hot home value lead. Home value request for W62N215 Washington Ave, Cedarburg, WI 53012. Thinking about selling: 1 to 3 months.",
