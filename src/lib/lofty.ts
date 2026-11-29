@@ -9,16 +9,40 @@
 // Callers treat this as best-effort: a Lofty failure must never block a lead
 // from being saved. Nothing here throws; failures return null and are logged.
 
-const LOFTY_LEADS_URL = "https://api.lofty.com/v1.0/leads";
+export const LOFTY_LEADS_URL = "https://api.lofty.com/v1.0/leads";
+
+// The source every site form's lead carries in Lofty, one per form, all under
+// "anthonystolp.com" so a Lofty rule or report can match the whole site
+// (T-137).
+export const LOFTY_SOURCE = {
+  contact: "anthonystolp.com Contact",
+  northwoods: "anthonystolp.com Northwoods",
+  homeValue: "anthonystolp.com Home Value",
+  listingAlert: "anthonystolp.com Listing Alert",
+  savedHome: "anthonystolp.com Saved Home",
+  similarHomes: "anthonystolp.com Similar Homes",
+  openHouse: "anthonystolp.com Open House",
+  newsletter: "anthonystolp.com Newsletter",
+} as const;
+
+export type LoftySource = (typeof LOFTY_SOURCE)[keyof typeof LOFTY_SOURCE];
+
+// Added to every lead it applies to, whatever the form. Lofty's "My Market
+// Leads" rule needs a phone, so an email only lead is tagged for a rule of
+// its own. SMS consent is the form's checkbox, stored as
+// funnel_leads.sms_consent.
+export const NO_PHONE_TAG = "No phone";
+export const SMS_CONSENT_TAG = "SMS consent";
 
 export type LoftyLeadInput = {
   firstName: string;
   lastName?: string | null;
   email?: string | null;
   phone?: string | null;
-  source?: string | null;
+  source: LoftySource;
   tags?: string[];
   note?: string | null;
+  smsConsent?: boolean | null;
 };
 
 function postLofty(
@@ -47,11 +71,16 @@ export async function createLoftyLead(
   const body: Record<string, unknown> = {
     firstName: input.firstName.slice(0, 30),
   };
+  const phone = input.phone?.trim();
+  const tags = [...(input.tags ?? [])];
+  if (!phone) tags.push(NO_PHONE_TAG);
+  if (input.smsConsent === true) tags.push(SMS_CONSENT_TAG);
+
   if (input.lastName) body.lastName = input.lastName.slice(0, 30);
   if (input.email) body.emails = [input.email];
-  if (input.phone) body.phones = [input.phone];
-  if (input.source) body.source = input.source;
-  if (input.tags?.length) body.tags = input.tags.map((t) => t.slice(0, 64));
+  if (phone) body.phones = [phone];
+  body.source = input.source;
+  if (tags.length) body.tags = tags.map((t) => t.slice(0, 64));
   if (input.note) body.content = input.note;
 
   try {

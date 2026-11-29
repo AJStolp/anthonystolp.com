@@ -189,7 +189,7 @@ describe("clicking the confirm link", () => {
 
   test("confirms every signup row for that email, clears its unsubscribe, and sends the welcome", async () => {
     const db = list();
-    expect(await confirmNewsletter(db.client, LID, confirmToken(LID))).toBe("confirmed");
+    expect((await confirmNewsletter(db.client, LID, confirmToken(LID))).result).toBe("confirmed");
 
     const [mine, older, pat, contact] = db.tables.funnel_leads;
     expect(mine.newsletter_confirmed_at).toBeTruthy();
@@ -218,8 +218,8 @@ describe("clicking the confirm link", () => {
   test("a wrong token changes nothing and sends nothing", async () => {
     const db = list();
     const before = structuredClone(db.tables.funnel_leads);
-    expect(await confirmNewsletter(db.client, LID, "0".repeat(32))).toBe("invalid");
-    expect(await confirmNewsletter(db.client, LID, confirmToken(OTHER))).toBe("invalid");
+    expect((await confirmNewsletter(db.client, LID, "0".repeat(32))).result).toBe("invalid");
+    expect((await confirmNewsletter(db.client, LID, confirmToken(OTHER))).result).toBe("invalid");
     expect(db.tables.funnel_leads).toEqual(before);
     expect(sent).toHaveLength(0);
   });
@@ -227,7 +227,7 @@ describe("clicking the confirm link", () => {
   test("an unsubscribe token for the same lead cannot confirm it", async () => {
     const db = list();
     const before = structuredClone(db.tables.funnel_leads);
-    expect(await confirmNewsletter(db.client, LID, unsubscribeToken(LID))).toBe("invalid");
+    expect((await confirmNewsletter(db.client, LID, unsubscribeToken(LID))).result).toBe("invalid");
     expect(db.tables.funnel_leads).toEqual(before);
     expect(sent).toHaveLength(0);
   });
@@ -235,14 +235,14 @@ describe("clicking the confirm link", () => {
   test("a good token for a lead that is not a signup confirms nothing", async () => {
     const db = list();
     const contactId = "44444444-4444-4444-8444-444444444444";
-    expect(await confirmNewsletter(db.client, contactId, confirmToken(contactId))).toBe("invalid");
+    expect((await confirmNewsletter(db.client, contactId, confirmToken(contactId))).result).toBe("invalid");
     expect(db.tables.funnel_leads.every((r) => !r.newsletter_confirmed_at)).toBe(true);
   });
 
   test("a second click on a used link sends no second welcome", async () => {
     const db = list();
     await confirmNewsletter(db.client, LID, confirmToken(LID));
-    expect(await confirmNewsletter(db.client, LID, confirmToken(LID))).toBe("confirmed");
+    expect((await confirmNewsletter(db.client, LID, confirmToken(LID))).result).toBe("confirmed");
     expect(sent).toHaveLength(1);
   });
 });
@@ -262,7 +262,7 @@ describe("the newsletter Resend key", () => {
     const db = signupRow();
     expect(await sendNewsletterConfirm(db.client, { leadId: LID, email: "sam@example.com" })).toBe("sent");
     expect(keys).toEqual(["re_news"]);
-    expect(await confirmNewsletter(db.client, LID, confirmToken(LID))).toBe("confirmed");
+    expect((await confirmNewsletter(db.client, LID, confirmToken(LID))).result).toBe("confirmed");
     expect(keys).toEqual(["re_news", "re_news"]);
     expect(sent.map((m) => m.subject)).toEqual(["Confirm your River Report signup", "You're on the list"]);
   });
@@ -290,7 +290,7 @@ describe("the newsletter Resend key", () => {
     try {
       const db = signupRow();
       expect(await sendNewsletterConfirm(db.client, { leadId: LID, email: "sam@example.com" })).toBe("not-sent");
-      expect(await confirmNewsletter(db.client, LID, confirmToken(LID))).toBe("confirmed");
+      expect((await confirmNewsletter(db.client, LID, confirmToken(LID))).result).toBe("confirmed");
       expect(db.tables.funnel_leads[0].newsletter_confirmed_at).toBeTruthy();
       expect(sent).toHaveLength(0);
       expect(keys).toHaveLength(0);

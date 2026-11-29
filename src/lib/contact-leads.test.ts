@@ -17,7 +17,7 @@ describe("contact forms in Lofty", () => {
       lastName: "van Dyke",
       email: "pat@example.com",
       phone: "(262) 555-0100",
-      source: "Website Contact",
+      source: "anthonystolp.com Contact",
       tags: ["Contact form", "Seller"],
       note: "Sent the contact form on the website and wants to sell. Message: Thinking spring.",
     });
@@ -25,7 +25,7 @@ describe("contact forms in Lofty", () => {
 
   test("the Northwoods form is tagged Northwoods", () => {
     const lead = contactLoftyLead({ source: "northwoods", name: "Sam", email: "s@example.com", intent: "buy" });
-    expect(lead?.source).toBe("Website Northwoods");
+    expect(lead?.source).toBe("anthonystolp.com Northwoods");
     expect(lead?.tags).toEqual(["Northwoods", "Buyer"]);
     expect(lead?.lastName).toBeNull();
     expect(lead?.note).toBe("Sent the Northwoods contact form on the website and wants to buy.");

@@ -16,6 +16,7 @@ import { Resend } from "resend";
 import { z } from "zod";
 import { getAgentProfile, type AgentProfile } from "./agent-profile";
 import { applyComplianceFooter } from "./email-compliance";
+import { LOFTY_SOURCE, type LoftyLeadInput } from "./lofty";
 import { NEWSLETTER_NAME, NEWSLETTER_SOURCE } from "./newsletter";
 import { escapeHtml } from "./utils";
 
@@ -193,6 +194,22 @@ function confirmEmail(agent: AgentProfile, signup: Signup): Message {
 
 export type ConfirmResult = "confirmed" | "invalid" | "error";
 
+// The signup a confirm click was for, as the Lofty push needs it.
+export type ConfirmedSignup = {
+  leadId: string;
+  email: string;
+  name: string | null;
+  phone: string | null;
+  smsConsent: boolean;
+};
+
+// `firstConfirm` is the signup joining the list for the first time: no signup
+// row with its email was confirmed before this click. A repeat click, and a
+// person confirming again after unsubscribing, are not first confirms.
+export type ConfirmOutcome =
+  | { result: "confirmed"; firstConfirm: boolean; signup: ConfirmedSignup }
+  | { result: "invalid" | "error" };
+
 /**
  * The confirm link's click. A good token confirms every signup row with that
  * email and clears unsubscribed_at on them (the only path that clears it),
@@ -203,27 +220,52 @@ export async function confirmNewsletter(
   db: SupabaseClient,
   leadId: string,
   token: string,
-): Promise<ConfirmResult> {
+): Promise<ConfirmOutcome> {
   let valid: boolean;
   try {
     valid = verifyConfirmToken(leadId, token);
   } catch (err) {
     console.error("[newsletter] cannot verify confirm link:", err);
-    return "error";
+    return { result: "error" };
   }
-  if (!valid) return "invalid";
+  if (!valid) return { result: "invalid" };
 
   const { data: lead, error } = await db
     .from("funnel_leads")
-    .select("id,agent_id,email,name,source,newsletter_confirmed_at,unsubscribed_at")
+    .select("id,agent_id,email,name,phone,sms_consent,source,newsletter_confirmed_at,unsubscribed_at")
     .eq("id", leadId)
     .maybeSingle();
   if (error) {
     console.error("[newsletter] confirm lookup failed:", error);
-    return "error";
+    return { result: "error" };
   }
-  if (!lead || lead.source !== NEWSLETTER_SOURCE || !lead.email) return "invalid";
-  if (lead.newsletter_confirmed_at && !lead.unsubscribed_at) return "confirmed";
+  if (!lead || lead.source !== NEWSLETTER_SOURCE || !lead.email) return { result: "invalid" };
+
+  const signup: ConfirmedSignup = {
+    leadId: lead.id as string,
+    email: lead.email as string,
+    name: (lead.name as string | null) ?? null,
+    phone: (lead.phone as string | null) ?? null,
+    smsConsent: lead.sms_consent === true,
+  };
+  if (lead.newsletter_confirmed_at && !lead.unsubscribed_at) {
+    return { result: "confirmed", firstConfirm: false, signup };
+  }
+
+  let firstConfirm = !lead.newsletter_confirmed_at;
+  if (firstConfirm) {
+    const { data: earlier, error: earlierError } = await db
+      .from("funnel_leads")
+      .select("id")
+      .eq("source", NEWSLETTER_SOURCE)
+      .eq("email", lead.email)
+      .not("newsletter_confirmed_at", "is", null)
+      .limit(1);
+    // A failed lookup counts as a first confirm: a second Lofty lead for the
+    // same person is better than none.
+    if (earlierError) console.error("[newsletter] earlier confirm lookup failed:", earlierError);
+    else if (earlier && earlier.length > 0) firstConfirm = false;
+  }
 
   const { error: updateError } = await db
     .from("funnel_leads")
@@ -232,7 +274,7 @@ export async function confirmNewsletter(
     .eq("email", lead.email);
   if (updateError) {
     console.error("[newsletter] confirm update failed:", updateError);
-    return "error";
+    return { result: "error" };
   }
 
   const agent = getAgentProfile(lead.agent_id as string | null);
@@ -240,15 +282,38 @@ export async function confirmNewsletter(
     await sendNewsletterMail(
       agent,
       welcomeEmail(agent, {
-        leadId: lead.id as string,
-        email: lead.email as string,
-        firstName: ((lead.name as string | null) ?? "").split(" ")[0],
+        leadId: signup.leadId,
+        email: signup.email,
+        firstName: (signup.name ?? "").split(" ")[0],
       }),
     );
   } catch (err) {
     console.error("[newsletter] welcome email failed:", err);
   }
-  return "confirmed";
+  return { result: "confirmed", firstConfirm, signup };
+}
+
+// ── Lofty ──────────────────────────────────────────────────────────────────
+
+// The signup form asks for a first name only optionally, and a lead is never
+// filed under part of its email, so a signup with no name goes in under this.
+const UNNAMED_SUBSCRIBER = { firstName: "River Report", lastName: "Subscriber" };
+
+// The Lofty lead for a confirmed River Report signup (T-137). Only the
+// Lofty lead: nobody in Lofty is ever added to the list from there.
+export function newsletterLoftyLead(signup: ConfirmedSignup): LoftyLeadInput {
+  const [firstName, ...rest] = (signup.name ?? "").trim().split(/\s+/);
+  const named = Boolean(firstName);
+  return {
+    firstName: named ? firstName! : UNNAMED_SUBSCRIBER.firstName,
+    lastName: named ? rest.join(" ") || null : UNNAMED_SUBSCRIBER.lastName,
+    email: signup.email,
+    phone: signup.phone,
+    source: LOFTY_SOURCE.newsletter,
+    tags: ["River Report"],
+    note: `Confirmed their signup for ${NEWSLETTER_NAME} on the website.`,
+    smsConsent: signup.smsConsent,
+  };
 }
 
 // ── Welcome email ──────────────────────────────────────────────────────────
