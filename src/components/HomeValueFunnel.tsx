@@ -187,10 +187,11 @@ export function HomeValueFunnel({ cell }: { cell: string }) {
     return () => window.removeEventListener("message", onMessage);
   }, []);
 
-  // Entry fade.
+  // Entry fade, only for visitors who have not asked for less motion (T-153).
   useEffect(() => {
     if (!sectionRef.current) return;
-    const ctx = gsap.context(() => {
+    const mm = gsap.matchMedia(sectionRef);
+    mm.add("(prefers-reduced-motion: no-preference)", () => {
       gsap.fromTo(
         ".hv-fade",
         { y: 24, opacity: 0 },
@@ -202,8 +203,8 @@ export function HomeValueFunnel({ cell }: { cell: string }) {
           stagger: 0.06,
         },
       );
-    }, sectionRef);
-    return () => ctx.revert();
+    });
+    return () => mm.revert();
   }, [submitted]);
 
   const handleSubmit = useCallback(
