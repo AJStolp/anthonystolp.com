@@ -246,7 +246,9 @@ export default async function PropertyPage({
         __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c"),
       }}
     />
-    <PublicShell header={null} className="min-h-screen bg-white text-ink">
+    {/* pt-20 clears the fixed Nav (about 68px tall on mobile, 76px from md)
+        so it does not cover the top of the photo or the status badge. */}
+    <PublicShell className="min-h-screen bg-white pt-20 text-ink">
       {/* Hero photo */}
       <div className="relative aspect-[16/9] w-full overflow-hidden bg-ink/5 md:aspect-[21/9]">
         {p.photo_url ? (
@@ -368,7 +370,9 @@ export default async function PropertyPage({
             codes and NFC cards keep pointing here, so the page has to keep
             asking for something. */}
         <div className="md:col-span-5">
-          <div className="md:sticky md:top-12">
+          {/* top-24 keeps the panel below the Nav when it slides back in on
+              scroll up. */}
+          <div className="md:sticky md:top-24">
             {sold ? (
               <div className="border border-white/15 bg-ink p-8 text-white md:p-10">
                 <p className="text-[11px] uppercase tracking-[0.28em] text-white/50">
