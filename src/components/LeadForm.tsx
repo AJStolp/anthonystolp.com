@@ -11,6 +11,7 @@ import {
   captureAttribution,
   type Attribution,
 } from "@/lib/attribution";
+import { Field, FIELD_TONES } from "@/components/Field";
 import { Honeypot } from "@/components/Honeypot";
 import { telHref } from "@/lib/phone";
 
@@ -241,6 +242,7 @@ export function LeadForm({
             >
               <Honeypot value={honeypot} onChange={setHoneypot} />
               <Field
+                tone="dark"
                 label="Name"
                 autoComplete="name"
                 required
@@ -248,6 +250,7 @@ export function LeadForm({
                 {...register("name")}
               />
               <Field
+                tone="dark"
                 label="Email"
                 type="email"
                 autoComplete="email"
@@ -257,11 +260,12 @@ export function LeadForm({
                 {...register("email")}
               />
               <Field
+                tone="dark"
                 label="Phone (optional)"
                 type="tel"
                 autoComplete="tel"
                 inputMode="tel"
-                placeholder="Only if you'd like a text follow-up"
+                hint="Only if you'd like a text follow-up"
                 error={errors.phone?.message}
                 {...register("phone")}
               />
@@ -304,7 +308,7 @@ export function LeadForm({
                   id={messageId}
                   {...register("message")}
                   rows={3}
-                  className="mt-3 w-full resize-none border-0 border-b border-white/20 bg-transparent py-3 text-lg text-white outline-none placeholder:text-white/30 focus-visible:border-accent-soft focus-visible:ring-2 focus-visible:ring-accent-soft/50"
+                  className={`mt-3 w-full resize-none border-0 border-b border-white/20 bg-transparent py-3 text-lg text-white outline-none ${FIELD_TONES.dark.placeholder} focus-visible:border-accent-soft focus-visible:ring-2 focus-visible:ring-accent-soft/50`}
                   placeholder={messagePlaceholder}
                 />
               </div>
@@ -419,39 +423,3 @@ export function LeadForm({
     </section>
   );
 }
-
-type FieldProps = React.InputHTMLAttributes<HTMLInputElement> & {
-  label: string;
-  error?: string;
-};
-
-const Field = function Field({ label, error, id, ...props }: FieldProps) {
-  const autoId = useId();
-  const fieldId = id ?? autoId;
-  const errorId = `${fieldId}-error`;
-  return (
-    <div>
-      <label
-        htmlFor={fieldId}
-        className="block text-[11px] uppercase tracking-[0.32em] text-white/60"
-      >
-        {label}
-      </label>
-      <input
-        id={fieldId}
-        aria-invalid={error ? "true" : undefined}
-        aria-describedby={error ? errorId : undefined}
-        {...props}
-        className="mt-3 w-full border-0 border-b border-white/20 bg-transparent py-3 text-lg text-white outline-none placeholder:text-white/30 focus-visible:border-accent-soft focus-visible:ring-2 focus-visible:ring-accent-soft/40"
-      />
-      {error && (
-        <p
-          id={errorId}
-          className="mt-2 text-[11px] tracking-[0.12em] text-accent-soft"
-        >
-          {error}
-        </p>
-      )}
-    </div>
-  );
-};

@@ -16,6 +16,7 @@ import gsap from "gsap";
 import { captureAttribution, type Attribution } from "@/lib/attribution";
 import { getOrCreateVisitorId } from "@/lib/visitor";
 import { track } from "@/lib/track";
+import { Field, FIELD_TONES } from "@/components/Field";
 import { Honeypot } from "@/components/Honeypot";
 import { BNDRYIQ_LIVE } from "@/lib/home-value";
 
@@ -424,6 +425,7 @@ function ContactFormInline({
 
       {asking && (
         <Field
+          tone="light"
           label="Home address"
           autoComplete="street-address"
           required
@@ -433,6 +435,7 @@ function ContactFormInline({
         />
       )}
       <Field
+        tone="light"
         label="Name"
         autoComplete="name"
         required
@@ -440,6 +443,7 @@ function ContactFormInline({
         {...register("name")}
       />
       <Field
+        tone="light"
         label="Email"
         type="email"
         autoComplete="email"
@@ -449,11 +453,12 @@ function ContactFormInline({
         {...register("email")}
       />
       <Field
+        tone="light"
         label="Phone (optional)"
         type="tel"
         autoComplete="tel"
         inputMode="tel"
-        placeholder="Only if you'd like a text follow-up"
+        hint="Only if you'd like a text follow-up"
         error={errors.phone?.message}
         {...register("phone")}
       />
@@ -501,7 +506,7 @@ function ContactFormInline({
           {...register("message")}
           rows={3}
           placeholder="New roof, kitchen reno, anything that affects value."
-          className="mt-3 w-full resize-none border-0 border-b border-ink/20 bg-transparent py-3 text-lg text-ink outline-none placeholder:text-ink/30 focus-visible:border-ink"
+          className={`mt-3 w-full resize-none border-0 border-b border-ink/20 bg-transparent py-3 text-lg text-ink outline-none ${FIELD_TONES.light.placeholder} focus-visible:border-ink`}
         />
       </div>
 
@@ -659,38 +664,3 @@ function formatPrice(n: number): string {
     maximumFractionDigits: 0,
   });
 }
-
-// ── Shared field ───────────────────────────────────────────────────────────
-
-type FieldProps = React.InputHTMLAttributes<HTMLInputElement> & {
-  label: string;
-  error?: string;
-};
-
-const Field = function Field({ label, error, id, ...props }: FieldProps) {
-  const autoId = useId();
-  const fieldId = id ?? autoId;
-  const errorId = `${fieldId}-error`;
-  return (
-    <div>
-      <label
-        htmlFor={fieldId}
-        className="block text-[11px] uppercase tracking-[0.32em] text-ink-soft/70"
-      >
-        {label}
-      </label>
-      <input
-        id={fieldId}
-        aria-invalid={error ? "true" : undefined}
-        aria-describedby={error ? errorId : undefined}
-        {...props}
-        className="mt-3 w-full border-0 border-b border-ink/20 bg-transparent py-3 text-lg text-ink outline-none placeholder:text-ink/30 focus-visible:border-ink"
-      />
-      {error && (
-        <p id={errorId} className="mt-2 text-[11px] tracking-[0.12em] text-accent">
-          {error}
-        </p>
-      )}
-    </div>
-  );
-};
