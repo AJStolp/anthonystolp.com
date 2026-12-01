@@ -40,7 +40,7 @@ const services: {
       "Photography that sells",
     ],
     cta: "Get my home value",
-    image: "/images/services/home.jpeg",
+    image: "/images/services/home.webp",
     href: "/home-value",
   },
   {
@@ -53,7 +53,7 @@ const services: {
       "My honest notes on the ones worth seeing",
     ],
     cta: "Browse listings",
-    image: "/images/services/aerial.jpeg",
+    image: "/images/services/aerial.webp",
     href: listingSearchUrl(FALLBACK_SEARCH, "hero"),
   },
 ];
