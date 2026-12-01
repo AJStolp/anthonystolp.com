@@ -79,6 +79,10 @@ test("the home page server HTML links to every city page and guide, and each ret
   expect(anchors).not.toContain("Also serving Washington County");
   expect(anchors).toContain("Also serving Jackson and Slinger.");
   expect(anchors).not.toMatch(/href="\/search\/(jackson|slinger)-/);
+  // The guides are in the body too, not only the footer (T-160).
+  for (const path of GUIDES) {
+    expect(hrefs(anchors), `Communities links to ${path}`).toContain(path);
+  }
   for (const [slug, name] of TOWNS) {
     for (const [suffix, text] of [
       ["homes-for-sale", `${name} homes for sale`],
@@ -141,7 +145,9 @@ test("at 375px the home page community grid is one column", async ({ page }) => 
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/");
 
-  const cards = page.locator("#communities li");
+  // The community cards, each with its homes for sale link, and not the
+  // seller guides list below them.
+  const cards = page.locator('#communities li:has(a[href$="-homes-for-sale"])');
   await expect(cards).toHaveCount(TOWNS.length);
 
   const lefts = await cards.evaluateAll((els) =>
@@ -149,3 +155,58 @@ test("at 375px the home page community grid is one column", async ({ page }) => 
   );
   expect(new Set(lefts).size, `card left edges: ${lefts.join(", ")}`).toBe(1);
 });
+
+// T-160: Google crawled 21 of these pages and left them out of the index. The
+// footer links every one of them from every page, so each check below reads
+// only the HTML before <footer, the links a page gives in its own body.
+async function bodyLinks(request: APIRequestContext, path: string) {
+  const html = await serverHtml(request, path);
+  const end = html.indexOf("<footer");
+  expect(end, `${path} has a footer`).toBeGreaterThan(-1);
+  return hrefs(html.slice(0, end));
+}
+
+const HOME_VALUES = TOWNS.map(([t]) => `/search/${t}-home-value`);
+const WASHINGTON = ["west-bend", "hartford", "germantown"];
+const OZAUKEE_VALUE = "/search/cedarburg-home-value";
+
+test("/home-value links every town home value page and every seller guide in its body", async ({
+  request,
+}) => {
+  const links = await bodyLinks(request, "/home-value");
+  for (const path of [...HOME_VALUES, ...GUIDES]) {
+    expect(links, `/home-value body links to ${path}`).toContain(path);
+  }
+});
+
+for (const town of WASHINGTON) {
+  for (const suffix of ["homes-for-sale", "home-value"]) {
+    test(`/search/${town}-${suffix} links the other Washington County towns in its body`, async ({
+      request,
+    }) => {
+      const links = await bodyLinks(request, `/search/${town}-${suffix}`);
+      for (const other of WASHINGTON.filter((t) => t !== town)) {
+        expect(links, `links to ${other}-${suffix}`).toContain(`/search/${other}-${suffix}`);
+      }
+    });
+  }
+}
+
+test("a town home value page links all four seller guides in its body", async ({ request }) => {
+  const links = await bodyLinks(request, "/search/west-bend-home-value");
+  for (const path of GUIDES) {
+    expect(links, `links to ${path}`).toContain(path);
+  }
+  expect(links).toContain(OZAUKEE_VALUE);
+});
+
+for (const guide of GUIDES) {
+  test(`${guide} links every town and county home value page in its body`, async ({
+    request,
+  }) => {
+    const links = await bodyLinks(request, guide);
+    for (const path of HOME_VALUES) {
+      expect(links, `${guide} body links to ${path}`).toContain(path);
+    }
+  });
+}
