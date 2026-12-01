@@ -9,7 +9,8 @@ import { Field, FIELD_TONES, Select, type FieldTone } from "./Field";
 // HomeValueFunnel reads ?address= through useSearchParams, which needs the
 // Next router outside of a test. An empty query is the plain /home-value load.
 // The rest of the module stays real: Bun keeps this mock for every test file
-// after this one, and tests/unit/stories.test.tsx renders usePathname.
+// after this one, tests/unit/stories.test.tsx renders usePathname, and the
+// property page there imports notFound.
 mock.module("next/navigation", () => ({
   ...realNavigation,
   useSearchParams: () => new URLSearchParams(),

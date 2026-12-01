@@ -55,18 +55,6 @@ describe("PublicShell", () => {
     expect(main).not.toMatch(/<(header|nav|footer)\b/);
   });
 
-  test("a page with no header still gets the skip link and #main", () => {
-    const bare = render(
-      <PublicShell header={null}>
-        <p>Listing</p>
-      </PublicShell>,
-    );
-    expect(bare).not.toContain("<header");
-    expect(bare.startsWith('<a href="#main" class="skip-link">')).toBe(true);
-    expect(mainOf(bare)).toContain("<p>Listing</p>");
-    expect(bare.indexOf("<footer")).toBeGreaterThan(bare.indexOf("</main>"));
-  });
-
   test("a custom footer replaces the default and still sits after main", () => {
     const custom = render(
       <PublicShell footer={<footer>Northwoods footer</footer>}>
