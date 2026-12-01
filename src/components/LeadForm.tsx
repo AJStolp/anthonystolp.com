@@ -11,7 +11,7 @@ import {
   captureAttribution,
   type Attribution,
 } from "@/lib/attribution";
-import { Field, FIELD_TONES } from "@/components/Field";
+import { Field, FIELD_TONES, Select } from "@/components/Field";
 import { Honeypot } from "@/components/Honeypot";
 import { telHref } from "@/lib/phone";
 
@@ -282,14 +282,15 @@ export function LeadForm({
               <div>
                 <label
                   htmlFor={intentId}
-                  className="block text-[11px] uppercase tracking-[0.32em] text-white/60"
+                  className="mb-3 block text-[11px] uppercase tracking-[0.32em] text-white/60"
                 >
                   I&apos;m looking to
                 </label>
-                <select
+                <Select
+                  tone="dark"
                   id={intentId}
                   {...register("intent")}
-                  className="mt-3 w-full appearance-none border-0 border-b border-white/20 bg-transparent py-3 text-lg text-white outline-none focus-visible:border-accent-soft focus-visible:ring-2 focus-visible:ring-accent-soft/50 focus-visible:ring-offset-0"
+                  className="border-0 border-b border-white/20 bg-transparent py-3 text-lg text-white outline-none focus-visible:border-accent-soft focus-visible:ring-2 focus-visible:ring-accent-soft/50 focus-visible:ring-offset-0"
                 >
                   <option value="buy" className="bg-ink">
                     Buy a home
@@ -303,7 +304,7 @@ export function LeadForm({
                   <option value="exploring" className="bg-ink">
                     Just exploring
                   </option>
-                </select>
+                </Select>
               </div>
 
               <div>

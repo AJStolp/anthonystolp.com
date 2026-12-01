@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { Field, FIELD_TONES, type FieldTone } from "./Field";
+import { Field, FIELD_TONES, Select, type FieldTone } from "./Field";
 
 // HomeValueFunnel reads ?address= through useSearchParams, which needs the
 // Next router outside of a test. An empty query is the plain /home-value load.
@@ -230,4 +230,119 @@ describe("forms", () => {
       expect(source).toContain('from "@/components/Field"');
     }
   });
+});
+
+// ── The shared Select (T-158) ──────────────────────────────────────────────
+
+// WCAG 2.2 AA 1.4.11: a graphic needed to understand a control, as the chevron
+// is the only sign this line of text is a dropdown, needs 3:1.
+const NON_TEXT_AA = 3;
+
+type Dropdown = { select: string; className: string; chevron: string | undefined };
+
+// The select's opening tag, and the element drawn straight after it closes.
+function dropdowns(html: string): Dropdown[] {
+  return [...html.matchAll(/(<select[^>]*>)[\s\S]*?<\/select>(<svg[^>]*>)?/g)].map(
+    (m) => ({ select: m[1], className: attr(m[1], "class") ?? "", chevron: m[2] }),
+  );
+}
+
+function classes(className: string): string[] {
+  return className.split(/\s+/).filter(Boolean);
+}
+
+// What makes it read as a dropdown, checked the same way on Select alone and
+// on each form, so a form that drops back to a bare <select> fails here.
+function expectChevron(dropdown: Dropdown) {
+  expect(dropdown.chevron).toBeDefined();
+  expect(attr(dropdown.chevron!, "aria-hidden")).toBe("true");
+  expect(attr(dropdown.chevron!, "class")).toContain("pointer-events-none");
+  const own = classes(dropdown.className);
+  // Without appearance-none the browser draws its own arrow beside this one.
+  expect(own).toContain("appearance-none");
+  // Right padding keeps a long option clear of the chevron.
+  expect(own.some((c) => /^pr-\d+$/.test(c))).toBe(true);
+  // A top margin moves the select down but not the chevron, which is
+  // centered on the wrapper: space above belongs on the label.
+  expect(own.filter((c) => /^(?:mt|my|m)-/.test(c))).toEqual([]);
+}
+
+describe("Select", () => {
+  const render = (tone: FieldTone = "dark", className = "py-3 text-lg") =>
+    renderToStaticMarkup(
+      <Select tone={tone} id="intent" name="intent" defaultValue="sell" className={className}>
+        <option value="buy">Buy a home</option>
+        <option value="sell">Sell my home</option>
+      </Select>,
+    );
+
+  test("draws an aria-hidden chevron after the select, with room for it", () => {
+    const found = dropdowns(render());
+    expect(found.length).toBe(1);
+    expectChevron(found[0]);
+  });
+
+  test("passes its attributes, options and the caller's classes to the select", () => {
+    const html = render();
+    const [{ select, className }] = dropdowns(html);
+    expect(attr(select, "id")).toBe("intent");
+    expect(attr(select, "name")).toBe("intent");
+    expect(classes(className)).toEqual(expect.arrayContaining(["py-3", "text-lg"]));
+    expect(html).toContain('<option value="sell" selected="">Sell my home</option>');
+  });
+
+  test("a caller's top margin is caught", () => {
+    const [found] = dropdowns(render("dark", "mt-3 py-3"));
+    expect(() => expectChevron(found)).toThrow();
+  });
+
+  for (const tone of Object.keys(FIELD_TONES) as FieldTone[]) {
+    test(`${tone}: the chevron is at least 3:1 on ${BACKGROUND[tone]}`, () => {
+      const [{ chevron }] = dropdowns(render(tone));
+      const color = textColor(attr(chevron!, "class")!);
+      expect(color).toBe(FIELD_TONES[tone].chevron.replace(/^text-/, ""));
+      expect(contrast(color, BACKGROUND[tone])).toBeGreaterThanOrEqual(NON_TEXT_AA);
+    });
+  }
+
+  test("a faint chevron fails the 3:1 check", () => {
+    expect(contrast("white/20", "ink")).toBeLessThan(NON_TEXT_AA);
+    expect(contrast("ink/20", "white")).toBeLessThan(NON_TEXT_AA);
+  });
+});
+
+describe("forms with a dropdown", () => {
+  const DROPDOWN_FORMS = [
+    { name: "LeadForm", file: "LeadForm", element: <LeadForm cell={CELL} />, label: "I&#x27;m looking to" },
+    {
+      name: "NewsletterSignup card",
+      file: "NewsletterSignup",
+      element: <NewsletterSignup variant="card" placement="home" cell={CELL} />,
+      label: "Your zip (optional)",
+    },
+  ];
+
+  for (const form of DROPDOWN_FORMS) {
+    test(`${form.name}: its select shows a chevron and is labeled`, () => {
+      const html = renderToStaticMarkup(form.element);
+      const found = dropdowns(html);
+      expect(found.length).toBe(1);
+      expectChevron(found[0]);
+      const id = attr(found[0].select, "id");
+      expect(id).toBeDefined();
+      const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      expect(html).toMatch(
+        new RegExp(`for="${escape(id!)}"[^>]*>${escape(form.label)}</label>`),
+      );
+    });
+
+    test(`${form.name}: uses the shared Select, not a bare <select>`, () => {
+      const source = readFileSync(join(import.meta.dir, `${form.file}.tsx`), "utf8");
+      expect({ file: form.file, bare: /<select\b/.test(source) }).toEqual({
+        file: form.file,
+        bare: false,
+      });
+      expect(source).toMatch(/import \{[^}]*\bSelect\b[^}]*\} from "@\/components\/Field"/);
+    });
+  }
 });

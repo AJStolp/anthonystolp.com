@@ -19,6 +19,7 @@ const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
 const PAGES = [
   ["the home page", "/"],
+  ["the buyer page", "/buy"],
   ["about", "/about"],
   ["the digital card", "/card"],
   ["privacy", "/privacy"],
@@ -29,6 +30,7 @@ const PAGES = [
   ["the blog", "/blog"],
   ["the newsletter archive", "/newsletter"],
   ["a newsletter issue", "/newsletter/2026-12"],
+  ["the newsletter confirmation", "/newsletter/confirmed"],
   ["the home value form", "/home-value"],
   ["a home value city page", "/search/cedarburg-home-value"],
   ["a property page", "/property/521-alta-loma"],
@@ -158,3 +160,165 @@ for (const [name, path] of SHELL_PAGES) {
     expect(landed).toEqual({ insideMain: true, insideHeader: false });
   });
 }
+
+// T-157. Below lg the header's links collapse behind a menu button, and that
+// menu has to work from a keyboard: the button names what it will do and the
+// panel it controls, opening puts focus on the first link, Escape or a link
+// closes it and hands focus back to the button, and while it is open the page
+// behind can be neither reached nor scrolled. The header also stays on screen
+// below lg, where it used to slide away on any scroll down.
+//
+// From lg up there is no menu, and the header still hides on a scroll down,
+// except while it holds focus or for a visitor who asks for less motion. The
+// desktop test that sees it hide is what shows the "stays" tests can fail.
+
+const LG = 1024;
+
+/** Wait until the header has hydrated and its effects have run. */
+async function navReady(page: import("@playwright/test").Page) {
+  await page.waitForFunction(() => {
+    const el = document.querySelector('header button[aria-controls="mobile-nav"]');
+    return !!el && Object.keys(el).some((k) => k.startsWith("__reactFiber$"));
+  });
+  await page.evaluate(
+    () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))),
+  );
+}
+
+/** Scroll well down the page and give the header time to react and settle. */
+async function scrollDown(page: import("@playwright/test").Page) {
+  await page.evaluate(() => window.scrollTo(0, 1200));
+  await page.waitForFunction(() => window.scrollY >= 1000);
+  // One frame for the scroll handler, then the 300 ms transition.
+  await page.waitForTimeout(600);
+}
+
+test.describe("The mobile menu works from a keyboard", () => {
+  test.beforeEach(async ({ page, viewport }) => {
+    test.skip((viewport?.width ?? 0) >= LG, "the menu exists below lg only");
+    await page.goto("/", { waitUntil: "load" });
+    await navReady(page);
+  });
+
+  test("the menu button names its state and the panel it controls", async ({ page }) => {
+    const button = page.locator('header button[aria-controls="mobile-nav"]');
+    const panel = page.locator("#mobile-nav");
+    await expect(button).toHaveAccessibleName("Open menu");
+    await expect(button).toHaveAttribute("aria-expanded", "false");
+    await expect(panel).toHaveCount(1);
+    await expect(panel).toBeHidden();
+
+    await button.click();
+    await expect(button).toHaveAccessibleName("Close menu");
+    await expect(button).toHaveAttribute("aria-expanded", "true");
+    await expect(panel).toBeVisible();
+  });
+
+  test("opening the menu puts focus on its first link", async ({ page }) => {
+    await page.getByRole("button", { name: "Open menu" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#mobile-nav a").first()).toBeFocused();
+  });
+
+  test("Escape closes the menu and focus goes back to the button", async ({ page }) => {
+    const button = page.locator('header button[aria-controls="mobile-nav"]');
+    await button.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#mobile-nav a").first()).toBeFocused();
+
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#mobile-nav")).toBeHidden();
+    await expect(button).toBeFocused();
+    await expect(button).toHaveAccessibleName("Open menu");
+  });
+
+  test("picking a link closes the menu and focus goes back to the button", async ({ page }) => {
+    const button = page.locator('header button[aria-controls="mobile-nav"]');
+    await button.click();
+    await page.locator("#mobile-nav").getByRole("link", { name: "Contact" }).click();
+    await expect(page.locator("#mobile-nav")).toBeHidden();
+    await expect(button).toBeFocused();
+    await expect(page.locator("#main")).not.toHaveAttribute("inert");
+    await expect(page.locator("#contact")).toBeInViewport();
+  });
+
+  test("while the menu is open the page behind is inert and does not scroll", async ({ page }) => {
+    const main = page.locator("#main");
+    const footer = page.locator("footer").first();
+    await page.getByRole("button", { name: "Open menu" }).click();
+    await expect(main).toHaveAttribute("inert", "");
+    await expect(footer).toHaveAttribute("inert", "");
+
+    // Tab past the last link: focus must not land anywhere in the page behind.
+    await page.locator("#mobile-nav a").last().focus();
+    await page.keyboard.press("Tab");
+    const inMain = await page.evaluate(
+      () => !!document.getElementById("main")?.contains(document.activeElement),
+    );
+    expect(inMain).toBe(false);
+
+    // A wheel over the page does not move it.
+    const y = await page.evaluate(() => window.scrollY);
+    await page.mouse.move(200, 600);
+    await page.mouse.wheel(0, 800);
+    await page.waitForTimeout(600);
+    expect(await page.evaluate(() => window.scrollY)).toBe(y);
+
+    // Closed, it is all back, and the same wheel does scroll.
+    await page.keyboard.press("Escape");
+    await expect(main).not.toHaveAttribute("inert");
+    await expect(footer).not.toHaveAttribute("inert");
+    await page.mouse.wheel(0, 800);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(y);
+  });
+
+  test("widening the window to lg closes the menu and frees the page", async ({ page }) => {
+    await page.getByRole("button", { name: "Open menu" }).click();
+    await expect(page.locator("#main")).toHaveAttribute("inert", "");
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await expect(page.locator("#main")).not.toHaveAttribute("inert");
+    await expect(
+      page.locator('header button[aria-controls="mobile-nav"]'),
+    ).toHaveAttribute("aria-expanded", "false");
+  });
+
+  test("the header stays in view after scrolling down", async ({ page }) => {
+    await scrollDown(page);
+    await expect(page.locator("header").first()).toBeInViewport({ ratio: 1 });
+  });
+});
+
+test.describe("The desktop header hides on scroll down, unless it should not", () => {
+  test.beforeEach(async ({ viewport }) => {
+    test.skip((viewport?.width ?? 0) < LG, "the header hides from lg up only");
+  });
+
+  test("it hides on a scroll down", async ({ page }) => {
+    await page.goto("/", { waitUntil: "load" });
+    await navReady(page);
+    await scrollDown(page);
+    await expect(page.locator("header").first()).not.toBeInViewport();
+  });
+
+  test("it comes back and stays while it holds focus", async ({ page }) => {
+    await page.goto("/", { waitUntil: "load" });
+    await navReady(page);
+    await scrollDown(page);
+    const header = page.locator("header").first();
+    await expect(header).not.toBeInViewport();
+
+    await header.getByRole("link", { name: "Buy", exact: true }).focus();
+    await expect(header).toBeInViewport({ ratio: 1 });
+    await page.evaluate(() => window.scrollTo(0, 2400));
+    await page.waitForTimeout(600);
+    await expect(header).toBeInViewport({ ratio: 1 });
+  });
+
+  test("it stays for a visitor who asks for less motion", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/", { waitUntil: "load" });
+    await navReady(page);
+    await scrollDown(page);
+    await expect(page.locator("header").first()).toBeInViewport({ ratio: 1 });
+  });
+});
