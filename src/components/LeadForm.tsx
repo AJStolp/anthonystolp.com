@@ -99,21 +99,30 @@ export function LeadForm({
     if (!sectionRef.current) return;
     gsap.registerPlugin(ScrollTrigger);
 
-    const ctx = gsap.context(() => {
-      gsap.from(".lead-fade", {
-        y: 40,
-        opacity: 0,
-        duration: 1.2,
-        ease: "expo.out",
-        stagger: 0.08,
-        scrollTrigger: {
-          trigger: sectionRef.current,
-          start: "top 70%",
+    // Only for visitors who have not asked for less motion (T-153); under
+    // reduce the form renders where it sits, fully opaque. fromTo rather
+    // than from, so the end state is stated and never read back from an
+    // element a tween left at opacity 0.
+    const mm = gsap.matchMedia(sectionRef);
+    mm.add("(prefers-reduced-motion: no-preference)", () => {
+      gsap.fromTo(
+        ".lead-fade",
+        { y: 40, opacity: 0 },
+        {
+          y: 0,
+          opacity: 1,
+          duration: 1.2,
+          ease: "expo.out",
+          stagger: 0.08,
+          scrollTrigger: {
+            trigger: sectionRef.current,
+            start: "top 70%",
+          },
         },
-      });
-    }, sectionRef);
+      );
+    });
 
-    return () => ctx.revert();
+    return () => mm.revert();
   }, []);
 
   const [submitError, setSubmitError] = useState<string | null>(null);
