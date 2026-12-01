@@ -27,6 +27,8 @@ export default [
       "src/components/ui/**",
       // Playwright's own output: a report, not source.
       "playwright-report/**", "test-results/**",
+      // `build-storybook` output: bundled code, not source.
+      "storybook-static/**",
       // Agent worktrees. Each is a whole second checkout with its own `.next`
       // build output, so without this a lint run reads compiled turbopack
       // chunks and reports on machine-generated code nobody wrote.

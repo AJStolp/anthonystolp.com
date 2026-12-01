@@ -3,13 +3,14 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import * as realNavigation from "next/dist/client/components/navigation";
 import { Field, FIELD_TONES, Select, type FieldTone } from "./Field";
 
 // HomeValueFunnel reads ?address= through useSearchParams, which needs the
 // Next router outside of a test. An empty query is the plain /home-value load.
-// The rest of next/navigation stays real, because bun keeps this fake for every
-// test file after this one, and the property page there imports notFound.
-const realNavigation = { ...(await import("next/navigation")) };
+// The rest of the module stays real: Bun keeps this mock for every test file
+// after this one, tests/unit/stories.test.tsx renders usePathname, and the
+// property page there imports notFound.
 mock.module("next/navigation", () => ({
   ...realNavigation,
   useSearchParams: () => new URLSearchParams(),
