@@ -1,9 +1,16 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 import { HomeValueFunnel } from "@/components/HomeValueFunnel";
 import { NewsletterSignup } from "@/components/NewsletterSignup";
 import { getAgentProfile } from "@/lib/agent-profile";
 import { BNDRYIQ_LIVE } from "@/lib/home-value";
+import {
+  COMMUNITIES,
+  GUIDES,
+  WASHINGTON_COMMUNITIES,
+  valueHref,
+} from "@/lib/communities";
 import {
   AGENT_ID,
   SITE_URL,
@@ -211,6 +218,7 @@ export default function HomeValuePage() {
           </div>
         </div>
       </section>
+      <AreaLinks />
       {/* Below the FAQ, never above the home value form (T-113). */}
       <div className="relative w-full bg-white pb-24">
         <div className="mx-auto w-full max-w-3xl px-6 md:px-12">
@@ -218,5 +226,71 @@ export default function HomeValuePage() {
         </div>
       </div>
     </PublicShell>
+  );
+}
+
+const AREA_LINK =
+  "text-[15px] text-ink-soft/80 underline underline-offset-4 hover:text-ink";
+
+// Every town and county home value page and every seller guide, in the body
+// rather than only the footer, so this hub passes its links on to them
+// (T-160). Below the form, like everything else after the FAQ.
+function AreaLinks() {
+  const counties = [
+    { id: "home-values-ozaukee", name: "Ozaukee County", places: COMMUNITIES },
+    { id: "home-values-washington", name: "Washington County", places: WASHINGTON_COMMUNITIES },
+  ];
+  return (
+    <section
+      id="areas"
+      aria-labelledby="areas-heading"
+      className="relative w-full bg-white pb-24"
+    >
+      <div className="mx-auto w-full max-w-3xl px-6 md:px-12">
+        <h2
+          id="areas-heading"
+          className="font-display text-2xl font-semibold tracking-[-0.01em] text-ink"
+        >
+          Home values by town
+        </h2>
+        {counties.map((county) => (
+          <div key={county.id}>
+            <h3
+              id={county.id}
+              className="mt-8 text-[15px] font-semibold text-ink"
+            >
+              {county.name}
+            </h3>
+            <ul
+              aria-labelledby={county.id}
+              className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2"
+            >
+              {county.places.map((c) => (
+                <li key={c.slug}>
+                  <Link href={valueHref(c.slug)} className={AREA_LINK}>
+                    {c.name} home values
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+        <h2
+          id="guides-heading"
+          className="mt-14 font-display text-2xl font-semibold tracking-[-0.01em] text-ink"
+        >
+          Seller guides
+        </h2>
+        <ul aria-labelledby="guides-heading" className="mt-6 space-y-2">
+          {GUIDES.map((g) => (
+            <li key={g.href}>
+              <Link href={g.href} className={AREA_LINK}>
+                {g.label}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
   );
 }

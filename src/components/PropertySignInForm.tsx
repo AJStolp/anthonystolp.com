@@ -6,6 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { captureAttribution, type Attribution } from "@/lib/attribution";
 import { track } from "@/lib/track";
+import { Field } from "@/components/Field";
 import { Honeypot } from "@/components/Honeypot";
 
 const HAS_AGENT = ["no", "yes", "agent"] as const;
@@ -129,6 +130,7 @@ export function PropertySignInForm({ propertySlug }: { propertySlug: string }) {
       <Honeypot value={honeypot} onChange={setHoneypot} />
 
       <Field
+        tone="dark"
         label="Name"
         autoComplete="name"
         required
@@ -136,6 +138,7 @@ export function PropertySignInForm({ propertySlug }: { propertySlug: string }) {
         {...register("name")}
       />
       <Field
+        tone="dark"
         label="Email"
         type="email"
         autoComplete="email"
@@ -145,11 +148,12 @@ export function PropertySignInForm({ propertySlug }: { propertySlug: string }) {
         {...register("email")}
       />
       <Field
+        tone="dark"
         label="Phone"
         type="tel"
         autoComplete="tel"
         inputMode="tel"
-        placeholder="For a quick text with the details"
+        hint="For a quick text with the details"
         error={errors.phone?.message}
         {...register("phone")}
       />
@@ -277,39 +281,3 @@ export function PropertySignInForm({ propertySlug }: { propertySlug: string }) {
     </form>
   );
 }
-
-type FieldProps = React.InputHTMLAttributes<HTMLInputElement> & {
-  label: string;
-  error?: string;
-};
-
-const Field = function Field({ label, error, id, ...props }: FieldProps) {
-  const autoId = useId();
-  const fieldId = id ?? autoId;
-  const errorId = `${fieldId}-error`;
-  return (
-    <div>
-      <label
-        htmlFor={fieldId}
-        className="block text-[11px] uppercase tracking-[0.32em] text-white/60"
-      >
-        {label}
-      </label>
-      <input
-        id={fieldId}
-        aria-invalid={error ? "true" : undefined}
-        aria-describedby={error ? errorId : undefined}
-        {...props}
-        className="mt-3 w-full border-0 border-b border-white/20 bg-transparent py-3 text-lg text-white outline-none placeholder:text-white/30 focus-visible:border-accent-soft focus-visible:ring-2 focus-visible:ring-accent-soft/40"
-      />
-      {error && (
-        <p
-          id={errorId}
-          className="mt-2 text-[11px] tracking-[0.12em] text-accent-soft"
-        >
-          {error}
-        </p>
-      )}
-    </div>
-  );
-};

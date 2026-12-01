@@ -65,7 +65,9 @@ export function Approach() {
     if (!sectionRef.current) return;
     gsap.registerPlugin(ScrollTrigger);
 
-    const ctx = gsap.context(() => {
+    // Only for visitors who have not asked for less motion (T-153).
+    const mm = gsap.matchMedia(sectionRef);
+    mm.add("(prefers-reduced-motion: no-preference)", () => {
       gsap.fromTo(
         ".svc-fade",
         { y: 32, opacity: 0 },
@@ -81,9 +83,9 @@ export function Approach() {
           },
         },
       );
-    }, sectionRef);
+    });
 
-    return () => ctx.revert();
+    return () => mm.revert();
   }, []);
 
   return (
