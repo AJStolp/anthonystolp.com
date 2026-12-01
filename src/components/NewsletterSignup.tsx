@@ -14,7 +14,7 @@ import {
 import { smsHref, telHref } from "@/lib/phone";
 import { track } from "@/lib/track";
 import { getOrCreateVisitorId } from "@/lib/visitor";
-import { FIELD_TONES } from "@/components/Field";
+import { FIELD_TONES, Select } from "@/components/Field";
 import { Honeypot } from "@/components/Honeypot";
 
 // The River Report signup (T-113), replacing the homepage's monthly zip code
@@ -46,7 +46,8 @@ const viewedPaths = new Set<string>();
 
 // The compact row's label is sr-only, so its placeholder is the one visible
 // cue and takes the lead forms' passing placeholder color (T-152).
-const fieldClass = `mt-2 w-full border-0 border-b border-ink/25 bg-transparent py-3 text-[16px] text-ink outline-none ${FIELD_TONES.light.placeholder} focus-visible:border-ink focus-visible:ring-2 focus-visible:ring-ink/30`;
+const fieldLook = `border-0 border-b border-ink/25 bg-transparent py-3 text-[16px] text-ink outline-none ${FIELD_TONES.light.placeholder} focus-visible:border-ink focus-visible:ring-2 focus-visible:ring-ink/30`;
+const fieldClass = `mt-2 w-full ${fieldLook}`;
 const labelClass = "block text-[11px] uppercase tracking-[0.28em] text-ink-soft/80";
 const linkClass = "underline underline-offset-2 hover:text-ink";
 const buttonClass =
@@ -310,17 +311,17 @@ export function NewsletterSignup({
             </div>
           </div>
           <div>
-            <label htmlFor={ids.zip} className={labelClass}>
+            <label htmlFor={ids.zip} className={`${labelClass} mb-2`}>
               Your zip (optional)
             </label>
-            <select id={ids.zip} {...register("zip")} className={fieldClass}>
+            <Select tone="light" id={ids.zip} {...register("zip")} className={fieldLook}>
               <option value="">Pick a zip for your local numbers</option>
               {NEWSLETTER_ZIPS.map((z) => (
                 <option key={z.value} value={z.value}>
                   {z.label}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
           {consent(
             <>
