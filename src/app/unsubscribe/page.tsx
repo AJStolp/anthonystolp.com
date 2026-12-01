@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
-import { Nav } from "@/components/Nav";
-import { Footer } from "@/components/Footer";
 import { NEWSLETTER_NAME } from "@/lib/newsletter";
+import { PublicShell } from "@/components/PublicShell";
 
 export const metadata: Metadata = {
   title: "Unsubscribe",
@@ -23,8 +22,7 @@ export default async function UnsubscribePage({
   const action = `/api/unsubscribe?lid=${encodeURIComponent(lid ?? "")}&t=${encodeURIComponent(t ?? "")}`;
 
   return (
-    <main className="relative w-full overflow-x-hidden bg-white text-ink">
-      <Nav />
+    <PublicShell className="relative w-full overflow-x-hidden bg-white text-ink">
       <article className="mx-auto max-w-xl px-6 pb-24 pt-40 md:pb-32 md:pt-48">
         <h1 className="font-display text-[clamp(2rem,4vw,3rem)] font-semibold leading-[1.05] tracking-[-0.025em]">
           Unsubscribe
@@ -53,7 +51,6 @@ export default async function UnsubscribePage({
           </p>
         )}
       </article>
-      <Footer />
-    </main>
+    </PublicShell>
   );
 }

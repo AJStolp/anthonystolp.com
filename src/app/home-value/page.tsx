@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { Nav } from "@/components/Nav";
-import { Footer } from "@/components/Footer";
 import { HomeValueFunnel } from "@/components/HomeValueFunnel";
 import { NewsletterSignup } from "@/components/NewsletterSignup";
 import { getAgentProfile } from "@/lib/agent-profile";
@@ -22,6 +20,7 @@ import {
 } from "@/lib/json-ld";
 import { OG_IMAGES } from "@/lib/og";
 import { telHref } from "@/lib/phone";
+import { PublicShell } from "@/components/PublicShell";
 
 const DESCRIPTION =
   "Free home value for Cedarburg, Ozaukee County, and nearby Washington County. An honest range from Anthony Stolp, sent within 24 hours.";
@@ -144,96 +143,89 @@ function FaqAnswer({ text }: { text: string }) {
 export default function HomeValuePage() {
   const cell = CELL;
   return (
-    <>
-      <a href="#main" className="skip-link">
-        Skip to content
-      </a>
-      <main id="main" className="relative w-full overflow-x-hidden">
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{
-            __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c"),
-          }}
-        />
-        <Nav />
-        <section className="relative w-full bg-white pb-32 pt-32 md:pt-40">
-          <div className="mx-auto w-full max-w-3xl px-6 md:px-12">
-            <p className="text-[11px] font-medium uppercase leading-[1.8] tracking-[0.38em] text-ink-soft/70">
-              Free home value for Cedarburg, Ozaukee County, and nearby
-              Washington County
-            </p>
-            <h1 className="mt-6 font-display text-[clamp(2.5rem,6vw,5rem)] font-semibold leading-[1.02] tracking-[-0.025em] text-ink">
-              What&apos;s your
-              <br />
-              home worth?
-            </h1>
-            <p className="mt-8 max-w-md text-[15px] leading-[1.7] text-ink-soft/80">
-              {BNDRYIQ_LIVE ? (
-                <>
-                  Get an instant range from real comparable sales below. Want a
-                  personal analysis? Drop me your info after, no pressure.
-                </>
-              ) : (
-                <>
-                  Tell me the address and I&apos;ll email you an honest range
-                  within 24 hours, based on what is actually selling nearby. No
-                  algorithm guess, no pressure.
-                </>
-              )}
-            </p>
-            <p className="mt-4 max-w-md text-[15px] leading-[1.7] text-ink-soft/80">
-              I cover Cedarburg, Mequon, Thiensville, Grafton, Port Washington,
-              Saukville, and nearby Washington County towns like West Bend,
-              Hartford, Germantown, Jackson, and Slinger. Rather talk it
-              through? Call or text me at{" "}
-              <a
-                href={telHref(cell)}
-                data-placement="home_value"
-                className="text-ink underline underline-offset-4"
-              >
-                {cell}
-              </a>
-              .
-            </p>
-            <Suspense fallback={<div className="min-h-[60vh]" aria-hidden />}>
-              <HomeValueFunnel cell={cell} />
-            </Suspense>
-          </div>
-        </section>
-        <section
-          id="faq"
-          aria-labelledby="faq-heading"
-          className="relative w-full bg-white pb-24"
-        >
-          <div className="mx-auto w-full max-w-3xl px-6 md:px-12">
-            <h2
-              id="faq-heading"
-              className="font-display text-2xl font-semibold tracking-[-0.01em] text-ink"
+    <PublicShell className="relative w-full overflow-x-hidden">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c"),
+        }}
+      />
+      <section className="relative w-full bg-white pb-32 pt-32 md:pt-40">
+        <div className="mx-auto w-full max-w-3xl px-6 md:px-12">
+          <p className="text-[11px] font-medium uppercase leading-[1.8] tracking-[0.38em] text-ink-soft/70">
+            Free home value for Cedarburg, Ozaukee County, and nearby
+            Washington County
+          </p>
+          <h1 className="mt-6 font-display text-[clamp(2.5rem,6vw,5rem)] font-semibold leading-[1.02] tracking-[-0.025em] text-ink">
+            What&apos;s your
+            <br />
+            home worth?
+          </h1>
+          <p className="mt-8 max-w-md text-[15px] leading-[1.7] text-ink-soft/80">
+            {BNDRYIQ_LIVE ? (
+              <>
+                Get an instant range from real comparable sales below. Want a
+                personal analysis? Drop me your info after, no pressure.
+              </>
+            ) : (
+              <>
+                Tell me the address and I&apos;ll email you an honest range
+                within 24 hours, based on what is actually selling nearby. No
+                algorithm guess, no pressure.
+              </>
+            )}
+          </p>
+          <p className="mt-4 max-w-md text-[15px] leading-[1.7] text-ink-soft/80">
+            I cover Cedarburg, Mequon, Thiensville, Grafton, Port Washington,
+            Saukville, and nearby Washington County towns like West Bend,
+            Hartford, Germantown, Jackson, and Slinger. Rather talk it
+            through? Call or text me at{" "}
+            <a
+              href={telHref(cell)}
+              data-placement="home_value"
+              className="text-ink underline underline-offset-4"
             >
-              Questions
-            </h2>
-            <div className="mt-6 divide-y divide-ink/10 border-t border-ink/10">
-              {HOME_VALUE_FAQS.map((f) => (
-                <div key={f.q} className="py-6">
-                  <h3 className="text-[15px] font-semibold text-ink">{f.q}</h3>
-                  <p className="mt-2 max-w-xl text-[14px] leading-[1.7] text-ink-soft/75">
-                    <FaqAnswer text={f.a} />
-                  </p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-        <AreaLinks />
-        {/* Below the FAQ, never above the home value form (T-113). */}
-        <div className="relative w-full bg-white pb-24">
-          <div className="mx-auto w-full max-w-3xl px-6 md:px-12">
-            <NewsletterSignup variant="card" placement="home_value" cell={cell} />
+              {cell}
+            </a>
+            .
+          </p>
+          <Suspense fallback={<div className="min-h-[60vh]" aria-hidden />}>
+            <HomeValueFunnel cell={cell} />
+          </Suspense>
+        </div>
+      </section>
+      <section
+        id="faq"
+        aria-labelledby="faq-heading"
+        className="relative w-full bg-white pb-24"
+      >
+        <div className="mx-auto w-full max-w-3xl px-6 md:px-12">
+          <h2
+            id="faq-heading"
+            className="font-display text-2xl font-semibold tracking-[-0.01em] text-ink"
+          >
+            Questions
+          </h2>
+          <div className="mt-6 divide-y divide-ink/10 border-t border-ink/10">
+            {HOME_VALUE_FAQS.map((f) => (
+              <div key={f.q} className="py-6">
+                <h3 className="text-[15px] font-semibold text-ink">{f.q}</h3>
+                <p className="mt-2 max-w-xl text-[14px] leading-[1.7] text-ink-soft/75">
+                  <FaqAnswer text={f.a} />
+                </p>
+              </div>
+            ))}
           </div>
         </div>
-        <Footer />
-      </main>
-    </>
+      </section>
+      <AreaLinks />
+      {/* Below the FAQ, never above the home value form (T-113). */}
+      <div className="relative w-full bg-white pb-24">
+        <div className="mx-auto w-full max-w-3xl px-6 md:px-12">
+          <NewsletterSignup variant="card" placement="home_value" cell={cell} />
+        </div>
+      </div>
+    </PublicShell>
   );
 }
 

@@ -98,3 +98,64 @@ for (const [name, path] of PAGES) {
     expect(said, `${path}\n\n${said.join("\n\n")}`).toEqual([]);
   });
 }
+
+// WCAG 2.4.1, Bypass Blocks (T-151). Every public page renders through
+// src/components/PublicShell.tsx: a skip link, the header, `<main id="main">`
+// for the page's own content, then the footer. Before that, most pages put the
+// nav inside main, so "Skip to content" landed at the top of the nav, and
+// about, the legal pages, unsubscribe and property pages had no skip link.
+//
+// This drives it the way a keyboard user does. /search and /property read
+// Supabase; 521-alta-loma and cedarburg-home-value are the rows the other specs
+// already rely on. Unsubscribe carries a placeholder link so its page has a
+// button inside main to Tab to; loading it does not unsubscribe anybody.
+const SHELL_PAGES = [
+  ["the home page", "/"],
+  ["buy", "/buy"],
+  ["the home value form", "/home-value"],
+  ["northwoods", "/northwoods"],
+  ["about", "/about"],
+  ["privacy", "/privacy"],
+  ["terms", "/terms"],
+  ["fair housing", "/fair-housing"],
+  ["unsubscribe", "/unsubscribe?lid=e2e-skip-link&t=e2e-skip-link"],
+  ["the blog", "/blog"],
+  ["a blog post", "/blog/cedarburg-market-nov-2026"],
+  ["the newsletter archive", "/newsletter"],
+  ["a newsletter issue", "/newsletter/2026-12"],
+  ["newsletter confirmed", "/newsletter/confirmed"],
+  ["a search page", "/search/cedarburg-home-value"],
+  ["a property page", "/property/521-alta-loma"],
+] as const;
+
+for (const [name, path] of SHELL_PAGES) {
+  test(`${name}: Skip to content skips the header`, async ({ page }) => {
+    await page.goto(path, { waitUntil: "load" });
+
+    // The first Tab reaches the skip link.
+    await page.keyboard.press("Tab");
+    const skip = page.locator("a.skip-link");
+    await expect(skip).toBeFocused();
+    await expect(skip).toHaveAttribute("href", "#main");
+
+    // One target, holding the page and none of the chrome around it.
+    const main = page.locator("#main");
+    await expect(main).toHaveCount(1);
+    await expect(main.locator("header, nav, footer")).toHaveCount(0);
+
+    // Following the link puts focus in main, and the next Tab starts from the
+    // content rather than from the nav.
+    await page.keyboard.press("Enter");
+    await expect(main).toBeFocused();
+    await page.keyboard.press("Tab");
+    const landed = await page.evaluate(() => {
+      const el = document.activeElement;
+      const target = document.getElementById("main");
+      return {
+        insideMain: !!el && el !== target && !!target?.contains(el),
+        insideHeader: !!el?.closest("header"),
+      };
+    });
+    expect(landed).toEqual({ insideMain: true, insideHeader: false });
+  });
+}
