@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { STATUS_LABEL, type PropertyRow } from "@/lib/properties";
+import { PropertyPhoto } from "./PropertyPhoto";
 import { telHref } from "@/lib/phone";
 
 type Props = {
@@ -113,15 +114,16 @@ function FeaturedCard({ p }: { p: PropertyRow }) {
       className="group relative block overflow-hidden rounded-[20px] bg-ink/5 shadow-[0_18px_50px_-14px_rgba(26,28,28,0.3)] transition-shadow duration-500 hover:shadow-[0_26px_64px_-14px_rgba(26,28,28,0.36)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/60 focus-visible:ring-offset-4 focus-visible:ring-offset-white"
     >
       {p.photo_url ? (
-        // Plain img so any URL (local /public now, S3 later) renders without
-        // per-host next/image config. Optimization can come with S3.
-        // object-top biases the crop toward the house rather than the lawn.
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={p.photo_url}
-          alt={p.address}
-          className="aspect-[4/3] w-full object-cover object-[center_38%] transition-transform duration-700 group-hover:scale-[1.03]"
-        />
+        // The crop position biases toward the house rather than the lawn.
+        <div className="relative aspect-[4/3] w-full">
+          <PropertyPhoto
+            src={p.photo_url}
+            alt={p.address}
+            sizes="(min-width: 768px) 50vw, 100vw"
+            eager
+            className="object-cover object-[center_38%] transition-transform duration-700 group-hover:scale-[1.03]"
+          />
+        </div>
       ) : (
         <div className="aspect-[4/3] w-full" />
       )}
@@ -152,7 +154,7 @@ function FallbackFrame() {
   return (
     <div className="relative aspect-[4/3] w-full overflow-hidden rounded-[20px] bg-ink/5 shadow-[0_18px_50px_-14px_rgba(26,28,28,0.3)]">
       <Image
-        src="/images/hero-wisco.png"
+        src="/images/hero-wisco.webp"
         alt="Wisconsin lakefront home at dusk, autumn foliage and lit interior"
         fill
         priority
