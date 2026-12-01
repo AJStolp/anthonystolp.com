@@ -4,8 +4,6 @@ import { Footer } from "@/components/Footer";
 
 type Props = {
   children: ReactNode;
-  /** The site header. `null` for a page that has none, like a property page. */
-  header?: ReactNode;
   /** The site footer. Pass a configured `<Footer />` to change its props. */
   footer?: ReactNode;
   /** Classes for `<main>`, which each page still styles for itself. */
@@ -26,7 +24,6 @@ type Props = {
  */
 export function PublicShell({
   children,
-  header = <Nav />,
   footer = <Footer />,
   className,
 }: Props) {
@@ -35,7 +32,7 @@ export function PublicShell({
       <a href="#main" className="skip-link">
         Skip to content
       </a>
-      {header}
+      <Nav />
       <main
         id="main"
         tabIndex={-1}
