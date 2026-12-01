@@ -30,9 +30,9 @@ test.describe("Anonymous visitor — home page", () => {
       await expect(page.getByRole("link", { name: /^sell$/i }).first()).toBeVisible();
       await expect(page.getByRole("link", { name: /about/i }).first()).toBeVisible();
     } else {
-      await expect(page.getByRole("button", { name: /toggle menu/i })).toBeVisible();
+      await expect(page.getByRole("button", { name: /open menu/i })).toBeVisible();
       // Open it and verify the links are then reachable.
-      await page.getByRole("button", { name: /toggle menu/i }).click();
+      await page.getByRole("button", { name: /open menu/i }).click();
       await expect(page.getByRole("link", { name: /^sell$/i }).first()).toBeVisible();
       await expect(page.getByRole("link", { name: /about/i }).first()).toBeVisible();
     }
@@ -76,7 +76,7 @@ test.describe("The header name stays on one line and nothing collides", () => {
     // The button is matched by CSS because at lg it is display:none.
     const header = page
       .locator("header")
-      .filter({ has: page.locator('button[aria-label="Toggle menu"]') });
+      .filter({ has: page.locator('button[aria-controls="mobile-nav"]') });
     await expect(header).toHaveCount(1);
     const name = header.getByRole("link", { name: "Anthony Stolp", exact: true });
     await expect(name).toBeVisible();
@@ -103,7 +103,7 @@ test.describe("The header name stays on one line and nothing collides", () => {
       const { header, name } = await headerAt(page, width);
       expect(await nameLines(name)).toBe(1);
       await expect(header.getByRole("link", { name: "Buy", exact: true })).toBeHidden();
-      const button = header.getByRole("button", { name: "Toggle menu" });
+      const button = header.getByRole("button", { name: "Open menu" });
       await expect(button).toBeVisible();
       const h = await box(header);
       const n = await box(name);
@@ -116,7 +116,7 @@ test.describe("The header name stays on one line and nothing collides", () => {
   test("at 1024 px the name is one line, Contact ends inside the header and the name clears Buy", async ({ page }) => {
     const { header, name } = await headerAt(page, 1024);
     expect(await nameLines(name)).toBe(1);
-    await expect(header.getByRole("button", { name: "Toggle menu" })).toBeHidden();
+    await expect(header.getByRole("button", { name: "Open menu" })).toBeHidden();
     const h = await box(header);
     const n = await box(name);
     const buy = await box(header.getByRole("link", { name: "Buy", exact: true }));
