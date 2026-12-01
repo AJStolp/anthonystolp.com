@@ -8,9 +8,9 @@ import type { Result } from "axe-core";
 // behind a hamburger and that is where keyboard and label problems hide.
 //
 // Only the public pages are scanned. Everything under /admin is behind a login
-// this suite spends rate-limited attempts on, and /property and /search are
-// dynamic slugs whose content comes from Supabase rows a local run has no
-// guarantee of holding.
+// this suite spends rate-limited attempts on. /search and /property are dynamic
+// slugs read from Supabase, so each is scanned on one row the other specs
+// already rely on: cedarburg-home-value and 521-alta-loma.
 //
 // axe reports what it can prove from the DOM and stays quiet about the rest,
 // so this finding nothing would not mean the page is accessible to a person.
@@ -31,6 +31,7 @@ const PAGES = [
   ["a newsletter issue", "/newsletter/2026-12"],
   ["the home value form", "/home-value"],
   ["a home value city page", "/search/cedarburg-home-value"],
+  ["a property page", "/property/521-alta-loma"],
 ] as const;
 
 // WCAG 2.2 AA: 4.5:1 for body text, 3:1 for large text. axe already knows

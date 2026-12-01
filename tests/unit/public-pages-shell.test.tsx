@@ -1,6 +1,7 @@
 import { describe, expect, mock, test } from "bun:test";
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import type { PropertyRow } from "@/lib/properties";
 
 // No database, as at build time: the home page's reads fall back to empty, the
 // way trySupabase() is meant to. Set here because other test files mock this
@@ -11,6 +12,40 @@ mock.module("@/lib/supabase-server", () => ({
   },
 }));
 
+// The property page reads its listing through getPublicBySlug. This slug gets
+// an active listing, so the open house sign-in form renders; every other slug
+// still goes to the real lookup, because bun's module mocks last for the run.
+const LISTING: PropertyRow = {
+  slug: "shell-test-listing",
+  status: "active",
+  address: "12 Shell Test Road",
+  city: "Cedarburg",
+  state: "WI",
+  postal_code: "53012",
+  price: 425000,
+  beds: 3,
+  baths: 2,
+  sqft: 1700,
+  description: "A listing for the page shell test.",
+  photo_url: null,
+  open_house_at: null,
+  open_house_end: null,
+  lender_name: null,
+  lender_photo_url: null,
+  lender_contact: null,
+  agent_id: null,
+  created_at: "2026-01-01T00:00:00.000Z",
+  updated_at: "2026-01-01T00:00:00.000Z",
+};
+const realProperties = await import("@/lib/properties");
+const realGetPublicBySlug = realProperties.getPublicBySlug;
+mock.module("@/lib/properties", () => ({
+  ...realProperties,
+  getPublicBySlug: async (slug: string) =>
+    slug === LISTING.slug ? LISTING : realGetPublicBySlug(slug),
+}));
+const PROPERTY_PROPS = { params: Promise.resolve({ slug: LISTING.slug }) };
+
 // WCAG 2.4.1, Bypass Blocks (T-151). Each public page is rendered from its own
 // module, the way Next calls it, and the markup is read for the three things a
 // keyboard user depends on: a skip link before anything else they can tab to,
@@ -18,8 +53,9 @@ mock.module("@/lib/supabase-server", () => ({
 // so the link actually skips them.
 //
 // The home page, search and property pages read Supabase. With no database the
-// home page renders empty bands and still counts; search and property 404, so
-// they are left to the browser spec in tests/e2e/accessibility.spec.ts.
+// home page renders empty bands and still counts, and the property page is
+// given a listing above. Search 404s, so it is left to the browser spec in
+// tests/e2e/accessibility.spec.ts.
 
 type Page = (props: never) => ReactNode | Promise<ReactNode>;
 
@@ -45,6 +81,11 @@ const PAGES: [string, () => Promise<{ default: Page }>, unknown?][] = [
   ["/newsletter", () => import("../../src/app/newsletter/page")],
   ["/newsletter/2026-12", () => import("../../src/app/newsletter/2026-12/page")],
   ["/newsletter/confirmed", () => import("../../src/app/newsletter/confirmed/page")],
+  [
+    "/property/[slug]",
+    () => import("../../src/app/property/[slug]/page"),
+    PROPERTY_PROPS,
+  ],
 ];
 
 const SKIP_LINK = '<a href="#main" class="skip-link">Skip to content</a>';
@@ -82,4 +123,30 @@ describe("every public page renders through the shell", () => {
       expect(html.indexOf("<footer")).toBeGreaterThan(close);
     });
   }
+});
+
+// T-156. The property page used to render with no header, so a buyer who
+// tapped the featured listing on the home page lost the way back to the rest
+// of the site. It now carries the same Nav as every other public page, and the
+// sign-in form a visitor came for is still the page's own content.
+describe("the property page", () => {
+  test("has the site nav before main and the sign-in form inside it", async () => {
+    const html = await render(
+      () => import("../../src/app/property/[slug]/page"),
+      PROPERTY_PROPS,
+    );
+    const open = html.indexOf('<main id="main"');
+    const close = html.indexOf("</main>");
+    expect(open).toBeGreaterThan(-1);
+
+    for (const href of ["/buy", "/home-value", "/northwoods", "/about", "/#contact"]) {
+      const link = html.indexOf(`href="${href}"`);
+      expect(link, `${href} in the nav`).toBeGreaterThan(-1);
+      expect(link, `${href} before main`).toBeLessThan(open);
+    }
+
+    const form = html.indexOf(">Sign in</h3>");
+    expect(form).toBeGreaterThan(open);
+    expect(form).toBeLessThan(close);
+  });
 });
