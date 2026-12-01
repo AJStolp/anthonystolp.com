@@ -1,0 +1,370 @@
+import { bunFetch } from "./stories-dom";
+import { afterAll, describe, expect, mock, test } from "bun:test";
+import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import {
+  composeStories,
+  composeStory,
+  setProjectAnnotations,
+  type Decorator,
+} from "@storybook/react";
+import { within } from "storybook/test";
+import {
+  PathnameContext,
+  SearchParamsContext,
+} from "next/dist/shared/lib/hooks-client-context.shared-runtime";
+import * as realNavigation from "next/dist/client/components/navigation";
+import preview from "../../.storybook/preview";
+import { FAILED_MESSAGE, leadPosts } from "../../src/storybook/site-api";
+import { CELL, SOLD_LISTING, VISITOR } from "../../src/storybook/fixtures";
+import { REQUIRED_STORIES } from "../../src/storybook/required-stories";
+// src/components/Field.test.tsx replaces next/navigation's useSearchParams with
+// one that always returns an empty query, and Bun keeps a module mock for the
+// rest of the run. HomeValueFunnel's AddressPrefilled story needs the real one,
+// which reads the router context below, so the real module is put back before
+// any story loads. That is why the stories are imported here, not at the top.
+mock.module("next/navigation", () => ({ ...realNavigation }));
+const footerStories = await import("../../src/components/Footer.stories");
+const heroStories = await import("../../src/components/Hero.stories");
+const homeValueStories = await import("../../src/components/HomeValueFunnel.stories");
+const leadFormStories = await import("../../src/components/LeadForm.stories");
+const listingAlertStories = await import("../../src/components/ListingAlertCard.stories");
+const mobileBarStories = await import("../../src/components/MobileContactBar.stories");
+const navStories = await import("../../src/components/Nav.stories");
+const newsletterStories = await import("../../src/components/NewsletterSignup.stories");
+const signInStories = await import("../../src/components/PropertySignInForm.stories");
+const publicShellStories = await import("../../src/components/PublicShell.stories");
+const saveHomeStories = await import("../../src/components/SaveHomeForm.stories");
+
+// T-154. Every story is run the way Storybook runs it: the project's preview
+// (its fetch stub included), the story's args and decorators, its beforeEach,
+// then its play function. Each story then has a check on what it left on the
+// screen, so a story that stops reaching its state fails here and not only
+// in somebody's browser.
+//
+// In Storybook, nextjs-vite puts every story inside Next's app router
+// contexts, built from `parameters.nextjs.navigation`. Its own decorator
+// needs Vite to load, so this one does the same for the two contexts these
+// components read: usePathname and useSearchParams.
+type Navigation = { pathname?: string; query?: Record<string, string> };
+const nextNavigation: Decorator = (Story, { parameters }) => {
+  const nav: Navigation = parameters.nextjs?.navigation ?? {};
+  return (
+    <PathnameContext.Provider value={nav.pathname ?? "/"}>
+      <SearchParamsContext.Provider value={new URLSearchParams(nav.query ?? {})}>
+        <Story />
+      </SearchParamsContext.Provider>
+    </PathnameContext.Provider>
+  );
+};
+setProjectAnnotations([preview, { decorators: [nextNavigation] }]);
+
+type Check = (canvas: HTMLElement) => void;
+type Suite = { title: string; stories: Record<string, { run: (ctx?: object) => Promise<void> }>; checks: Record<string, Check> };
+
+const q = within;
+const doc = () => document;
+/**
+ * An element as its markup, or null. Elements reach expect() only this way:
+ * a failing toBe or toBeNull on a happy-dom node makes Bun print the node,
+ * which walks the whole window, and Bun runs out of memory and crashes
+ * instead of reporting the failure.
+ */
+const markup = (node: Element | null | undefined) => node?.outerHTML ?? null;
+/** The body of the only post to /api/lead this story made. */
+function onlyLead(): Record<string, unknown> {
+  const posts = leadPosts();
+  expect(posts).toHaveLength(1);
+  return posts[0] as Record<string, unknown>;
+}
+function noLead() {
+  expect(leadPosts()).toHaveLength(0);
+}
+
+const SUITES: Suite[] = [
+  {
+    title: navStories.default.title,
+    stories: composeStories(navStories),
+    checks: {
+      Default: (el) => {
+        expect(el.querySelector("header")!.className).not.toContain("backdrop-blur-md");
+        expect(q(el).getByRole("button", { name: "Open menu" }).getAttribute("aria-expanded")).toBe("false");
+      },
+      Scrolled: (el) => {
+        const header = el.querySelector("header")!;
+        expect(header.className).toContain("backdrop-blur-md");
+        expect(header.className).not.toContain("-translate-y-full");
+      },
+      MobileClosed: (el) => {
+        expect(q(el).getByRole("button", { name: "Open menu" }).getAttribute("aria-expanded")).toBe("false");
+        expect(el.querySelector("#mobile-nav")!.hasAttribute("hidden")).toBe(true);
+      },
+      MobileOpen: (el) => {
+        expect(q(el).getByRole("button", { name: "Close menu" }).getAttribute("aria-expanded")).toBe("true");
+        expect(el.querySelector("#mobile-nav")!.hasAttribute("hidden")).toBe(false);
+        expect(doc().activeElement?.textContent).toBe("Buy");
+      },
+    },
+  },
+  {
+    title: leadFormStories.default.title,
+    stories: composeStories(leadFormStories),
+    checks: {
+      Default: (el) => {
+        expect((q(el).getByLabelText("I'm looking to") as HTMLSelectElement).value).toBe("buy");
+        expect(q(el).getByRole("button", { name: "Send" })).toBeTruthy();
+        noLead();
+      },
+      ValidationErrors: (el) => {
+        expect(q(el).getByText("Required")).toBeTruthy();
+        expect(q(el).getByText("Valid email required")).toBeTruthy();
+        expect(q(el).getByText("You must agree to continue")).toBeTruthy();
+        noLead();
+      },
+      Submitting: (el) => {
+        const button = q(el).getByRole("button", { name: "Sending…" }) as HTMLButtonElement;
+        expect(button.disabled).toBe(true);
+        expect(onlyLead()).toMatchObject({ email: VISITOR.email, source: "contact-form", termsConsent: true });
+      },
+      Success: (el) => {
+        expect(q(el).getByRole("status").textContent).toContain("Got it.");
+        expect(markup(el.querySelector("form"))).toBeNull();
+        expect(onlyLead()).toMatchObject({ name: VISITOR.name, email: VISITOR.email });
+      },
+      SubmitFailed: (el) => {
+        expect(q(el).getByRole("alert").textContent).toBe(FAILED_MESSAGE);
+        expect((q(el).getByLabelText("Email") as HTMLInputElement).value).toBe(VISITOR.email);
+        expect(onlyLead()).toMatchObject({ email: VISITOR.email });
+      },
+      IntentPrefill: (el) => {
+        expect((q(el).getByLabelText("I'm looking to") as HTMLSelectElement).value).toBe("sell");
+      },
+      AddressPrefill: (el) => {
+        expect((q(el).getByLabelText("Anything else?") as HTMLTextAreaElement).value).toBe(
+          `Home value request for: ${VISITOR.address}`,
+        );
+      },
+    },
+  },
+  {
+    title: newsletterStories.default.title,
+    stories: composeStories(newsletterStories),
+    checks: {
+      Card: (el) => {
+        expect(q(el).getByRole("heading", { name: "The River Report" })).toBeTruthy();
+        expect(q(el).getByLabelText("Your zip (optional)")).toBeTruthy();
+        expect(q(el).getByLabelText("First name (optional)")).toBeTruthy();
+      },
+      Compact: (el) => {
+        expect(markup(q(el).queryByLabelText("Your zip (optional)"))).toBeNull();
+        expect(q(el).getByLabelText("Email").getAttribute("placeholder")).toBe("Your email");
+        expect(q(el).getByRole("button", { name: "Sign up" })).toBeTruthy();
+      },
+      CardSuccess: (el) => {
+        expect(q(el).getByText("Almost done. Check your email.")).toBeTruthy();
+        expect(el.textContent).toContain(`I just sent a confirm link to ${VISITOR.email}.`);
+        expect(markup(el.querySelector("form"))).toBeNull();
+        expect(onlyLead()).toMatchObject({ source: "market-report-subscribe", email: VISITOR.email });
+      },
+      CompactSuccess: (el) => {
+        expect(q(el).getByText("Check your email for a confirm link.")).toBeTruthy();
+        expect(markup(el.querySelector("form"))).toBeNull();
+        expect(onlyLead()).toMatchObject({ source: "market-report-subscribe" });
+      },
+      ValidationErrors: (el) => {
+        expect(q(el).getByText("That email doesn't look right. Mind checking it?")).toBeTruthy();
+        expect(q(el).getByText("Check the box so I know it's OK to email you.")).toBeTruthy();
+        noLead();
+      },
+    },
+  },
+  {
+    title: heroStories.default.title,
+    stories: composeStories(heroStories),
+    checks: {
+      WithFeaturedListing: (el) => {
+        const card = el.querySelector(`a[href="/property/${SOLD_LISTING.slug}"]`);
+        expect(card?.textContent).toContain("Recently sold in Cedarburg");
+        expect(card?.textContent).toContain(SOLD_LISTING.address);
+        expect(markup(el.querySelector('img[src*="hero-wisco"]'))).toBeNull();
+      },
+      Fallback: (el) => {
+        const img = el.querySelector('img[src*="hero-wisco"]');
+        expect(img?.getAttribute("alt")).toContain("Wisconsin lakefront home");
+        expect(markup(el.querySelector('a[href^="/property/"]'))).toBeNull();
+      },
+    },
+  },
+  {
+    title: listingAlertStories.default.title,
+    stories: composeStories(listingAlertStories),
+    checks: {
+      Default: (el) => {
+        expect(q(el).getByRole("heading", { name: "Get new Cedarburg listings first" })).toBeTruthy();
+        expect(markup(q(el).queryByLabelText("Town"))).toBeNull();
+      },
+      WithTownPicker: (el) => {
+        const town = q(el).getByLabelText("Town") as HTMLSelectElement;
+        expect([...town.options].map((o) => o.value)).toEqual(["", "Cedarburg", "Grafton", "Mequon"]);
+        expect(q(el).getByRole("heading", { name: "Get new Ozaukee County listings first" })).toBeTruthy();
+      },
+      Success: (el) => {
+        expect(q(el).getByRole("status").textContent).toContain("You're set. I'll set up your Cedarburg alert");
+        expect(markup(el.querySelector("form"))).toBeNull();
+        expect(onlyLead()).toMatchObject({ source: "listing-alert", town: "Cedarburg", email: VISITOR.email });
+      },
+    },
+  },
+  {
+    title: signInStories.default.title,
+    stories: composeStories(signInStories),
+    checks: {
+      Default: (el) => {
+        expect((q(el).getByLabelText("Are you working with an agent?") as HTMLSelectElement).value).toBe("no");
+        expect(q(el).getByRole("button", { name: "Sign in" })).toBeTruthy();
+      },
+      Success: (el) => {
+        expect(q(el).getByRole("status").textContent).toContain("Thanks for stopping by.");
+        expect(onlyLead()).toMatchObject({ source: "open-house", propertySlug: SOLD_LISTING.slug });
+      },
+    },
+  },
+  {
+    title: saveHomeStories.default.title,
+    stories: composeStories(saveHomeStories),
+    checks: {
+      Default: (el) => {
+        const button = q(el).getByRole("button", { name: "Save this home" });
+        expect(button.getAttribute("aria-expanded")).toBe("false");
+        expect(el.querySelector(`#${CSS.escape(button.getAttribute("aria-controls")!)}`)!.hasAttribute("hidden")).toBe(true);
+      },
+      Similar: (el) => {
+        expect(q(el).getByRole("button", { name: "Get homes like this one" })).toBeTruthy();
+      },
+      Open: (el) => {
+        const button = q(el).getByRole("button", { name: "Save this home" });
+        expect(button.getAttribute("aria-expanded")).toBe("true");
+        expect(el.querySelector(`#${CSS.escape(button.getAttribute("aria-controls")!)}`)!.hasAttribute("hidden")).toBe(false);
+        expect(markup(doc().activeElement)).toBe(markup(q(el).getByLabelText("First name")));
+      },
+      Saved: (el) => {
+        expect(q(el).getByRole("status").textContent).toContain("Saved. I'll email you this home's details");
+        expect(onlyLead()).toMatchObject({ source: "save-home", email: VISITOR.email });
+      },
+    },
+  },
+  {
+    title: homeValueStories.default.title,
+    stories: composeStories(homeValueStories),
+    checks: {
+      Default: (el) => {
+        expect((q(el).getByLabelText("Home address") as HTMLInputElement).value).toBe("");
+        expect(markup(el.querySelector("iframe"))).toBeNull();
+        expect(q(el).getByRole("button", { name: "Ask for my home value" })).toBeTruthy();
+      },
+      AddressPrefilled: (el) => {
+        expect((q(el).getByLabelText("Home address") as HTMLInputElement).value).toBe(VISITOR.address);
+      },
+      ValidationErrors: (el) => {
+        expect(q(el).getByText("Add the address so I can pull the right sales.")).toBeTruthy();
+        expect(q(el).getByText("Pick a timeframe so I know how soon to reach out.")).toBeTruthy();
+        noLead();
+      },
+      Submitted: (el) => {
+        const status = q(el).getByRole("status");
+        expect(status.textContent).toContain("Check your inbox.");
+        expect(status.textContent).toContain(VISITOR.address);
+        expect(onlyLead()).toMatchObject({
+          source: "home-value",
+          intent: "sell",
+          address: VISITOR.address,
+          timeframe: "3-6mo",
+        });
+      },
+    },
+  },
+  {
+    title: mobileBarStories.default.title,
+    stories: composeStories(mobileBarStories),
+    checks: {
+      Default: (el) => {
+        const bar = q(el).getByRole("navigation", { name: "Call or text Anthony" });
+        expect(q(bar).getByRole("link", { name: `Call Anthony at ${CELL}` }).getAttribute("href")).toStartWith("tel:");
+        expect(q(bar).getByRole("link", { name: `Text Anthony at ${CELL}` }).getAttribute("href")).toStartWith("sms:");
+      },
+      HiddenOnAdmin: (el) => {
+        expect(el.innerHTML).toBe("");
+      },
+    },
+  },
+  {
+    title: footerStories.default.title,
+    stories: composeStories(footerStories),
+    checks: {
+      Default: (el) => {
+        const footer = el.querySelector("footer")!;
+        expect(footer.textContent).toContain("ANTHONY STOLP");
+        expect(footer.textContent).toContain(CELL);
+        expect(q(footer).getByRole("button", { name: "Sign up" })).toBeTruthy();
+      },
+    },
+  },
+  {
+    title: publicShellStories.default.title,
+    stories: composeStories(publicShellStories),
+    checks: {
+      Default: (el) => {
+        expect(el.firstElementChild?.outerHTML).toStartWith('<a href="#main" class="skip-link">');
+        expect(el.querySelector("main#main")?.textContent).toContain("Page content");
+        expect(el.querySelector("header")).toBeTruthy();
+        expect(el.querySelector("footer")).toBeTruthy();
+      },
+      SkipLinkFocused: (el) => {
+        expect(markup(doc().activeElement)).toBe(markup(el.querySelector('a[href="#main"]')));
+      },
+      NoHeader: (el) => {
+        expect(markup(el.querySelector("header"))).toBeNull();
+        expect(el.firstElementChild?.getAttribute("href")).toBe("#main");
+        expect(el.querySelector("main#main")).toBeTruthy();
+      },
+    },
+  },
+];
+
+// The last story's cleanups (the fetch stub, the mounted root) run at the start
+// of the next one, so one empty story is run to flush them before the DOM goes.
+afterAll(async () => {
+  await composeStory({ render: () => <></> }, { title: "Teardown" }).run();
+  GlobalRegistrator.unregister();
+  globalThis.fetch = bunFetch;
+});
+
+test("every component T-154 names has a stories file with its required stories", () => {
+  const byTitle = Object.fromEntries(SUITES.map((s) => [s.title, Object.keys(s.stories)]));
+  for (const [title, required] of Object.entries(REQUIRED_STORIES)) {
+    expect({ title, stories: byTitle[title] ?? [] }).toEqual({
+      title,
+      stories: expect.arrayContaining([...required]),
+    });
+  }
+});
+
+for (const suite of SUITES) {
+  describe(suite.title, () => {
+    test("every story has a check, and every check a story", () => {
+      expect(Object.keys(suite.stories).sort()).toEqual(Object.keys(suite.checks).sort());
+    });
+
+    for (const [name, story] of Object.entries(suite.stories)) {
+      test(name, async () => {
+        const canvasElement = document.createElement("div");
+        document.body.appendChild(canvasElement);
+        try {
+          await story.run({ canvasElement });
+          suite.checks[name]!(canvasElement);
+        } finally {
+          canvasElement.remove();
+        }
+      });
+    }
+  });
+}
