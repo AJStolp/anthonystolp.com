@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getAgentProfile } from "@/lib/agent-profile";
 import {
   COMMUNITIES,
+  GUIDES,
   WASHINGTON_COMMUNITIES,
   homesHref,
   valueHref,
@@ -69,6 +70,31 @@ export function Communities() {
           </a>{" "}
           for listings or a home value in either.
         </p>
+
+        {/* The guides in the body, not only the footer (T-160). An h3 and a
+            list, not a section: the e2e test reads this section up to its
+            first closing tag. */}
+        <h3
+          id="communities-guides"
+          className="mt-12 font-display text-xl font-semibold tracking-[-0.01em] text-ink md:mt-14"
+        >
+          Seller guides
+        </h3>
+        <ul
+          aria-labelledby="communities-guides"
+          className="mt-4 flex flex-col gap-1 text-[15px]"
+        >
+          {GUIDES.map((g) => (
+            <li key={g.href}>
+              <Link
+                href={g.href}
+                className="py-1 text-ink/70 underline underline-offset-4 hover:text-ink"
+              >
+                {g.label}
+              </Link>
+            </li>
+          ))}
+        </ul>
       </div>
     </section>
   );
