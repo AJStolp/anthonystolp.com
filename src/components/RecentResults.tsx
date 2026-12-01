@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { STATUS_LABEL, type PropertyRow } from "@/lib/properties";
+import { PropertyPhoto } from "./PropertyPhoto";
 
 function formatPrice(n: number | null): string | null {
   if (n == null) return null;
@@ -30,17 +31,25 @@ function meta(p: PropertyRow): string {
     .join(" · ");
 }
 
-function Photo({ p, className }: { p: PropertyRow; className: string }) {
+function Photo({
+  p,
+  className,
+  sizes,
+}: {
+  p: PropertyRow;
+  className: string;
+  sizes: string;
+}) {
   return (
     <div
       className={`relative overflow-hidden rounded-[20px] bg-ink/5 shadow-[0_18px_50px_-14px_rgba(26,28,28,0.3)] transition-shadow duration-500 group-hover:shadow-[0_26px_64px_-14px_rgba(26,28,28,0.36)] ${className}`}
     >
       {p.photo_url ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
+        <PropertyPhoto
           src={p.photo_url}
           alt={p.address}
-          className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.03]"
+          sizes={sizes}
+          className="object-cover transition-transform duration-700 group-hover:scale-[1.03]"
         />
       ) : (
         <div className="h-full w-full" />
@@ -95,6 +104,11 @@ export function RecentResults({ results }: { results: PropertyRow[] }) {
               >
                 <Photo
                   p={p}
+                  sizes={
+                    single
+                      ? "(min-width: 768px) 58vw, 100vw"
+                      : "(min-width: 1024px) 33vw, (min-width: 768px) 50vw, 100vw"
+                  }
                   className={
                     single
                       ? "aspect-[16/10] w-full md:col-span-7 md:aspect-[4/3]"
