@@ -19,6 +19,7 @@ const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
 const PAGES = [
   ["the home page", "/"],
+  ["the buyer page", "/buy"],
   ["about", "/about"],
   ["the digital card", "/card"],
   ["privacy", "/privacy"],
@@ -29,6 +30,7 @@ const PAGES = [
   ["the blog", "/blog"],
   ["the newsletter archive", "/newsletter"],
   ["a newsletter issue", "/newsletter/2026-12"],
+  ["the newsletter confirmation", "/newsletter/confirmed"],
   ["the home value form", "/home-value"],
   ["a home value city page", "/search/cedarburg-home-value"],
 ] as const;
