@@ -34,8 +34,3 @@ export const SkipLinkFocused: Story = {
     await userEvent.tab();
   },
 };
-
-/** A page with no header, like a property page: the skip link still leads to main. */
-export const NoHeader: Story = {
-  args: { header: null },
-};

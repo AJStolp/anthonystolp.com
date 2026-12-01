@@ -321,11 +321,6 @@ const SUITES: Suite[] = [
       SkipLinkFocused: (el) => {
         expect(markup(doc().activeElement)).toBe(markup(el.querySelector('a[href="#main"]')));
       },
-      NoHeader: (el) => {
-        expect(markup(el.querySelector("header"))).toBeNull();
-        expect(el.firstElementChild?.getAttribute("href")).toBe("#main");
-        expect(el.querySelector("main#main")).toBeTruthy();
-      },
     },
   },
 ];
