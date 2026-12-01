@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Nav } from "@/components/Nav";
-import { Footer } from "@/components/Footer";
 import { NicheCTA } from "@/components/NicheCTA";
 import { ListingAlertCard } from "@/components/ListingAlertCard";
 import { TownPageTiles } from "@/components/TownTiles";
@@ -11,14 +9,14 @@ import {
   getActiveBySlug,
   getActiveDirectory,
   getActiveSlugs,
-  type NicheDirEntry,
   type NicheIntent,
 } from "@/lib/niche-pages";
 import { getGeoSnapshot, type GeoSnapshot } from "@/lib/market-data/geo-stats";
-import { GUIDES } from "@/lib/communities";
+import { nearbyFor, sellerGuidesFor } from "@/lib/communities";
 import { OG_IMAGES } from "@/lib/og";
 import { getAgentProfile } from "@/lib/agent-profile";
 import { telHref } from "@/lib/phone";
+import { PublicShell } from "@/components/PublicShell";
 
 export const revalidate = 3600; // ISR: refresh published pages hourly
 
@@ -215,11 +213,6 @@ function MarketSnapshot({
   );
 }
 
-function dirLabel(entry: NicheDirEntry): string {
-  const g = shortGeo(entry.geo);
-  return entry.intent === "sell" ? `${g} home values` : `Homes for sale in ${g}`;
-}
-
 export default async function NichePage({ params }: { params: RouteParams }) {
   const { slug } = await params;
   const page = await getActiveBySlug(slug);
@@ -240,11 +233,9 @@ export default async function NichePage({ params }: { params: RouteParams }) {
   const tileTown = townSearchForSlug(page.slug);
   const area = page.geo ?? (page.intent === "sell" ? "Sellers" : "Buyers");
   const eyebrow = isGuide ? `Seller guide · ${area}` : area;
-  // The guides share one geo, so "nearby" never reaches them. A reader in one
-  // hard situation is offered the others.
-  const otherGuides = isGuide
-    ? GUIDES.filter((g) => g.href !== `/search/${page.slug}`)
-    : [];
+  // Every sell page offers the seller guides: a guide the other three, a town
+  // home value page all four (T-160).
+  const guides = sellerGuidesFor(page.slug, page.intent);
 
   const [snap, directory] = await Promise.all([
     getGeoSnapshot(page.geo),
@@ -261,10 +252,9 @@ export default async function NichePage({ params }: { params: RouteParams }) {
   const crossLink = directory.find(
     (d) => d.geo === page.geo && d.intent !== page.intent,
   );
-  // Other areas, same intent — spread ranking authority across the cluster.
-  const nearby = directory
-    .filter((d) => d.intent === page.intent && d.geo !== page.geo)
-    .slice(0, 6);
+  // Other areas, same intent, own county first. A guide gets every town's
+  // home value page (T-160).
+  const nearby = nearbyFor(page.slug, page.intent);
 
   const graph: Record<string, unknown>[] = [
     {
@@ -315,18 +305,13 @@ export default async function NichePage({ params }: { params: RouteParams }) {
   const jsonLd = { "@context": "https://schema.org", "@graph": graph };
 
   return (
-    <>
-      <a href="#main" className="skip-link">
-        Skip to content
-      </a>
-      <main id="main" className="min-h-dvh bg-white text-ink">
+    <PublicShell className="min-h-dvh bg-white text-ink">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
           __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c"),
         }}
       />
-      <Nav />
 
       <section className="mx-auto flex max-w-3xl flex-col items-start px-6 pt-32 pb-16 md:pt-44 md:pb-28">
         <p className="text-[11px] font-medium uppercase tracking-[0.38em] text-ink-soft/70">
@@ -421,14 +406,19 @@ export default async function NichePage({ params }: { params: RouteParams }) {
         ) : null}
 
         {/* Internal links */}
-        {crossLink || nearby.length > 0 || otherGuides.length > 0 ? (
+        {crossLink || nearby.length > 0 || guides.length > 0 ? (
           <section className="mt-16 w-full">
             <h2 className="font-display text-2xl font-semibold tracking-[-0.01em] text-ink">
               Keep exploring
             </h2>
-            {otherGuides.length > 0 ? (
-              <ul className="mt-6 space-y-2">
-                {otherGuides.map((g) => (
+            {guides.length > 0 ? (
+              <h3 className="mt-6 text-[15px] font-semibold text-ink">
+                Seller guides
+              </h3>
+            ) : null}
+            {guides.length > 0 ? (
+              <ul className="mt-4 space-y-2">
+                {guides.map((g) => (
                   <li key={g.href}>
                     <Link
                       href={g.href}
@@ -459,15 +449,22 @@ export default async function NichePage({ params }: { params: RouteParams }) {
                 )}
               </p>
             ) : null}
+            {isGuide && nearby.length > 0 ? (
+              <h3 className="mt-6 text-[15px] font-semibold text-ink">
+                Home values in Ozaukee and Washington County
+              </h3>
+            ) : null}
             {nearby.length > 0 ? (
-              <ul className="mt-6 grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <ul
+                className={`${isGuide ? "mt-4" : "mt-6"} grid grid-cols-1 gap-2 sm:grid-cols-2`}
+              >
                 {nearby.map((d) => (
-                  <li key={d.slug}>
+                  <li key={d.href}>
                     <Link
-                      href={`/search/${d.slug}`}
+                      href={d.href}
                       className="text-[14px] text-ink-soft/75 underline-offset-4 hover:text-ink hover:underline"
                     >
-                      {dirLabel(d)}
+                      {d.label}
                     </Link>
                   </li>
                 ))}
@@ -478,9 +475,7 @@ export default async function NichePage({ params }: { params: RouteParams }) {
 
         {listingAlerts ? <ListingAlertCard town={geoShort} /> : null}
       </section>
-      <Footer />
-      </main>
-    </>
+    </PublicShell>
   );
 }
 

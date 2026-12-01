@@ -40,7 +40,7 @@ const services: {
       "Photography that sells",
     ],
     cta: "Get my home value",
-    image: "/images/services/home.jpeg",
+    image: "/images/services/home.webp",
     href: "/home-value",
   },
   {
@@ -53,7 +53,7 @@ const services: {
       "My honest notes on the ones worth seeing",
     ],
     cta: "Browse listings",
-    image: "/images/services/aerial.jpeg",
+    image: "/images/services/aerial.webp",
     href: listingSearchUrl(FALLBACK_SEARCH, "hero"),
   },
 ];
@@ -65,7 +65,9 @@ export function Approach() {
     if (!sectionRef.current) return;
     gsap.registerPlugin(ScrollTrigger);
 
-    const ctx = gsap.context(() => {
+    // Only for visitors who have not asked for less motion (T-153).
+    const mm = gsap.matchMedia(sectionRef);
+    mm.add("(prefers-reduced-motion: no-preference)", () => {
       gsap.fromTo(
         ".svc-fade",
         { y: 32, opacity: 0 },
@@ -81,9 +83,9 @@ export function Approach() {
           },
         },
       );
-    }, sectionRef);
+    });
 
-    return () => ctx.revert();
+    return () => mm.revert();
   }, []);
 
   return (
