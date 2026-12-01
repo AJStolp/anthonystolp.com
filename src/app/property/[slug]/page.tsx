@@ -7,7 +7,7 @@ import { PropertyPhoto } from "@/components/PropertyPhoto";
 import { SaveHomeForm } from "@/components/SaveHomeForm";
 import { getAgentProfile } from "@/lib/agent-profile";
 import { smsHref, telHref } from "@/lib/phone";
-import { Footer } from "@/components/Footer";
+import { PublicShell } from "@/components/PublicShell";
 
 // Public property page: showcase + open-house sign-in. ISR so edits (price,
 // status, open-house time) refresh without a redeploy.
@@ -246,7 +246,7 @@ export default async function PropertyPage({
         __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c"),
       }}
     />
-    <main className="min-h-screen bg-white text-ink">
+    <PublicShell header={null} className="min-h-screen bg-white text-ink">
       {/* Hero photo */}
       <div className="relative aspect-[16/9] w-full overflow-hidden bg-ink/5 md:aspect-[21/9]">
         {p.photo_url ? (
@@ -408,8 +408,7 @@ export default async function PropertyPage({
           </div>
         </div>
       </div>
-    </main>
-    <Footer />
+    </PublicShell>
     </>
   );
 }

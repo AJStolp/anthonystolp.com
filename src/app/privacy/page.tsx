@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
-import { Nav } from "@/components/Nav";
-import { Footer } from "@/components/Footer";
 import { OG_IMAGES } from "@/lib/og";
 import { CONTENT_DATE } from "./content-date";
+import { PublicShell } from "@/components/PublicShell";
 
 // The same date the sitemap gives as lastmod, so the two cannot disagree.
 const LAST_UPDATED = new Date(`${CONTENT_DATE}T00:00:00Z`).toLocaleDateString(
@@ -27,8 +26,7 @@ export const metadata: Metadata = {
 
 export default function PrivacyPage() {
   return (
-    <main className="relative w-full overflow-x-hidden bg-white text-ink">
-      <Nav />
+    <PublicShell className="relative w-full overflow-x-hidden bg-white text-ink">
       <article className="mx-auto max-w-3xl px-6 pb-24 pt-40 md:pb-32 md:pt-48">
         <h1 className="font-display text-[clamp(2.5rem,5vw,4rem)] font-semibold leading-[1.05] tracking-[-0.025em]">
           Privacy Policy
@@ -214,8 +212,7 @@ export default function PrivacyPage() {
           </section>
         </div>
       </article>
-      <Footer />
-    </main>
+    </PublicShell>
   );
 }
 

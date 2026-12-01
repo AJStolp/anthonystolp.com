@@ -1,7 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Nav } from "@/components/Nav";
-import { Footer } from "@/components/Footer";
 import { NewsletterSignup } from "@/components/NewsletterSignup";
 import { getAgentProfile } from "@/lib/agent-profile";
 import { formatPostDate } from "@/lib/blog-posts";
@@ -9,6 +7,7 @@ import { AGENT_ID, SITE_URL } from "@/lib/json-ld";
 import { NEWSLETTER_NAME } from "@/lib/newsletter";
 import { NEWSLETTER_ISSUES, newsletterIssuePath } from "@/lib/newsletter-issues";
 import { OG_IMAGES } from "@/lib/og";
+import { PublicShell } from "@/components/PublicShell";
 
 // The River Report archive (T-132): every issue, newest first, with the signup
 // card at the top so a reader who likes what they see can get the next one.
@@ -69,56 +68,49 @@ const h2 =
 export default function NewsletterArchivePage() {
   const cell = getAgentProfile().mobilePhone;
   return (
-    <>
-      <a href="#main" className="skip-link">
-        Skip to content
-      </a>
-      <main id="main" className="min-h-dvh bg-white text-ink">
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{
-            __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c"),
-          }}
-        />
-        <Nav />
-        <div className="mx-auto max-w-2xl px-6 pt-32 pb-24 md:pt-44">
-          <h1 className="font-display text-[clamp(2.25rem,5.5vw,4rem)] font-semibold leading-[1.04] tracking-[-0.02em] text-ink">
-            {HEADING}
-          </h1>
-          <p className="mt-8 text-[15px] leading-[1.75] text-ink-soft md:text-[16px]">
-            Once a month I send what&apos;s actually happening in Ozaukee and
-            Washington County real estate: a little local news, the numbers
-            that matter, and what they mean for your house. Every number has a
-            source. Every past issue is below.
-          </p>
+    <PublicShell className="min-h-dvh bg-white text-ink">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c"),
+        }}
+      />
+      <div className="mx-auto max-w-2xl px-6 pt-32 pb-24 md:pt-44">
+        <h1 className="font-display text-[clamp(2.25rem,5.5vw,4rem)] font-semibold leading-[1.04] tracking-[-0.02em] text-ink">
+          {HEADING}
+        </h1>
+        <p className="mt-8 text-[15px] leading-[1.75] text-ink-soft md:text-[16px]">
+          Once a month I send what&apos;s actually happening in Ozaukee and
+          Washington County real estate: a little local news, the numbers
+          that matter, and what they mean for your house. Every number has a
+          source. Every past issue is below.
+        </p>
 
-          <div className="mt-12">
-            <NewsletterSignup variant="card" placement="newsletter_archive" cell={cell} />
-          </div>
-
-          <h2 className={h2}>Past issues</h2>
-          <ul className="mt-6 space-y-6">
-            {NEWSLETTER_ISSUES.map((i) => (
-              <li key={i.slug}>
-                <article className="rounded-2xl border border-ink/10 p-6">
-                  <h3 className="font-display text-xl font-semibold tracking-[-0.01em] text-ink">
-                    <Link href={newsletterIssuePath(i.slug)} className="hover:underline underline-offset-4">
-                      {i.title}
-                    </Link>
-                  </h3>
-                  <p className="mt-2 text-[11px] uppercase tracking-[0.28em] text-ink/65">
-                    <time dateTime={i.datePublished}>{formatPostDate(i.datePublished)}</time>
-                  </p>
-                  <p className="mt-3 text-[15px] leading-[1.75] text-ink-soft">
-                    {i.description}
-                  </p>
-                </article>
-              </li>
-            ))}
-          </ul>
+        <div className="mt-12">
+          <NewsletterSignup variant="card" placement="newsletter_archive" cell={cell} />
         </div>
-      </main>
-      <Footer />
-    </>
+
+        <h2 className={h2}>Past issues</h2>
+        <ul className="mt-6 space-y-6">
+          {NEWSLETTER_ISSUES.map((i) => (
+            <li key={i.slug}>
+              <article className="rounded-2xl border border-ink/10 p-6">
+                <h3 className="font-display text-xl font-semibold tracking-[-0.01em] text-ink">
+                  <Link href={newsletterIssuePath(i.slug)} className="hover:underline underline-offset-4">
+                    {i.title}
+                  </Link>
+                </h3>
+                <p className="mt-2 text-[11px] uppercase tracking-[0.28em] text-ink/65">
+                  <time dateTime={i.datePublished}>{formatPostDate(i.datePublished)}</time>
+                </p>
+                <p className="mt-3 text-[15px] leading-[1.75] text-ink-soft">
+                  {i.description}
+                </p>
+              </article>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </PublicShell>
   );
 }

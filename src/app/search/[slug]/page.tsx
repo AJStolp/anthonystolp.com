@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Nav } from "@/components/Nav";
-import { Footer } from "@/components/Footer";
 import { NicheCTA } from "@/components/NicheCTA";
 import { ListingAlertCard } from "@/components/ListingAlertCard";
 import { TownPageTiles } from "@/components/TownTiles";
@@ -19,6 +17,7 @@ import { GUIDES } from "@/lib/communities";
 import { OG_IMAGES } from "@/lib/og";
 import { getAgentProfile } from "@/lib/agent-profile";
 import { telHref } from "@/lib/phone";
+import { PublicShell } from "@/components/PublicShell";
 
 export const revalidate = 3600; // ISR: refresh published pages hourly
 
@@ -315,18 +314,13 @@ export default async function NichePage({ params }: { params: RouteParams }) {
   const jsonLd = { "@context": "https://schema.org", "@graph": graph };
 
   return (
-    <>
-      <a href="#main" className="skip-link">
-        Skip to content
-      </a>
-      <main id="main" className="min-h-dvh bg-white text-ink">
+    <PublicShell className="min-h-dvh bg-white text-ink">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
           __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c"),
         }}
       />
-      <Nav />
 
       <section className="mx-auto flex max-w-3xl flex-col items-start px-6 pt-32 pb-16 md:pt-44 md:pb-28">
         <p className="text-[11px] font-medium uppercase tracking-[0.38em] text-ink-soft/70">
@@ -478,9 +472,7 @@ export default async function NichePage({ params }: { params: RouteParams }) {
 
         {listingAlerts ? <ListingAlertCard town={geoShort} /> : null}
       </section>
-      <Footer />
-      </main>
-    </>
+    </PublicShell>
   );
 }
 
