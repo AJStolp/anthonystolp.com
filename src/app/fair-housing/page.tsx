@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
-import { Nav } from "@/components/Nav";
-import { Footer } from "@/components/Footer";
 import { OG_IMAGES } from "@/lib/og";
+import { PublicShell } from "@/components/PublicShell";
 
 export const metadata: Metadata = {
   title: "Fair Housing Notice",
@@ -20,8 +19,7 @@ export const metadata: Metadata = {
 
 export default function FairHousingPage() {
   return (
-    <main className="relative w-full overflow-x-hidden bg-white text-ink">
-      <Nav />
+    <PublicShell className="relative w-full overflow-x-hidden bg-white text-ink">
       <article className="mx-auto max-w-3xl px-6 pb-24 pt-40 md:pb-32 md:pt-48">
         <h1 className="font-display text-[clamp(2.5rem,5vw,4rem)] font-semibold leading-[1.05] tracking-[-0.025em]">
           Fair Housing Notice
@@ -116,8 +114,7 @@ export default function FairHousingPage() {
           </section>
         </div>
       </article>
-      <Footer />
-    </main>
+    </PublicShell>
   );
 }
 

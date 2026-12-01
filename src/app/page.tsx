@@ -1,4 +1,3 @@
-import { Nav } from "@/components/Nav";
 import { Hero } from "@/components/Hero";
 import { HomesForSale } from "@/components/HomesForSale";
 import { TrustStrip } from "@/components/TrustStrip";
@@ -8,7 +7,7 @@ import { Approach } from "@/components/Approach";
 import { Communities } from "@/components/Communities";
 import { NewsletterSignup } from "@/components/NewsletterSignup";
 import { LeadForm } from "@/components/LeadForm";
-import { Footer } from "@/components/Footer";
+import { PublicShell } from "@/components/PublicShell";
 import { getRecentResults } from "@/lib/properties";
 import { getAgentProfile } from "@/lib/agent-profile";
 import { agentJsonLd, brokerageJsonLd } from "@/lib/json-ld";
@@ -44,45 +43,35 @@ export default async function Home() {
   const [featured, ...rest] = await getRecentResults(4);
 
   return (
-    <>
-      <a href="#main" className="skip-link">
-        Skip to content
-      </a>
-      <main
-        id="main"
-        className="relative w-full overflow-x-hidden"
-      >
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{
-            __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c"),
-          }}
-        />
-        <Nav />
-        <Hero
-          featured={featured ?? null}
-          cell={getAgentProfile().mobilePhone}
-          seasonal={seasonalLine()}
-        />
-        <HomesForSale />
-        <TrustStrip />
-        <Reviews />
-        <RecentResults results={rest} />
-        <Approach />
-        <Communities />
-        <div className="w-full bg-white py-24 md:py-32">
-          <div className="mx-auto max-w-3xl px-6 md:px-12">
-            <NewsletterSignup
-              variant="card"
-              placement="home"
-              id="market-report"
-              cell={getAgentProfile().mobilePhone}
-            />
-          </div>
+    <PublicShell className="relative w-full overflow-x-hidden">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c"),
+        }}
+      />
+      <Hero
+        featured={featured ?? null}
+        cell={getAgentProfile().mobilePhone}
+        seasonal={seasonalLine()}
+      />
+      <HomesForSale />
+      <TrustStrip />
+      <Reviews />
+      <RecentResults results={rest} />
+      <Approach />
+      <Communities />
+      <div className="w-full bg-white py-24 md:py-32">
+        <div className="mx-auto max-w-3xl px-6 md:px-12">
+          <NewsletterSignup
+            variant="card"
+            placement="home"
+            id="market-report"
+            cell={getAgentProfile().mobilePhone}
+          />
         </div>
-        <LeadForm cell={getAgentProfile().mobilePhone} />
-        <Footer />
-      </main>
-    </>
+      </div>
+      <LeadForm cell={getAgentProfile().mobilePhone} />
+    </PublicShell>
   );
 }
