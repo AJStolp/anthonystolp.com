@@ -1,3 +1,4 @@
+import { FIELD_TONES } from "@/components/Field";
 import { GetAlertsLine } from "@/components/GetAlertsLine";
 import { ListingSearchLink } from "@/components/ListingSearchLink";
 import { listingSearchForSlug } from "@/lib/listing-search";
@@ -29,7 +30,7 @@ export function NicheCTA({ intent, slug, town }: Props) {
           required
           autoComplete="street-address"
           placeholder={town ? `Your ${town} address` : "Your home address"}
-          className="min-w-0 flex-1 border border-ink/30 bg-white px-4 py-4 text-[15px] text-ink outline-none placeholder:text-ink/55 focus-visible:border-ink focus-visible:ring-2 focus-visible:ring-ink/60"
+          className={`min-w-0 flex-1 border border-ink/30 bg-white px-4 py-4 text-[15px] text-ink outline-none ${FIELD_TONES.light.placeholder} focus-visible:border-ink focus-visible:ring-2 focus-visible:ring-ink/60`}
         />
         <input type="hidden" name="utm_source" value="niche" />
         <input type="hidden" name="utm_campaign" value={slug} />
