@@ -19,7 +19,7 @@ Single tenant by design, with the seam kept local. Live site with live ad spend 
 ```bash
 bun dev                 # :3000
 bun run lint            # eslint, with a --max-warnings ceiling
-bun run type-check      # tsc --noEmit
+bun run type-check      # tsc --noEmit, skipping generated .next types
 bun run build           # production build; also type-checks
 bun run start           # serve the build
 
