@@ -31,3 +31,11 @@ describe("Nav, closed", () => {
     expect(html.match(/id="mobile-nav"/g)).toHaveLength(1);
   });
 });
+
+// T-148: Sell goes to the seller page, which leads to the home value form.
+describe("Nav links", () => {
+  test("Sell goes to /sell in the desktop links and the mobile menu", () => {
+    const sells = [...html.matchAll(/<a\b[^>]*\shref="([^"]+)"[^>]*>Sell<\/a>/g)].map((m) => m[1]);
+    expect(sells).toEqual(["/sell", "/sell"]);
+  });
+});
