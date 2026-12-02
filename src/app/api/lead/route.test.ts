@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, mock, test } from "bun:test";
 import { fakeLofty } from "@/lib/fake-lofty";
-import { fakeSupabase, type FakeSupabase } from "@/lib/fake-supabase";
+import { fakeSupabase, type FakeSupabase } from "@/test/fake-supabase";
 
 // What the route hands to Resend, one entry per emails.send call.
 const sent: Record<string, unknown>[] = [];

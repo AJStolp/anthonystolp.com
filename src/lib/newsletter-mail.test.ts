@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, mock, spyOn, test } from "bun:test";
-import { fakeSupabase } from "./fake-supabase";
+import { fakeSupabase } from "@/test/fake-supabase";
 
 // T-113: The River Report's double opt-in. Bun loads .env.local, which holds
 // a live RESEND_API_KEY, so Resend is replaced before anything imports it:
