@@ -3,8 +3,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 import RiverReportDecember2026Page from "@/app/newsletter/2026-12/page";
 import { getAgentProfile } from "@/lib/agent-profile";
 import { unsubscribeToken } from "@/lib/email-compliance";
-import { renderIssueEmail, type ZipSection } from "@/lib/newsletter-email";
+import { renderIssueEmail } from "@/lib/newsletter-email";
 import { NEWSLETTER_ISSUES, getNewsletterIssue } from "@/lib/newsletter-issues";
+import type { ZipSection } from "@/lib/newsletter-zip-sections";
 
 // T-115: the Issue 1 email carries the same words as its archive page, with
 // full links, email link tags and its own unsubscribe. The words themselves
