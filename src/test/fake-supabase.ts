@@ -22,7 +22,9 @@ export type FakeOptions = {
   failTables?: string[];
   // The columns a table keeps unique, as its migration declares them.
   unique?: Record<string, string[]>;
-  // Fails one kind of query on one table, e.g. "newsletter_sends:upsert".
+  // Fails one kind of query on one table, e.g. "newsletter_sends:upsert". A
+  // select can be narrowed to how its rows are read, e.g.
+  // "funnel_leads:select:many" or "funnel_leads:select:maybeSingle".
   failOps?: Set<string>;
 };
 
@@ -55,8 +57,13 @@ export function fakeSupabase(seed: Record<string, Row[]> = {}, opts: FakeOptions
       return added;
     }
 
-    function run(): { rows: Row[]; error: Result["error"] } {
-      if (opts.failTables?.includes(table) || opts.failOps?.has(`${table}:${op.kind}`)) {
+    function run(shape: "many" | "maybeSingle" | "single"): { rows: Row[]; error: Result["error"] } {
+      const key = `${table}:${op.kind}`;
+      if (
+        opts.failTables?.includes(table) ||
+        opts.failOps?.has(key) ||
+        opts.failOps?.has(`${key}:${shape}`)
+      ) {
         return { rows: [], error: { message: `${table} unavailable` } };
       }
       switch (op.kind) {
@@ -106,7 +113,7 @@ export function fakeSupabase(seed: Record<string, Row[]> = {}, opts: FakeOptions
     }
 
     function result(shape: "many" | "maybeSingle" | "single"): Result {
-      const { rows, error } = run();
+      const { rows, error } = run(shape);
       if (error) return { data: null, error };
       const out = rows.map((r) => ({ ...r }));
       if (shape === "single" && out.length !== 1) {
@@ -139,6 +146,7 @@ export function fakeSupabase(seed: Record<string, Row[]> = {}, opts: FakeOptions
         return where((r) => r[col] != null);
       },
       in: (col: string, vals: unknown[]) => where((r) => vals.includes(r[col])),
+      gt: (col: string, val: unknown) => where((r) => String(r[col]) > String(val)),
       lt: (col: string, val: unknown) => where((r) => String(r[col]) < String(val)),
       order: (col: string, o?: { ascending?: boolean }) => (
         orders.push({ col, ascending: o?.ascending ?? true }), builder
