@@ -7,6 +7,7 @@ import { z } from "zod";
 import { captureAttribution } from "@/lib/attribution";
 import { BEDS, PRICE_RANGES } from "@/lib/listing-leads";
 import { track } from "@/lib/track";
+import { FIELD_TONES, Select } from "@/components/Field";
 import { Honeypot } from "@/components/Honeypot";
 
 const schema = z.object({
@@ -29,8 +30,10 @@ type FormValues = z.infer<typeof schema>;
 // A town page shows the card twice. Its view is counted once a page.
 const viewedPaths = new Set<string>();
 
-const fieldClass =
-  "mt-2 w-full border-0 border-b border-ink/25 bg-transparent py-3 text-[16px] text-ink outline-none placeholder:text-ink/40 focus-visible:border-ink focus-visible:ring-2 focus-visible:ring-ink/30";
+// The look the text inputs and the dropdowns share. A dropdown takes its space
+// from the label above it, since Select keeps a top margin off the select.
+const fieldLook = `border-0 border-b border-ink/25 bg-transparent py-3 text-[16px] text-ink outline-none ${FIELD_TONES.light.placeholder} focus-visible:border-ink focus-visible:ring-2 focus-visible:ring-ink/30`;
+const fieldClass = `mt-2 w-full ${fieldLook}`;
 const labelClass = "block text-[11px] uppercase tracking-[0.28em] text-ink-soft/80";
 
 // "Get new [Town] listings first": an inline sign up on each buy town page,
@@ -179,16 +182,17 @@ export function ListingAlertCard({
             <Honeypot value={honeypot} onChange={setHoneypot} />
             {towns ? (
               <div>
-                <label htmlFor={townId} className={labelClass}>
+                <label htmlFor={townId} className={`${labelClass} mb-2`}>
                   Town
                 </label>
-                <select
+                <Select
+                  tone="light"
                   id={townId}
                   aria-required="true"
                   aria-invalid={errors.town ? "true" : undefined}
                   aria-describedby={errors.town ? townErrorId : undefined}
                   {...register("town")}
-                  className={fieldClass}
+                  className={fieldLook}
                 >
                   <option value="">Choose a town</option>
                   {towns.map((t) => (
@@ -196,7 +200,7 @@ export function ListingAlertCard({
                       {t}
                     </option>
                   ))}
-                </select>
+                </Select>
                 {errors.town ? (
                   <p id={townErrorId} role="alert" className="mt-2 text-[12px] text-accent">
                     {errors.town.message}
@@ -269,30 +273,35 @@ export function ListingAlertCard({
             </div>
             <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
               <div>
-                <label htmlFor={priceId} className={labelClass}>
+                <label htmlFor={priceId} className={`${labelClass} mb-2`}>
                   Price range (optional)
                 </label>
-                <select id={priceId} {...register("priceRange")} className={fieldClass}>
+                <Select
+                  tone="light"
+                  id={priceId}
+                  {...register("priceRange")}
+                  className={fieldLook}
+                >
                   <option value="">Any price</option>
                   {PRICE_RANGES.map((p) => (
                     <option key={p.value} value={p.value}>
                       {p.label}
                     </option>
                   ))}
-                </select>
+                </Select>
               </div>
               <div>
-                <label htmlFor={bedsId} className={labelClass}>
+                <label htmlFor={bedsId} className={`${labelClass} mb-2`}>
                   Beds (optional)
                 </label>
-                <select id={bedsId} {...register("beds")} className={fieldClass}>
+                <Select tone="light" id={bedsId} {...register("beds")} className={fieldLook}>
                   <option value="">Any</option>
                   {BEDS.map((b) => (
                     <option key={b.value} value={b.value}>
                       {b.label}
                     </option>
                   ))}
-                </select>
+                </Select>
               </div>
             </div>
             <div>

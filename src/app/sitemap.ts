@@ -3,8 +3,10 @@ import { listAll } from "@/lib/niche-pages";
 import { getPublicPages } from "@/lib/properties";
 import { CONTENT_DATE as HOME_DATE } from "./content-date";
 import { CONTENT_DATE as BUY_DATE } from "./buy/content-date";
+import { CONTENT_DATE as SELL_DATE } from "./sell/content-date";
 import { CONTENT_DATE as HOME_VALUE_DATE } from "./home-value/content-date";
 import { CONTENT_DATE as ABOUT_DATE } from "./about/content-date";
+import { CONTENT_DATE as REVIEWS_DATE } from "./reviews/content-date";
 import { CONTENT_DATE as NORTHWOODS_DATE } from "./northwoods/content-date";
 import { CONTENT_DATE as PRIVACY_DATE } from "./privacy/content-date";
 import { CONTENT_DATE as TERMS_DATE } from "./terms/content-date";
@@ -85,10 +87,22 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: "monthly",
       priority: 0.9,
     },
+    {
+      url: `${SITE_URL}/sell`,
+      lastModified: SELL_DATE,
+      changeFrequency: "monthly",
+      priority: 0.9,
+    },
     ...homeValueEntry,
     {
       url: `${SITE_URL}/about`,
       lastModified: ABOUT_DATE,
+      changeFrequency: "monthly",
+      priority: 0.7,
+    },
+    {
+      url: `${SITE_URL}/reviews`,
+      lastModified: REVIEWS_DATE,
       changeFrequency: "monthly",
       priority: 0.7,
     },

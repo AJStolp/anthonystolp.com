@@ -57,11 +57,13 @@ describe("the shared agent node", () => {
     expect(types).toEqual([...Array(9).fill("City"), ...Array(5).fill("AdministrativeArea")]);
   });
 
-  test("carries the Wisconsin license and the two real estate profiles", () => {
+  // T-147 added the RealSatisfied profile, where the verified reviews live.
+  test("carries the Wisconsin license and the three real estate profiles", () => {
     expect(agentJsonLd.hasCredential.identifier).toBe("114204-94");
     expect(agentJsonLd.sameAs).toEqual([
       "https://exsellexperts.com/anthony-stolp/",
       "https://www.homes.com/real-estate-agents/anthony-stolp/kq5sqyc/",
+      "https://www.realsatisfied.com/real-estate-agent/anthony-stolp",
     ]);
   });
 });

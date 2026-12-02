@@ -13,6 +13,8 @@ import {
   brokerageJsonLd,
 } from "@/lib/json-ld";
 import { PublicShell } from "@/components/PublicShell";
+import { ReviewQuote } from "@/components/ReviewQuote";
+import { REVIEWS } from "@/lib/reviews";
 
 export const metadata: Metadata = {
   title: "About · Ozaukee County Realtor",
@@ -76,6 +78,7 @@ const jsonLd = {
 
 export default function AboutPage() {
   const cell = getAgentProfile().mobilePhone;
+  const review = REVIEWS[0];
   return (
     <PublicShell className="min-h-dvh bg-white pt-28 pb-24 text-ink md:pt-36">
       <script
@@ -156,6 +159,12 @@ export default function AboutPage() {
             </p>
           </div>
         </div>
+
+        {review ? (
+          <section aria-label="A client review" className="mt-16 border-t border-ink/10 pt-12">
+            <ReviewQuote review={review} />
+          </section>
+        ) : null}
 
         <div className="mt-16 grid grid-cols-1 gap-4 md:grid-cols-2">
           <Link

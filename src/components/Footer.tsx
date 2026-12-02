@@ -16,9 +16,10 @@ import {
 const SITE_LINKS: { href: string; label: string }[] = [
   { href: "/", label: "Home" },
   { href: "/buy", label: "Buy" },
-  { href: "/home-value", label: "Sell" },
+  { href: "/sell", label: "Sell" },
   { href: "/newsletter", label: "Newsletter" },
   { href: "/about", label: "About" },
+  { href: "/reviews", label: "Reviews" },
   { href: "/#approach", label: "How I work" },
   { href: "/#contact", label: "Contact" },
 ];

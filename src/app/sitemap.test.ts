@@ -35,8 +35,10 @@ const { default: sitemap } = await import("./sitemap");
 const CORE: [path: string, file: string][] = [
   ["/", "./content-date"],
   ["/buy", "./buy/content-date"],
+  ["/sell", "./sell/content-date"],
   ["/home-value", "./home-value/content-date"],
   ["/about", "./about/content-date"],
+  ["/reviews", "./reviews/content-date"],
   ["/northwoods", "./northwoods/content-date"],
   ["/privacy", "./privacy/content-date"],
   ["/terms", "./terms/content-date"],
