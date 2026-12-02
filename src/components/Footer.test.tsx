@@ -12,4 +12,10 @@ describe("Footer site links", () => {
     const sells = [...html.matchAll(/<a\b[^>]*\shref="([^"]+)"[^>]*>Sell<\/a>/g)].map((m) => m[1]);
     expect(sells).toEqual(["/sell"]);
   });
+
+  // T-147: the reviews page is reached from every page's footer.
+  test("Reviews goes to /reviews", () => {
+    const reviews = [...html.matchAll(/<a\b[^>]*\shref="([^"]+)"[^>]*>Reviews<\/a>/g)].map((m) => m[1]);
+    expect(reviews).toEqual(["/reviews"]);
+  });
 });

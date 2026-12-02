@@ -8,6 +8,8 @@ import { SaveHomeForm } from "@/components/SaveHomeForm";
 import { getAgentProfile } from "@/lib/agent-profile";
 import { smsHref, telHref } from "@/lib/phone";
 import { PublicShell } from "@/components/PublicShell";
+import { ReviewQuote } from "@/components/ReviewQuote";
+import { reviewForProperty } from "@/lib/reviews";
 
 // Public property page: showcase + open-house sign-in. ISR so edits (price,
 // status, open-house time) refresh without a redeploy.
@@ -144,6 +146,7 @@ export default async function PropertyPage({
     ? null
     : formatOpenHouse(p.open_house_at, p.open_house_end);
   const locality = [p.city, p.state].filter(Boolean).join(", ");
+  const review = reviewForProperty(p.slug);
   const stats = (
     [
       p.beds != null ? { label: "Beds", value: String(p.beds) } : null,
@@ -333,6 +336,13 @@ export default async function PropertyPage({
             <div className="mt-12 max-w-2xl whitespace-pre-line text-[16px] leading-[1.8] text-ink/80">
               {p.description}
             </div>
+          )}
+
+          {/* What the client said about this sale, right after the story of it. */}
+          {review && (
+            <section aria-label={`The ${review.role.toLowerCase()}'s review`} className="mt-12 max-w-2xl border-l-2 border-accent-soft pl-6">
+              <ReviewQuote review={review} />
+            </section>
           )}
 
           <div className="mt-12 flex items-center gap-5 border-t border-ink/10 pt-8">

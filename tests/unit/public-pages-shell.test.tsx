@@ -66,6 +66,7 @@ const PAGES: [string, () => Promise<{ default: Page }>, unknown?][] = [
   ["/home-value", () => import("../../src/app/home-value/page")],
   ["/northwoods", () => import("../../src/app/northwoods/page")],
   ["/about", () => import("../../src/app/about/page")],
+  ["/reviews", () => import("../../src/app/reviews/page")],
   ["/privacy", () => import("../../src/app/privacy/page")],
   ["/terms", () => import("../../src/app/terms/page")],
   ["/fair-housing", () => import("../../src/app/fair-housing/page")],

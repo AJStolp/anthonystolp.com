@@ -139,10 +139,24 @@ test.describe("Homepage", () => {
     await expect.poll(events).toEqual(["call_click:hero:/"]);
   });
 
-  test("shows no reviews strip until Anthony sends real quotes", async ({ page }) => {
+  // T-147: the strip waited for a real quote, and the RealSatisfied review of
+  // the 521 Alta Loma sale is one. Written out, so a change to its words fails here.
+  test("shows the RealSatisfied review, linked to the whole review on /reviews", async ({ page }) => {
     await page.goto("/");
-    await expect(page.getByRole("heading", { name: "What clients say" })).toHaveCount(0);
+    const strip = page.getByRole("region", { name: "What clients say" });
+    await expect(strip).toBeVisible();
+    await expect(strip.locator("blockquote")).toHaveText(
+      "“I would highly recommend Anthony to anyone looking for a professional, knowledgeable, and reliable real estate agent. He made the entire experience smooth and stress-free.”",
+    );
+    await expect(strip.locator("figcaption")).toContainText("Mark Mrozinski, Seller");
+    await expect(strip.locator("figcaption")).toContainText("521 Alta Loma Dr, Thiensville, WI 53092");
+    const full = strip.getByRole("link", { name: "Read the full review" });
+    await expect(full).toHaveAttribute("href", "/reviews#521-alta-loma");
     expect(await page.content()).not.toMatch(/\[REAL QUOTE|\[FIRST NAME|\[GOOGLE REVIEW/);
+
+    await full.click();
+    await expect(page).toHaveURL(/\/reviews#521-alta-loma$/);
+    await expect(page.locator('article[id="521-alta-loma"]')).toContainText("Mark Mrozinski");
   });
 });
 
