@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
+import { userEvent, within } from "storybook/test";
 import { CELL, VISITOR, fillAndSubmit, waitForText } from "@/storybook/fixtures";
 import { NewsletterSignup } from "./NewsletterSignup";
 
@@ -36,6 +37,22 @@ export const Compact: Story = { args: { variant: "compact" } };
 /** The card after a signup. The form gives way to "check your email". */
 export const CardSuccess: Story = {
   play: async ({ canvasElement }) => {
+    await fillAndSubmit(canvasElement, {
+      fields: { Email: VISITOR.email },
+      consent: /Terms/,
+      submit: /Send me The River Report/,
+    });
+    await waitForText(canvasElement, "Almost done. Check your email.");
+  },
+};
+
+/** The card after a signup that picked a zip. */
+export const CardSuccessWithZip: Story = {
+  play: async ({ canvasElement }) => {
+    await userEvent.selectOptions(
+      within(canvasElement).getByLabelText("Your zip (optional)"),
+      "Grafton (53024)",
+    );
     await fillAndSubmit(canvasElement, {
       fields: { Email: VISITOR.email },
       consent: /Terms/,

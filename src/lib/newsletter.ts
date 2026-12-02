@@ -17,15 +17,5 @@ export const STREET_SMS_BODY = "Hi Anthony, my street is ";
 // profile's targetZips.
 export const NEWSLETTER_ZIPS = [
   { value: "53012", label: "Cedarburg (53012)" },
-  { value: "53092", label: "Mequon / Thiensville (53092)" },
-  { value: "53097", label: "Mequon (53097)" },
   { value: "53024", label: "Grafton (53024)" },
-  { value: "53074", label: "Port Washington (53074)" },
-  { value: "53080", label: "Saukville (53080)" },
-  { value: "53090", label: "West Bend (53090)" },
-  { value: "53095", label: "West Bend (53095)" },
-  { value: "53027", label: "Hartford (53027)" },
-  { value: "53022", label: "Germantown (53022)" },
-  { value: "53037", label: "Jackson (53037)" },
-  { value: "53086", label: "Slinger (53086)" },
 ] as const;

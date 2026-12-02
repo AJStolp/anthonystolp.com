@@ -114,18 +114,12 @@ test.describe("Where the signup appears", () => {
       await expect(zip.locator("option")).toHaveText([
         "Pick a zip for your local numbers",
         "Cedarburg (53012)",
-        "Mequon / Thiensville (53092)",
-        "Mequon (53097)",
         "Grafton (53024)",
-        "Port Washington (53074)",
-        "Saukville (53080)",
-        "West Bend (53090)",
-        "West Bend (53095)",
-        "Hartford (53027)",
-        "Germantown (53022)",
-        "Jackson (53037)",
-        "Slinger (53086)",
       ]);
+      await expect(
+        c.getByText("Pick Cedarburg (53012) or Grafton (53024) for a quick monthly read on your zip code."),
+      ).toBeVisible();
+      await expect(c.getByText("your own zip code")).toHaveCount(0);
       await expect(c.getByRole("button", { name: "Send me The River Report" })).toBeVisible();
 
       const row = compact(page);
