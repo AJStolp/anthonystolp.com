@@ -50,6 +50,37 @@ type Props = {
   messagePlaceholder?: string;
 };
 
+/**
+ * The #contact entrance, for visitors who have not asked for less motion
+ * (T-153); under reduce the form renders where it sits. It only slides: it
+ * never touches opacity, so a visitor who jumps straight to #contact (Nav,
+ * Footer, a fresh /#contact, a fast scroll) sees the copy and the fields even
+ * if the trigger has not fired yet, rather than a blank ink band (T-168).
+ * "top bottom" plays it as soon as any of the section is in view. Returns the
+ * cleanup.
+ */
+export function animateLeadEntrance(section: HTMLElement): () => void {
+  gsap.registerPlugin(ScrollTrigger);
+  const mm = gsap.matchMedia(section);
+  mm.add("(prefers-reduced-motion: no-preference)", () => {
+    gsap.fromTo(
+      ".lead-fade",
+      { y: 40 },
+      {
+        y: 0,
+        duration: 1.2,
+        ease: "expo.out",
+        stagger: 0.08,
+        scrollTrigger: {
+          trigger: section,
+          start: "top bottom",
+        },
+      },
+    );
+  });
+  return () => mm.revert();
+}
+
 export function LeadForm({
   source = "contact-form",
   heading = (
@@ -98,32 +129,7 @@ export function LeadForm({
 
   useEffect(() => {
     if (!sectionRef.current) return;
-    gsap.registerPlugin(ScrollTrigger);
-
-    // Only for visitors who have not asked for less motion (T-153); under
-    // reduce the form renders where it sits, fully opaque. fromTo rather
-    // than from, so the end state is stated and never read back from an
-    // element a tween left at opacity 0.
-    const mm = gsap.matchMedia(sectionRef);
-    mm.add("(prefers-reduced-motion: no-preference)", () => {
-      gsap.fromTo(
-        ".lead-fade",
-        { y: 40, opacity: 0 },
-        {
-          y: 0,
-          opacity: 1,
-          duration: 1.2,
-          ease: "expo.out",
-          stagger: 0.08,
-          scrollTrigger: {
-            trigger: sectionRef.current,
-            start: "top 70%",
-          },
-        },
-      );
-    });
-
-    return () => mm.revert();
+    return animateLeadEntrance(sectionRef.current);
   }, []);
 
   const [submitError, setSubmitError] = useState<string | null>(null);
