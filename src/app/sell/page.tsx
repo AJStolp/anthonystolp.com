@@ -5,9 +5,14 @@ import { GUIDES } from "@/lib/communities";
 import { SITE_URL, agentJsonLd, brokerageJsonLd } from "@/lib/json-ld";
 import { OG_IMAGES } from "@/lib/og";
 import { telHref } from "@/lib/phone";
+import { reviewForProperty } from "@/lib/reviews";
 import { PublicShell } from "@/components/PublicShell";
+import { ReviewQuote } from "@/components/ReviewQuote";
 
 const CELL = getAgentProfile().mobilePhone;
+
+// The seller's own review of the sale this page shows as proof (T-176).
+const SALE_REVIEW = reviewForProperty("521-alta-loma");
 
 const DESCRIPTION = `Selling in Cedarburg, Mequon, Grafton or anywhere in Ozaukee County? Honest pricing from local sales within 24 hours, prep, photos, and negotiation. Call or text ${CELL}.`;
 
@@ -195,6 +200,11 @@ export default function SellPage() {
             See the 521 Alta Loma sale
           </Link>
         </p>
+        {SALE_REVIEW ? (
+          <div className="mt-10">
+            <ReviewQuote review={SALE_REVIEW} />
+          </div>
+        ) : null}
       </section>
 
       {/* Situation guides */}

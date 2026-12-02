@@ -2,8 +2,8 @@ import Link from "next/link";
 import { reviewDate, type Review } from "@/lib/reviews";
 
 // A client's own words, cut to the review's excerpt, with who said it and a
-// link to the whole review on /reviews. Used on the homepage, /about and the
-// property page the review is about.
+// link to the whole review on /reviews. Used on the homepage, /about, /sell and
+// the property page the review is about.
 export function ReviewQuote({ review }: { review: Review }) {
   return (
     <div>
