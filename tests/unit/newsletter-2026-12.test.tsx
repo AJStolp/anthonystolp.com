@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import RiverReportDecember2026Page from "@/app/newsletter/2026-12/page";
+import { getNewsletterIssue } from "@/lib/newsletter-issues";
 
 // T-179: Issue 1 of The River Report carries the approved review note between
 // the selling and buying paragraphs, and its "One thing to do this month"
@@ -36,13 +37,21 @@ const HOME_VALUE_LINK = {
   text: "free home value",
 };
 
-// The Firemen's Park item as it stood before the Dec 2 County Board vote. A
-// separate ticket rewrites it after the vote, and that ticket updates this pin;
-// this one must not touch it.
+// The Firemen's Park item after the Dec 2 County Board vote, in the wording
+// Anthony approved (T-133).
+const FIREMENS_PARK_LEAD = "Firemen's Park is heading into county hands.";
 const FIREMENS_PARK = [
-  "Firemen's Park could soon belong to the county. The county plans to offer the Cedarburg Firemen's Association $2 million, its asking price, for Firemen's Park north of downtown Cedarburg. That's about 16 acres, including the old concrete grandstand. Put together with the county's land next door, it forms the 39 acre site for the free county fair every August. The Executive Committee was set to take up the resolution on Monday, Nov. 30, and the full County Board is expected to vote Wednesday, Dec. 2. A county memo puts the cost of tearing down the grandstand and improving the site at about another $3 million. The fire department told the county the land would likely be worth more to a developer, but it would rather keep the fair where it is. Nothing is final until the board votes, and nobody would guess at a closing date. (Ozaukee Press, Nov. 24, 2026)",
-  "My take: the fair, Maxwell Street Days and a walkable downtown are a big part of why people pay up to live in Cedarburg. Keeping that land in public hands is good news for the neighborhoods around it. I'll share the result next month.",
+  "Firemen's Park is heading into county hands. On Wednesday, Dec. 2, the Ozaukee County Board voted 23 to 1 to approve a $2 million purchase of Firemen's Park north of downtown Cedarburg, matching the Cedarburg Firemen's Association's asking price. That's about 16 acres, including the old concrete grandstand. Put together with the county's land next door, it forms the 39 acre site for the free county fair every August. The approval is subject to a final offer to purchase, so a vote is not the same as a closing, and I haven't seen a closing date announced. A county memo puts the cost of tearing down the grandstand and improving the site at about another $3 million. County Board Chairman Lee Schlenvogt has said the focus is getting the land in the county's name first, then talking about that work. The fire department told the county the land would likely be worth more to a developer, but it would rather keep the fair where it is. (Ozaukee County Board meeting video, Dec. 2, 2026; Ozaukee Press, Nov. 24, 2026)",
+  "My take: the fair, Maxwell Street Days and a walkable downtown are a big part of why people pay up to live in Cedarburg. Keeping that land in public hands is good news for the neighborhoods around it. I'll pass along the next step when there is one.",
 ];
+const VIDEO_SOURCE = {
+  href: "https://cpmedia.azureedge.net/ozaukeecowi/74744f77f7.mp4",
+  text: "Ozaukee County Board meeting video, Dec. 2, 2026",
+};
+const PRESS_SOURCE_HREF =
+  "https://www.ozaukeepress.com/content/officials-back-plan-buy-park-add-fairgrounds";
+const PREHEADER =
+  "Plus the county's $2 million Firemen's Park purchase, and what Cedarburg looks like heading into winter.";
 
 function decode(s: string): string {
   return s
@@ -110,9 +119,38 @@ describe("/newsletter/2026-12", () => {
     expect(tagged).toEqual([REVIEWS_LINK, SELL_LINK, HOME_VALUE_LINK]);
   });
 
-  test("the Firemen's Park item keeps its pre vote wording", () => {
-    const at = texts.findIndex((t) => t.startsWith("Firemen's Park could soon"));
+  test("the Firemen's Park item reports the Dec 2 vote in the approved wording", () => {
+    const at = texts.findIndex((t) => t.startsWith(FIREMENS_PARK_LEAD));
+    expect(at).toBeGreaterThan(-1);
     expect(texts.slice(at, at + FIREMENS_PARK.length)).toEqual(FIREMENS_PARK);
+  });
+
+  test("only the Firemen's Park lead sentence is bold", () => {
+    const at = texts.findIndex((t) => t.startsWith("Firemen's Park"));
+    const bold = paragraphs
+      .slice(at, at + FIREMENS_PARK.length)
+      .flatMap((p) => [...p.html.matchAll(/<strong\b[^>]*>([\s\S]*?)<\/strong>/g)].map((m) => text(m[1])));
+    expect(bold).toEqual([FIREMENS_PARK_LEAD]);
+  });
+
+  test("nothing in the issue still waits for the vote", () => {
+    const words = text(article);
+    expect(words).not.toContain("expected to vote");
+    expect(words).not.toContain("share the result next month");
+  });
+
+  test("the meeting video is listed right before the Ozaukee Press in the sources", () => {
+    const all = links(article);
+    const press = all.findIndex((l) => l.href === PRESS_SOURCE_HREF);
+    expect(press).toBeGreaterThan(0);
+    expect(all[press - 1]).toEqual(VIDEO_SOURCE);
+  });
+
+  test("the preheader names the purchase, and the issue is dated the day of the change", () => {
+    const issue = getNewsletterIssue("2026-12");
+    expect(issue.preheader).toBe(PREHEADER);
+    expect(issue.dateModified).toBe("2026-12-02");
+    expect(html).toContain('"dateModified":"2026-12-02"');
   });
 
   test("has no em dash and keeps the brokerage name", () => {

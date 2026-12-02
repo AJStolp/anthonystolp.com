@@ -32,7 +32,8 @@ export const NEWSLETTER_ISSUES: NewsletterIssue[] = [
     datePublished: "2026-11-27",
     dateModified: ISSUE_2026_12_MODIFIED,
     subject: "Ozaukee sold more homes in October. Washington County sold fewer.",
-    preheader: "Plus the $2 million Firemen's Park vote, and what Cedarburg looks like heading into winter.",
+    preheader:
+      "Plus the county's $2 million Firemen's Park purchase, and what Cedarburg looks like heading into winter.",
   },
 ];
 
