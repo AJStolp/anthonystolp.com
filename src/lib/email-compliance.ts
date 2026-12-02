@@ -2,9 +2,9 @@
 //
 // Every River Report send must carry (1) a working unsubscribe mechanism and
 // (2) a valid physical postal address. We append both deterministically at
-// send time rather than trusting the LLM to include them, so they can never be
-// dropped. We also linkify the Redfin attribution here, since Redfin Data
-// Center asks for a link to Redfin on first reference.
+// send time, so they can never be dropped. We also linkify the Redfin
+// attribution here, since Redfin Data Center asks for a link to Redfin on
+// first reference.
 //
 // Unsubscribe links are stateless: the token is an HMAC of the lead id, so the
 // link is unguessable and non-enumerable with no token table to maintain.

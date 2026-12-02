@@ -9,7 +9,7 @@
 // windows (FREQUENCY "Rolling 3 Months"), not true monthly aggregates. Every
 // row is a 3-month rolling snapshot anchored at PERIOD BEGIN. We take the row
 // with the most recent PERIOD BEGIN per target zip and treat that as "current
-// 3-month rolling stats." Email framing reflects this.
+// 3-month rolling stats."
 //
 // The CSV is about 2 GB nationally, so we stream the response through a line
 // reader, filter per-line, and keep at most one row per target zip in memory.
@@ -18,8 +18,8 @@
 // Units: the "(%)" columns are percentages (7.64 = 7.64%). market_stats
 // stores mom_pct / yoy_pct as decimals (0.0764), so they are divided by 100.
 //
-// TOS note: Redfin Data Center is free public data. Every email we send
-// includes "Data from Redfin Data Center" as attribution per their terms.
+// TOS note: Redfin Data Center is free public data. The town pages that show
+// these numbers link to Redfin Data Center as attribution per their terms.
 
 import { Readable } from "node:stream";
 import readline from "node:readline";
