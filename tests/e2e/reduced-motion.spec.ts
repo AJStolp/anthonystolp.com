@@ -2,9 +2,10 @@ import { expect, test, type Page } from "@playwright/test";
 import { testEmail } from "./test-email";
 
 // T-153: a visitor whose system asks for less motion gets the browser's own
-// scrolling, with no Lenis, and the entrance fades never run, so the homepage
-// contact form, the service cards and the home value confirmation are fully
-// opaque from the first paint, with nothing having to scroll into view first.
+// scrolling, with no Lenis, and the entrance animations never run, so the
+// homepage contact form, the service cards and the home value confirmation
+// are fully opaque and in place from the first paint, with nothing having to
+// scroll into view first. (The contact form's entrance only slides, T-168.)
 //
 // Every assertion under reduce ("no lenis class", "opacity 1") is also true
 // before React hydrates, so each test first waits for the page's client code
@@ -85,6 +86,17 @@ const PAGES = [
   },
 ] as const;
 
+/**
+ * What each entrance tween writes inline. The homepage contact form only
+ * slides, never fades, so a jump to #contact cannot land on a blank band
+ * (T-168); the others still fade in.
+ */
+const TWEENED: Record<string, RegExp> = {
+  ".lead-fade": /transform/,
+  ".svc-fade": /opacity/,
+  ".hv-fade": /opacity/,
+};
+
 async function lenisState(page: Page) {
   return page.evaluate(() => ({
     htmlClasses: Array.from(document.documentElement.classList),
@@ -152,7 +164,7 @@ test.describe("prefers-reduced-motion: no-preference", () => {
         const states = await fadeStates(page, selector);
         expect(states.length, selector).toBeGreaterThan(0);
         for (const state of states) {
-          expect(state.style, selector).toMatch(/opacity/);
+          expect(state.style, selector).toMatch(TWEENED[selector]);
         }
       }
     });
