@@ -112,11 +112,12 @@ describe("the Issue 1 email", () => {
 
   test("carries its own unsubscribe link and headers, and the postal address", () => {
     const { html, text, headers } = render();
-    const url = `https://anthonystolp.com/unsubscribe?lid=${LID}&t=${unsubscribeToken(LID)}`;
+    const query = `?lid=${LID}&t=${unsubscribeToken(LID)}`;
+    const url = `https://anthonystolp.com/unsubscribe${query}`;
     expect(hrefs(html)).toContain(url);
     expect(text).toContain(url);
     expect(headers).toEqual({
-      "List-Unsubscribe": `<${url}>`,
+      "List-Unsubscribe": `<https://anthonystolp.com/api/unsubscribe${query}>`,
       "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
     });
     expect(text).toContain(getAgentProfile().mailingAddress);

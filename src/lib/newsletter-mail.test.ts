@@ -209,9 +209,13 @@ describe("clicking the confirm link", () => {
     expect(welcome.text).toContain("https://anthonystolp.com/home-value");
     expect(welcome.text).toContain("you signed up for The River Report, Anthony Stolp's monthly email.");
     expect(welcome.text).toContain(agent.mailingAddress);
-    expect((welcome.headers as Record<string, string>)["List-Unsubscribe"]).toContain(
-      `lid=${LID}&t=${unsubscribeToken(LID)}`,
-    );
+    const query = `?lid=${LID}&t=${unsubscribeToken(LID)}`;
+    expect(welcome.headers).toEqual({
+      "List-Unsubscribe": `<https://anthonystolp.com/api/unsubscribe${query}>`,
+      "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+    });
+    expect(welcome.text).toContain(`Unsubscribe: https://anthonystolp.com/unsubscribe${query}`);
+    expect(welcome.html).toContain(`href="https://anthonystolp.com/unsubscribe${query}"`);
     expect(`${welcome.text}${welcome.html}`).not.toMatch(/[–—→]/);
   });
 
