@@ -1,97 +1,164 @@
-// In-memory stand-in for the Supabase query builder, for unit tests only.
+// Test only: an in-memory stand-in for the Supabase query builder calls this
+// site makes. Every write lands in `tables`, so a test asserts on the rows
+// rather than on the calls, and a query that drops a filter returns different
+// rows. Inserted rows are also recorded per table in `inserts`.
 //
-// It applies eq / is / not-is-null / lt filters, order and limit to seeded
-// rows, so a query that drops a filter returns different rows and the test
-// sees it. Inserts are recorded per table and given an id.
+// As in the real client, nothing runs until the query is awaited, and a write
+// returns its rows only when select() was called after it.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-type Row = Record<string, unknown>;
-type Result = { data: unknown; error: { message: string } | null };
+export type Row = Record<string, unknown>;
+type Result = { data: unknown; error: { message: string; code?: string } | null };
+type Op =
+  | { kind: "select" }
+  | { kind: "insert"; rows: Row[] }
+  | { kind: "upsert"; rows: Row[]; key: string[]; ignoreDuplicates: boolean }
+  | { kind: "update"; patch: Row }
+  | { kind: "delete" };
 
-export function fakeSupabase(
-  seed: Record<string, Row[]>,
-  opts: { failTables?: string[] } = {},
-) {
+export type FakeOptions = {
+  // These tables answer every query with an error, as a missing table does.
+  failTables?: string[];
+  // The columns a table keeps unique, as its migration declares them.
+  unique?: Record<string, string[]>;
+  // Fails one kind of query on one table, e.g. "newsletter_sends:upsert".
+  failOps?: Set<string>;
+};
+
+export type FakeSupabase = ReturnType<typeof fakeSupabase>;
+
+export function fakeSupabase(seed: Record<string, Row[]> = {}, opts: FakeOptions = {}) {
   const tables: Record<string, Row[]> = {};
   for (const [name, rows] of Object.entries(seed)) {
     tables[name] = rows.map((r) => ({ ...r }));
   }
   const inserts: Record<string, Row[]> = {};
-  let nextId = 1;
+
+  const same = (a: Row, b: Row, cols: string[]) => cols.every((c) => a[c] === b[c]);
 
   function from(table: string) {
+    const rowsOf = () => (tables[table] ??= []);
+    let op: Op = { kind: "select" };
+    let returning = false;
     const filters: Array<(r: Row) => boolean> = [];
-    let orderBy: { col: string; ascending: boolean } | null = null;
-    let limitN: number | null = null;
-    let inserted: Row | null = null;
+    const orders: Array<{ col: string; ascending: boolean }> = [];
+    let first = 0;
+    let last = Infinity;
 
-    function rows(): Row[] {
-      let out = inserted ? [inserted] : (tables[table] ?? []).filter((r) => filters.every((f) => f(r)));
-      if (orderBy) {
-        const { col, ascending } = orderBy;
-        out = [...out].sort((a, b) => {
-          const x = String(a[col]);
-          const y = String(b[col]);
-          return (x < y ? -1 : x > y ? 1 : 0) * (ascending ? 1 : -1);
-        });
+    const matched = () => rowsOf().filter((r) => filters.every((f) => f(r)));
+
+    function add(row: Row): Row {
+      const added = { id: crypto.randomUUID(), ...row };
+      rowsOf().push(added);
+      (inserts[table] ??= []).push(added);
+      return added;
+    }
+
+    function run(): { rows: Row[]; error: Result["error"] } {
+      if (opts.failTables?.includes(table) || opts.failOps?.has(`${table}:${op.kind}`)) {
+        return { rows: [], error: { message: `${table} unavailable` } };
       }
-      if (limitN != null) out = out.slice(0, limitN);
-      return out;
+      switch (op.kind) {
+        case "select": {
+          const out = [...matched()].sort((a, b) => {
+            for (const { col, ascending } of orders) {
+              const x = String(a[col]);
+              const y = String(b[col]);
+              if (x !== y) return (x < y ? -1 : 1) * (ascending ? 1 : -1);
+            }
+            return 0;
+          });
+          return { rows: out.slice(first, last + 1), error: null };
+        }
+        case "insert": {
+          const key = opts.unique?.[table];
+          if (key && op.rows.some((n) => rowsOf().some((r) => same(r, n, key)))) {
+            return { rows: [], error: { code: "23505", message: "duplicate key value" } };
+          }
+          return { rows: op.rows.map(add), error: null };
+        }
+        case "upsert": {
+          const { rows, key, ignoreDuplicates } = op;
+          // Postgres refuses ON CONFLICT on columns that are not unique.
+          if (JSON.stringify(opts.unique?.[table]) !== JSON.stringify(key)) {
+            return { rows: [], error: { code: "42P10", message: "no unique constraint matches" } };
+          }
+          const written: Row[] = [];
+          for (const row of rows) {
+            const existing = rowsOf().find((r) => same(r, row, key));
+            if (!existing) written.push(add(row));
+            else if (!ignoreDuplicates) written.push(Object.assign(existing, row));
+          }
+          return { rows: written, error: null };
+        }
+        case "update": {
+          const out = matched();
+          for (const r of out) Object.assign(r, op.patch);
+          return { rows: out, error: null };
+        }
+        case "delete": {
+          const out = matched();
+          tables[table] = rowsOf().filter((r) => !out.includes(r));
+          return { rows: out, error: null };
+        }
+      }
     }
 
     function result(shape: "many" | "maybeSingle" | "single"): Result {
-      if (opts.failTables?.includes(table)) {
-        return { data: null, error: { message: `${table} unavailable` } };
-      }
-      const out = rows();
-      if (shape === "many") return { data: out, error: null };
+      const { rows, error } = run();
+      if (error) return { data: null, error };
+      const out = rows.map((r) => ({ ...r }));
       if (shape === "single" && out.length !== 1) {
-        return { data: null, error: { message: "expected one row" } };
+        return { data: null, error: { message: `expected one row, got ${out.length}` } };
       }
-      return { data: out[0] ?? null, error: null };
+      if (shape !== "many") return { data: out[0] ?? null, error: null };
+      return { data: op.kind === "select" || returning ? out : null, error: null };
     }
 
+    const list = (rows: Row | Row[]) => (Array.isArray(rows) ? rows : [rows]);
+    const where = (f: (r: Row) => boolean) => (filters.push(f), builder);
     const builder = {
-      select: () => builder,
-      eq: (col: string, val: unknown) => {
-        filters.push((r) => r[col] === val);
+      select: () => ((returning = true), builder),
+      insert: (rows: Row | Row[]) => ((op = { kind: "insert", rows: list(rows) }), builder),
+      upsert: (rows: Row | Row[], o: { onConflict: string; ignoreDuplicates?: boolean }) => {
+        op = {
+          kind: "upsert",
+          rows: list(rows),
+          key: o.onConflict.split(","),
+          ignoreDuplicates: o.ignoreDuplicates ?? false,
+        };
         return builder;
       },
-      is: (col: string, val: null) => {
-        filters.push((r) => (val === null ? r[col] == null : r[col] === val));
-        return builder;
+      update: (patch: Row) => ((op = { kind: "update", patch }), builder),
+      delete: () => ((op = { kind: "delete" }), builder),
+      eq: (col: string, val: unknown) => where((r) => r[col] === val),
+      is: (col: string, val: null) => where((r) => (r[col] ?? null) === val),
+      not: (col: string, operator: string, val: null) => {
+        if (operator !== "is" || val !== null) throw new Error(`fake: unsupported not(${operator})`);
+        return where((r) => r[col] != null);
       },
-      not: (col: string, op: string, val: null) => {
-        if (op !== "is" || val !== null) throw new Error(`fake: unsupported not(${op})`);
-        filters.push((r) => r[col] != null);
-        return builder;
-      },
-      lt: (col: string, val: unknown) => {
-        filters.push((r) => String(r[col]) < String(val));
-        return builder;
-      },
-      order: (col: string, o?: { ascending?: boolean }) => {
-        orderBy = { col, ascending: o?.ascending ?? true };
-        return builder;
-      },
-      limit: (n: number) => {
-        limitN = n;
-        return builder;
-      },
-      insert: (row: Row) => {
-        inserted = { id: `row-${nextId++}`, ...row };
-        (inserts[table] ??= []).push(inserted);
-        (tables[table] ??= []).push(inserted);
-        return builder;
-      },
+      in: (col: string, vals: unknown[]) => where((r) => vals.includes(r[col])),
+      lt: (col: string, val: unknown) => where((r) => String(r[col]) < String(val)),
+      order: (col: string, o?: { ascending?: boolean }) => (
+        orders.push({ col, ascending: o?.ascending ?? true }), builder
+      ),
+      limit: (n: number) => ((last = first + n - 1), builder),
+      range: (a: number, b: number) => ((first = a), (last = b), builder),
       maybeSingle: async () => result("maybeSingle"),
       single: async () => result("single"),
       then: (resolve: (r: Result) => unknown, reject?: (e: unknown) => unknown) =>
-        Promise.resolve(result("many")).then(resolve, reject),
+        Promise.resolve()
+          .then(() => result("many"))
+          .then(resolve, reject),
     };
     return builder;
   }
 
-  return { client: { from } as unknown as SupabaseClient, inserts };
+  const client = {
+    from,
+    // The rate limiter's increment_rate_limit: always under the limit.
+    rpc: async () => ({ data: true, error: null }),
+  } as unknown as SupabaseClient;
+  return { client, tables, inserts };
 }

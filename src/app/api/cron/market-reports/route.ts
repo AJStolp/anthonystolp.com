@@ -10,6 +10,7 @@ import {
   validateDraft,
   zipHasSubscribers,
 } from "@/lib/market-report";
+import { zipLabel } from "@/lib/zip-labels";
 import { Resend as ResendClient } from "resend";
 
 // Allow up to 5 minutes for the cron: Redfin stream plus Claude calls.
@@ -24,21 +25,6 @@ export const maxDuration = 300;
 // email sent here is the summary to AJ.
 //
 // Verified via CRON_SECRET header to prevent random invocations.
-
-const ZIP_LABELS: Record<string, string> = {
-  "53012": "Cedarburg (53012)",
-  "53092": "Mequon / Thiensville (53092)",
-  "53097": "Mequon (53097)",
-  "53024": "Grafton (53024)",
-  "53074": "Port Washington (53074)",
-  "53080": "Saukville (53080)",
-  "53090": "West Bend (53090)",
-  "53095": "West Bend (53095)",
-  "53027": "Hartford (53027)",
-  "53022": "Germantown (53022)",
-  "53037": "Jackson (53037)",
-  "53086": "Slinger (53086)",
-};
 
 export async function GET(req: Request) {
   // Verify the cron secret. Vercel cron sends this header automatically once
@@ -159,7 +145,7 @@ export async function GET(req: Request) {
       const draft = await draftReport({
         agent,
         zip,
-        zipLabel: ZIP_LABELS[zip] ?? zip,
+        zipLabel: zipLabel(zip),
         month,
         current: latest,
         priorMonth: prior,

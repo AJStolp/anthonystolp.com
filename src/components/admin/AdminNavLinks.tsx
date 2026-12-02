@@ -1,10 +1,10 @@
 import Link from "next/link";
 
-type AdminSection = "leads" | "pages" | "properties" | "reports";
+type AdminSection = "leads" | "pages" | "properties" | "reports" | "newsletter";
 
 export function AdminNavLinks({ current }: { current: AdminSection }) {
   return (
-    <nav className="flex gap-6 text-[11px] uppercase tracking-[0.28em]">
+    <nav className="flex flex-wrap gap-x-6 gap-y-2 text-[11px] uppercase tracking-[0.28em]">
       <Item href="/admin/leads" active={current === "leads"}>
         Leads
       </Item>
@@ -16,6 +16,9 @@ export function AdminNavLinks({ current }: { current: AdminSection }) {
       </Item>
       <Item href="/admin/reports" active={current === "reports"}>
         Reports
+      </Item>
+      <Item href="/admin/newsletter" active={current === "newsletter"}>
+        Newsletter
       </Item>
     </nav>
   );
