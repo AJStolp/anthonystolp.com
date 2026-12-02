@@ -275,6 +275,28 @@ export default function RiverReportDecember2026Page() {
             what a neighbor got last spring. A well priced, well prepped home
             still sells in a few weeks.
           </p>
+          {/* The review as Issue 1 printed it (T-179), not read from
+              src/lib/reviews.ts: that list is meant to change as newer
+              reviews arrive, and a sent issue must not. */}
+          <p>
+            <strong className="text-ink">A note from a recent seller.</strong>{" "}
+            After we closed 521 Alta Loma Dr in Thiensville, Mark Mrozinski
+            wrote this on RealSatisfied, September 29, 2026:
+          </p>
+          <p>
+            &quot;I would highly recommend Anthony to anyone looking for a
+            professional, knowledgeable, and reliable real estate agent. He
+            made the entire experience smooth and stress-free.&quot;
+          </p>
+          <p>
+            You can read the whole review on my site:{" "}
+            <Link
+              href="/reviews?utm_source=river-report&utm_medium=web&utm_campaign=river-report-launch&utm_content=review"
+              className={link}
+            >
+              anthonystolp.com/reviews
+            </Link>
+          </p>
           <p>
             <strong className="text-ink">
               What it means if you&apos;re buying.
@@ -291,8 +313,19 @@ export default function RiverReportDecember2026Page() {
             the easy month to get your number. There are no showings to
             schedule and no rush. I&apos;ll walk through your home, tell you
             what buyers will care about, and what&apos;s worth fixing (and
-            what isn&apos;t) before the spring market starts. Start with a{" "}
-            <Link href="/home-value" className={link}>
+            what isn&apos;t) before the spring market starts. If you want to
+            see how a sale with me actually runs, I put that on one page:{" "}
+            <Link
+              href="/sell?utm_source=river-report&utm_medium=web&utm_campaign=river-report-launch&utm_content=sell"
+              className={link}
+            >
+              selling with me
+            </Link>
+            . Start with a{" "}
+            <Link
+              href="/home-value?utm_source=river-report&utm_medium=web&utm_campaign=river-report-launch&utm_content=home-value"
+              className={link}
+            >
               free home value
             </Link>
             , personally prepared within 24 hours.
