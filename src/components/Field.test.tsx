@@ -19,6 +19,9 @@ const { LeadForm } = await import("./LeadForm");
 const { PropertySignInForm } = await import("./PropertySignInForm");
 const { HomeValueFunnel } = await import("./HomeValueFunnel");
 const { NewsletterSignup } = await import("./NewsletterSignup");
+const { NicheCTA } = await import("./NicheCTA");
+const { ListingAlertCard } = await import("./ListingAlertCard");
+const { ALERT_TOWNS } = await import("@/lib/alert-towns");
 
 // ── Contrast, from the tokens in globals.css ───────────────────────────────
 
@@ -93,6 +96,13 @@ describe("contrast", () => {
     expect(contrast("ink/50", "white")).toBeCloseTo(3.29, 1);
     expect(contrast("white/30", "ink")).toBeLessThan(AA);
     expect(contrast("ink/30", "white")).toBeLessThan(AA);
+  });
+
+  test("T-167's leftovers measure as that ticket reported, under AA", () => {
+    expect(contrast("ink/55", "white")).toBeCloseTo(3.85, 1);
+    expect(contrast("ink/40", "white")).toBeCloseTo(2.5, 1);
+    expect(contrast("ink/55", "white")).toBeLessThan(AA);
+    expect(contrast("ink/40", "white")).toBeLessThan(AA);
   });
 
   test("an unknown color fails loudly instead of passing", () => {
@@ -187,6 +197,18 @@ const FORMS: {
   {
     name: "NewsletterSignup card",
     element: <NewsletterSignup variant="card" placement="home" cell={CELL} />,
+    background: "white",
+  },
+  // A seller /search/[slug] page: the placeholder is the address field's only
+  // visible cue, its label being sr-only (T-167).
+  {
+    name: "NicheCTA sell",
+    element: <NicheCTA intent="sell" slug="mequon-homes" town="Mequon" />,
+    background: "white",
+  },
+  {
+    name: "ListingAlertCard",
+    element: <ListingAlertCard town="Ozaukee County" towns={ALERT_TOWNS} />,
     background: "white",
   },
 ];
@@ -313,28 +335,37 @@ describe("Select", () => {
 });
 
 describe("forms with a dropdown", () => {
+  // `labels` lists each select's label in page order.
   const DROPDOWN_FORMS = [
-    { name: "LeadForm", file: "LeadForm", element: <LeadForm cell={CELL} />, label: "I&#x27;m looking to" },
+    { name: "LeadForm", file: "LeadForm", element: <LeadForm cell={CELL} />, labels: ["I&#x27;m looking to"] },
     {
       name: "NewsletterSignup card",
       file: "NewsletterSignup",
       element: <NewsletterSignup variant="card" placement="home" cell={CELL} />,
-      label: "Your zip (optional)",
+      labels: ["Your zip (optional)"],
+    },
+    {
+      name: "ListingAlertCard",
+      file: "ListingAlertCard",
+      element: <ListingAlertCard town="Ozaukee County" towns={ALERT_TOWNS} />,
+      labels: ["Town", "Price range (optional)", "Beds (optional)"],
     },
   ];
 
   for (const form of DROPDOWN_FORMS) {
-    test(`${form.name}: its select shows a chevron and is labeled`, () => {
+    test(`${form.name}: each select shows a chevron and is labeled`, () => {
       const html = renderToStaticMarkup(form.element);
       const found = dropdowns(html);
-      expect(found.length).toBe(1);
-      expectChevron(found[0]);
-      const id = attr(found[0].select, "id");
-      expect(id).toBeDefined();
+      expect(found.length).toBe(form.labels.length);
       const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      expect(html).toMatch(
-        new RegExp(`for="${escape(id!)}"[^>]*>${escape(form.label)}</label>`),
-      );
+      found.forEach((dropdown, i) => {
+        expectChevron(dropdown);
+        const id = attr(dropdown.select, "id");
+        expect(id).toBeDefined();
+        expect(html).toMatch(
+          new RegExp(`for="${escape(id!)}"[^>]*>${escape(form.labels[i])}</label>`),
+        );
+      });
     });
 
     test(`${form.name}: uses the shared Select, not a bare <select>`, () => {
