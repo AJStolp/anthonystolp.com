@@ -62,6 +62,7 @@ type Page = (props: never) => ReactNode | Promise<ReactNode>;
 const PAGES: [string, () => Promise<{ default: Page }>, unknown?][] = [
   ["/", () => import("../../src/app/page")],
   ["/buy", () => import("../../src/app/buy/page")],
+  ["/sell", () => import("../../src/app/sell/page")],
   ["/home-value", () => import("../../src/app/home-value/page")],
   ["/northwoods", () => import("../../src/app/northwoods/page")],
   ["/about", () => import("../../src/app/about/page")],
@@ -139,7 +140,7 @@ describe("the property page", () => {
     const close = html.indexOf("</main>");
     expect(open).toBeGreaterThan(-1);
 
-    for (const href of ["/buy", "/home-value", "/northwoods", "/about", "/#contact"]) {
+    for (const href of ["/buy", "/sell", "/northwoods", "/about", "/#contact"]) {
       const link = html.indexOf(`href="${href}"`);
       expect(link, `${href} in the nav`).toBeGreaterThan(-1);
       expect(link, `${href} before main`).toBeLessThan(open);
