@@ -265,9 +265,10 @@ export function NewsletterSignup({
       </h2>
       <p className="mt-5 max-w-xl text-[15px] leading-[1.7] text-ink-soft">
         Once a month I send a short email on what&apos;s actually happening in
-        Ozaukee and Washington County real estate. A little local news, the
-        numbers that matter, and a quick read on your own zip code if you pick
-        one. Every number has a source. No daily blasts, no sales pitch.
+        Ozaukee and Washington County real estate. A little local news and the
+        numbers that matter. Pick Cedarburg (53012) or Grafton (53024) for a
+        quick monthly read on your zip code. Every number has a source. No
+        daily blasts, no sales pitch.
       </p>
 
       <div role="status" aria-live="polite">

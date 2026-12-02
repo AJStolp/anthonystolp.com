@@ -151,11 +151,22 @@ const SUITES: Suite[] = [
     checks: {
       Card: (el) => {
         expect(q(el).getByRole("heading", { name: "The River Report" })).toBeTruthy();
-        expect(q(el).getByLabelText("Your zip (optional)")).toBeTruthy();
+        const zip = q(el).getByLabelText("Your zip (optional)") as HTMLSelectElement;
+        expect([...zip.options].map((o) => [o.value, o.textContent])).toEqual([
+          ["", "Pick a zip for your local numbers"],
+          ["53012", "Cedarburg (53012)"],
+          ["53024", "Grafton (53024)"],
+        ]);
         expect(q(el).getByLabelText("First name (optional)")).toBeTruthy();
+        expect(el.textContent).toContain(
+          "Pick Cedarburg (53012) or Grafton (53024) for a quick monthly read on your zip code.",
+        );
+        expect(el.textContent).not.toContain("your own zip code");
+        expect(el.textContent).not.toMatch(/[–—]/);
       },
       Compact: (el) => {
         expect(markup(q(el).queryByLabelText("Your zip (optional)"))).toBeNull();
+        expect(markup(el.querySelector("select"))).toBeNull();
         expect(q(el).getByLabelText("Email").getAttribute("placeholder")).toBe("Your email");
         expect(q(el).getByRole("button", { name: "Sign up" })).toBeTruthy();
       },
@@ -164,11 +175,21 @@ const SUITES: Suite[] = [
         expect(el.textContent).toContain(`I just sent a confirm link to ${VISITOR.email}.`);
         expect(markup(el.querySelector("form"))).toBeNull();
         expect(onlyLead()).toMatchObject({ source: "market-report-subscribe", email: VISITOR.email });
+        expect(onlyLead()).not.toHaveProperty("postalCode");
+      },
+      CardSuccessWithZip: (el) => {
+        expect(q(el).getByText("Almost done. Check your email.")).toBeTruthy();
+        expect(onlyLead()).toMatchObject({
+          source: "market-report-subscribe",
+          email: VISITOR.email,
+          postalCode: "53024",
+        });
       },
       CompactSuccess: (el) => {
         expect(q(el).getByText("Check your email for a confirm link.")).toBeTruthy();
         expect(markup(el.querySelector("form"))).toBeNull();
         expect(onlyLead()).toMatchObject({ source: "market-report-subscribe" });
+        expect(onlyLead()).not.toHaveProperty("postalCode");
       },
       ValidationErrors: (el) => {
         expect(q(el).getByText("That email doesn't look right. Mind checking it?")).toBeTruthy();
