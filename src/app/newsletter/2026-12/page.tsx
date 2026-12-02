@@ -92,6 +92,10 @@ const SOURCES = [
     href: "https://www.wra.org/media/afwd3hf0/wisconsin_housing_report_october_2026.pdf",
   },
   {
+    label: "Ozaukee County Board meeting video, Dec. 2, 2026",
+    href: "https://cpmedia.azureedge.net/ozaukeecowi/74744f77f7.mp4",
+  },
+  {
     label: "Ozaukee Press, “Officials back plan to buy park, add to fairgrounds,” Nov. 24, 2026",
     href: "https://www.ozaukeepress.com/content/officials-back-plan-buy-park-add-fairgrounds",
   },
@@ -153,29 +157,30 @@ export default function RiverReportDecember2026Page() {
           <h2 className={h2}>Around the two counties</h2>
           <p>
             <strong className="text-ink">
-              Firemen&apos;s Park could soon belong to the county.
+              Firemen&apos;s Park is heading into county hands.
             </strong>{" "}
-            The county plans to offer the Cedarburg Firemen&apos;s
-            Association $2 million, its asking price, for Firemen&apos;s Park
-            north of downtown Cedarburg. That&apos;s about 16 acres,
+            On Wednesday, Dec. 2, the Ozaukee County Board voted 23 to 1 to
+            approve a $2 million purchase of Firemen&apos;s Park north of
+            downtown Cedarburg, matching the Cedarburg Firemen&apos;s
+            Association&apos;s asking price. That&apos;s about 16 acres,
             including the old concrete grandstand. Put together with the
             county&apos;s land next door, it forms the 39 acre site for the
-            free county fair every August. The Executive Committee was set to
-            take up the resolution on Monday, Nov. 30, and the full County
-            Board is expected to vote{" "}
-            <strong className="text-ink">Wednesday, Dec. 2</strong>. A county
-            memo puts the cost of tearing down the grandstand and improving
-            the site at about another $3 million. The fire department told
-            the county the land would likely be worth more to a developer,
-            but it would rather keep the fair where it is. Nothing is final
-            until the board votes, and nobody would guess at a closing date.
-            (Ozaukee Press, Nov. 24, 2026)
+            free county fair every August. The approval is subject to a final
+            offer to purchase, so a vote is not the same as a closing, and I
+            haven&apos;t seen a closing date announced. A county memo puts
+            the cost of tearing down the grandstand and improving the site at
+            about another $3 million. County Board Chairman Lee Schlenvogt
+            has said the focus is getting the land in the county&apos;s name
+            first, then talking about that work. The fire department told the
+            county the land would likely be worth more to a developer, but it
+            would rather keep the fair where it is. (Ozaukee County Board
+            meeting video, Dec. 2, 2026; Ozaukee Press, Nov. 24, 2026)
           </p>
           <p>
             My take: the fair, Maxwell Street Days and a walkable downtown
             are a big part of why people pay up to live in Cedarburg. Keeping
             that land in public hands is good news for the neighborhoods
-            around it. I&apos;ll share the result next month.
+            around it. I&apos;ll pass along the next step when there is one.
           </p>
           <p>
             <strong className="text-ink">

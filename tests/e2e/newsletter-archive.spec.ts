@@ -117,7 +117,7 @@ test.describe("/newsletter/2026-12", () => {
     for (const leftover of [
       "Notes for Claude", "target_path", "EMAIL ONLY", "Subject:", "Preheader:",
       "Ozaukee sold more homes in October. Washington County sold fewer.",
-      "Plus the $2 million Firemen's Park vote, and what Cedarburg looks like heading into winter.",
+      "Plus the county's $2 million Firemen's Park purchase, and what Cedarburg looks like heading into winter.",
     ]) {
       expect(decode(doc), leftover).not.toContain(leftover);
     }
@@ -131,24 +131,6 @@ test.describe("/newsletter/2026-12", () => {
     for (const f of FIGURES) expect(body, f).toContain(f);
     const h2s = [...doc.matchAll(/<h2\b[^>]*>([^<]*)<\/h2>/g)].map((m) => decode(m[1]));
     expect(h2s.filter((h) => HEADINGS.includes(h))).toEqual(HEADINGS);
-  });
-
-  // AJ, 2026-11-27: the Firemen's Park item went live saying the County Board
-  // "is expected to vote" on Wed Dec 2. The vote is at 9am that day, and the
-  // update (drafts/newsletter-issue-01-firemens-park-update.md, T-133) waits
-  // for the confirmed result, so from Dec 3 (Central time) this fails every
-  // run until the swap ships, and no release can carry the old wording on.
-  // It matches "is expected to vote" only: the delayed version says the board
-  // "had been expected to vote", which is right after the vote. The "Nov. 30"
-  // and "Dec. 2" dates are left out of FIGURES so the swap needs no test change.
-  test("does not say the board is expected to vote once Dec 3 has come", async ({ request }) => {
-    const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Chicago" });
-    test.skip(today < "2026-12-03", "the vote result has had no day to be reported yet");
-    const body = text(article(await html(request, ISSUE)));
-    expect(
-      body,
-      "Swap the Firemen's Park item in src/app/newsletter/2026-12/page.tsx for the matching version in drafts/newsletter-issue-01-firemens-park-update.md (T-133)",
-    ).not.toContain("is expected to vote");
   });
 
   test("has one h1, the title, and no en or em dashes", async ({ request }) => {
