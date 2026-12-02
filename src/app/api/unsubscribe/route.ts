@@ -1,6 +1,7 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { getSupabase } from "@/lib/supabase-server";
 import { verifyUnsubscribeToken } from "@/lib/email-compliance";
-import { NEWSLETTER_NAME } from "@/lib/newsletter";
+import { NEWSLETTER_NAME, NEWSLETTER_SOURCE } from "@/lib/newsletter";
 
 // One-click + form-submit unsubscribe target for River Report emails.
 //
@@ -9,8 +10,8 @@ import { NEWSLETTER_NAME } from "@/lib/newsletter";
 //   1. The confirm button on /unsubscribe (browser form submit)
 //   2. Gmail/Apple native one-click via the List-Unsubscribe-Post header
 //
-// We opt out every market-report-subscribe row sharing the lead's email, since
-// one person can subscribe to multiple zips. Idempotent.
+// We opt out every market-report-subscribe row sharing the lead's email, in any
+// case, since one person can subscribe to multiple zips. Idempotent.
 
 export const runtime = "nodejs";
 
@@ -27,6 +28,48 @@ function page(title: string, body: string, status: number): Response {
   });
 }
 
+// The answer when the database fails, so nobody is told they are off the list
+// while they are still on it.
+function failed(step: string, error: { message: string }): Response {
+  console.error(`[unsubscribe] ${step} failed:`, error.message);
+  return page(
+    "We could not unsubscribe you",
+    "Something went wrong on our side, so you may still be on the list. Please try again in a few minutes, or reply to any of our emails with “unsubscribe” and we will take you off.",
+    500,
+  );
+}
+
+// One person is one email however it is capitalized, the same way the issue
+// send counts people (newsletterRecipients).
+function emailKey(email: string | null | undefined): string {
+  return email?.trim().toLowerCase() ?? "";
+}
+
+// Emails are compared here and not with ilike, where "_" and "%" in an address
+// would match other people's. Reads on from the last id because Supabase caps
+// how many rows one read returns; counting an offset would skip rows if
+// somebody else unsubscribed between reads.
+async function subscriptionIds(
+  supabase: SupabaseClient,
+  person: string,
+): Promise<{ ids: string[] } | { error: { message: string } }> {
+  const ids: string[] = [];
+  for (let lastId: string | null = null; ; ) {
+    let query = supabase
+      .from("funnel_leads")
+      .select("id,email")
+      .eq("source", NEWSLETTER_SOURCE)
+      .is("unsubscribed_at", null);
+    if (lastId) query = query.gt("id", lastId);
+    const { data, error } = await query.order("id").limit(1000);
+    if (error) return { error };
+    const rows = data as { id: string; email: string | null }[];
+    if (rows.length === 0) return { ids };
+    for (const row of rows) if (emailKey(row.email) === person) ids.push(row.id);
+    lastId = rows[rows.length - 1].id;
+  }
+}
+
 export async function POST(req: Request): Promise<Response> {
   const url = new URL(req.url);
   const lid = url.searchParams.get("lid");
@@ -41,28 +84,30 @@ export async function POST(req: Request): Promise<Response> {
   }
 
   const supabase = getSupabase();
-  const { data: lead } = await supabase
+  const { data: lead, error: leadError } = await supabase
     .from("funnel_leads")
     .select("id,email")
     .eq("id", lid)
     .maybeSingle();
+  if (leadError) return failed("lead lookup", leadError);
 
   // Opt out by email across all of this person's market-report subscriptions;
   // fall back to the single row if we somehow have no email on file.
-  const now = new Date().toISOString();
-  if (lead?.email) {
-    await supabase
+  let ids = [lid];
+  const person = emailKey(lead?.email);
+  if (person) {
+    const found = await subscriptionIds(supabase, person);
+    if ("error" in found) return failed("subscriptions lookup", found.error);
+    ids = found.ids;
+  }
+
+  if (ids.length > 0) {
+    const { error: updateError } = await supabase
       .from("funnel_leads")
-      .update({ unsubscribed_at: now })
-      .eq("source", "market-report-subscribe")
-      .eq("email", lead.email)
+      .update({ unsubscribed_at: new Date().toISOString() })
+      .in("id", ids)
       .is("unsubscribed_at", null);
-  } else {
-    await supabase
-      .from("funnel_leads")
-      .update({ unsubscribed_at: now })
-      .eq("id", lid)
-      .is("unsubscribed_at", null);
+    if (updateError) return failed("update", updateError);
   }
 
   return page(

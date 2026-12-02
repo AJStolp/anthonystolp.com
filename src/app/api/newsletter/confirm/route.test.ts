@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, mock, spyOn, test } from "bun:test";
 import { fakeLofty } from "@/lib/fake-lofty";
-import { fakeSupabase, type FakeSupabase } from "@/lib/fake-supabase";
+import { fakeSupabase, type FakeSupabase } from "@/test/fake-supabase";
 
 // T-113: the confirm link in the River Report confirm email, and the
 // unsubscribe link it must never be mistaken for. Resend is replaced (bun

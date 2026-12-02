@@ -49,8 +49,17 @@ export function buildUnsubscribeUrl(
   agent: AgentProfile,
   leadId: string,
 ): string {
-  const token = unsubscribeToken(leadId);
-  return `https://${agent.websiteDomain}/unsubscribe?lid=${encodeURIComponent(leadId)}&t=${token}`;
+  return unsubscribeLink(agent, leadId, "/unsubscribe");
+}
+
+// Where mail apps POST for their own Unsubscribe button. The page at
+// /unsubscribe cannot take a POST.
+function buildOneClickUrl(agent: AgentProfile, leadId: string): string {
+  return unsubscribeLink(agent, leadId, "/api/unsubscribe");
+}
+
+function unsubscribeLink(agent: AgentProfile, leadId: string, path: string): string {
+  return `https://${agent.websiteDomain}${path}?lid=${encodeURIComponent(leadId)}&t=${unsubscribeToken(leadId)}`;
 }
 
 /**
@@ -82,8 +91,8 @@ export function applyComplianceFooter(args: {
     html,
     text,
     headers: {
-      // RFC 8058 one-click. The URL accepts a POST (see /api/unsubscribe).
-      "List-Unsubscribe": `<${unsubUrl}>`,
+      // RFC 8058 one-click: mail apps POST here without opening a page.
+      "List-Unsubscribe": `<${buildOneClickUrl(agent, leadId)}>`,
       "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
     },
   };

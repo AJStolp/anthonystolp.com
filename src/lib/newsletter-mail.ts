@@ -72,7 +72,26 @@ export function newsletterFrom(agent: AgentProfile): string | null {
   return `${agent.name} <${parsed.data}>`;
 }
 
-type Message = {
+export type NewsletterSender =
+  | { ok: true; from: string; apiKey: string }
+  | { ok: false; reason: string };
+
+// The address and key every newsletter email goes out with, or why there are
+// none. There is no fallback: not the root domain, not RESEND_API_KEY.
+export function newsletterSender(agent: AgentProfile): NewsletterSender {
+  const from = newsletterFrom(agent);
+  if (!from) {
+    return {
+      ok: false,
+      reason: `NEWSLETTER_FROM_EMAIL is unset or not on news.${agent.websiteDomain}`,
+    };
+  }
+  const apiKey = process.env.NEWSLETTER_RESEND_API_KEY;
+  if (!apiKey) return { ok: false, reason: "NEWSLETTER_RESEND_API_KEY is not set" };
+  return { ok: true, from, apiKey };
+}
+
+export type Message = {
   to: string;
   subject: string;
   text: string;
@@ -82,20 +101,13 @@ type Message = {
 
 // Sends one newsletter email, or logs why it did not. True when Resend took it.
 async function sendNewsletterMail(agent: AgentProfile, msg: Message): Promise<boolean> {
-  const from = newsletterFrom(agent);
-  if (!from) {
-    console.warn(
-      `[newsletter] NEWSLETTER_FROM_EMAIL is unset or not on news.${agent.websiteDomain}; not sending "${msg.subject}".`,
-    );
+  const sender = newsletterSender(agent);
+  if (!sender.ok) {
+    console.warn(`[newsletter] ${sender.reason}; not sending "${msg.subject}".`);
     return false;
   }
-  const apiKey = process.env.NEWSLETTER_RESEND_API_KEY;
-  if (!apiKey) {
-    console.warn(`[newsletter] NEWSLETTER_RESEND_API_KEY is not set; not sending "${msg.subject}".`);
-    return false;
-  }
-  const res = await new Resend(apiKey).emails.send({
-    from,
+  const res = await new Resend(sender.apiKey).emails.send({
+    from: sender.from,
     replyTo: agent.replyToEmail,
     ...msg,
   });
@@ -154,7 +166,7 @@ function greeting(firstName: string | undefined): string {
 }
 
 // A hidden preview line most inboxes show beside the subject.
-function preheader(text: string): string {
+export function preheader(text: string): string {
   return `<div style="display:none;max-height:0;overflow:hidden">${escapeHtml(text)}</div>`;
 }
 
