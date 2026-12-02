@@ -77,15 +77,9 @@ function TownTile({
     <ListingSearchLink
       search={search}
       placement={placement}
-      className="group flex h-full flex-col border border-ink/15 bg-white transition-colors hover:border-ink"
+      className="group flex h-full flex-col border border-ink/15 bg-cream-deep/40 transition-colors hover:border-ink"
     >
-      {/* The photo slot: a plain color block until there are photos of our
-          own. No stock images. */}
-      <div
-        aria-hidden="true"
-        className={`w-full bg-sky-200 ${wide ? "h-28 md:h-36" : "aspect-[16/9]"}`}
-      />
-      <div className="flex flex-1 flex-col p-4 md:p-5">
+      <div className="flex flex-1 flex-col p-4 md:p-6">
         <h3
           className={`font-display font-semibold tracking-[-0.01em] text-ink ${
             wide ? "text-2xl md:text-3xl" : "text-xl md:text-2xl"

@@ -6,7 +6,7 @@
     "dev": "bun tools/ensure-local-deps.mjs && next dev",
     "build": "bun tools/ensure-local-deps.mjs && next build",
     "start": "next start",
-    "type-check": "tsc --noEmit",
+    "type-check": "tsc --noEmit -p tsconfig.type-check.json",
     "test": "bun test ./src ./tests/unit",
     "test:e2e": "bun tools/ensure-local-deps.mjs && playwright test",
     "test:e2e:ui": "bun tools/ensure-local-deps.mjs && playwright test --ui",

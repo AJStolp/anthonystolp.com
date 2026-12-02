@@ -1,6 +1,5 @@
-// What a target zip is called in The River Report: the market report cron
-// drafts each section under this name, and the email's "Your zip" heading
-// prints it.
+// What a target zip is called in The River Report: the email's "Your zip"
+// heading and /admin/newsletter print it.
 const ZIP_LABELS: Record<string, string> = {
   "53012": "Cedarburg (53012)",
   "53092": "Mequon / Thiensville (53092)",

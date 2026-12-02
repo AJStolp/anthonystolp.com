@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { getSupabase } from "../supabase-server";
 
-// Common shape every data source produces. Drives downstream Claude drafting.
+// Common shape every data source produces.
 export const MarketStatInput = z.object({
   zip: z.string().min(5).max(10),
   month: z.string().regex(/^\d{4}-\d{2}-01$/, "YYYY-MM-01 format"),
@@ -98,38 +98,4 @@ export async function upsertMarketStats(
   }
 
   return result;
-}
-
-export async function getStatsForReport(
-  zip: string,
-  month: string,
-): Promise<{
-  current: Record<string, unknown> | null;
-  priorMonth: Record<string, unknown> | null;
-  priorYear: Record<string, unknown> | null;
-}> {
-  const supabase = getSupabase();
-  const monthDate = new Date(month);
-  const priorMonthDate = new Date(monthDate);
-  priorMonthDate.setMonth(priorMonthDate.getMonth() - 1);
-  const priorYearDate = new Date(monthDate);
-  priorYearDate.setFullYear(priorYearDate.getFullYear() - 1);
-
-  const fetch = async (m: Date) => {
-    const iso = `${m.getFullYear()}-${String(m.getMonth() + 1).padStart(2, "0")}-01`;
-    const { data } = await supabase
-      .from("market_stats")
-      .select("*")
-      .eq("zip", zip)
-      .eq("month", iso)
-      .maybeSingle();
-    return data;
-  };
-
-  const [current, priorMonth, priorYear] = await Promise.all([
-    fetch(monthDate),
-    fetch(priorMonthDate),
-    fetch(priorYearDate),
-  ]);
-  return { current, priorMonth, priorYear };
 }

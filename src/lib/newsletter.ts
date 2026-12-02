@@ -5,8 +5,8 @@
 export const NEWSLETTER_NAME = "The River Report";
 
 // The lead source every signup is stored under. The name predates the
-// newsletter and stays on purpose: the market report cron, the reports send
-// route and /api/unsubscribe all filter funnel_leads on it.
+// newsletter and stays on purpose: every row already saved carries it, and
+// the issue send and /api/unsubscribe filter funnel_leads on it.
 export const NEWSLETTER_SOURCE = "market-report-subscribe";
 
 // The text a "Text me your street" link fills in, on the signup card and in

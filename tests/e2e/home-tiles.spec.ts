@@ -126,7 +126,7 @@ test.describe("Homes for sale now, with JavaScript off", () => {
       await expect(link).toHaveCount(1);
       expectSearch(await link.getAttribute("href"), key);
       await expect(link).toHaveText(new RegExp(`^${name}\\s*See homes$`));
-      // The photo slot is a color block, not an image.
+      // A plain card, with no image.
       await expect(link.locator("img")).toHaveCount(0);
     }
   });
@@ -194,6 +194,32 @@ test.describe("Homes for sale now, with JavaScript on", () => {
       .analyze();
     expect(results.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
   });
+
+  // T-189. A wrapper that clips its overflow hides it from the document's
+  // scroll width, so every element in the section is measured as well.
+  for (const width of [390, 1440]) {
+    test(`at ${width}px nothing in the section runs past the screen, so no sideways scroll`, async ({
+      page,
+    }) => {
+      await stubWrites(page);
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("/");
+      await page.evaluate(() => document.fonts.ready);
+      const doc = await page.evaluate(() => ({
+        scroll: document.documentElement.scrollWidth,
+        client: document.documentElement.clientWidth,
+      }));
+      expect(doc.scroll).toBeLessThanOrEqual(doc.client);
+      const past = await page.locator("section#homes").evaluate((section) => {
+        const edge = document.documentElement.clientWidth;
+        const boxes = [section, ...section.querySelectorAll("*")];
+        return boxes
+          .filter((el) => el.getBoundingClientRect().right > edge + 1)
+          .map((el) => `${el.tagName}: ${el.textContent}`);
+      });
+      expect(past).toEqual([]);
+    });
+  }
 
   for (const [key, name] of [
     ["cedarburg", "Cedarburg"],

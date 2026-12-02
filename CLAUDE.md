@@ -10,7 +10,7 @@ If this file disagrees with the code, the code is right. Fix this file in the sa
 
 ## What this is
 
-`anthonystolp.com`: a single agent real estate lead generation funnel. Next.js 16 App Router on Vercel. Public marketing pages feed one lead endpoint; an admin area behind a password gate manages leads, CMS driven pages, listings, and AI drafted market reports.
+`anthonystolp.com`: a single agent real estate lead generation funnel. Next.js 16 App Router on Vercel. Public marketing pages feed one lead endpoint; an admin area behind a password gate manages leads, CMS driven pages, listings, and the newsletter.
 
 Single tenant by design, with the seam kept local. Live site with live ad spend pointed at it.
 
@@ -19,7 +19,7 @@ Single tenant by design, with the seam kept local. Live site with live ad spend 
 ```bash
 bun dev                 # :3000
 bun run lint            # eslint, with a --max-warnings ceiling
-bun run type-check      # tsc --noEmit
+bun run type-check      # tsc --noEmit, skipping generated .next types
 bun run build           # production build; also type-checks
 bun run start           # serve the build
 
@@ -76,16 +76,18 @@ The multi tenant swap is meant to be local to that one file. **Keep passing or d
 
 `niche_pages` → `/search/[slug]` and `properties` → `/property/[slug]`. Both ISR via `revalidate` plus `generateStaticParams`, edited through `/admin`, with zod schemas defined alongside the data access in `src/lib/niche-pages.ts` and `src/lib/properties.ts`. New rows appear after revalidation, not instantly.
 
-### Market report pipeline
+### Market stats
 
-Monthly Vercel cron (`vercel.json` → `/api/cron/market-reports`, verified by `CRON_SECRET`, `maxDuration = 300`):
+Monthly Vercel cron (`vercel.json` → `/api/cron/market-stats`, verified by `CRON_SECRET`, `maxDuration = 300`):
 
-1. Stream Redfin's multi GB national zip file, aborting early once target zips are found
-2. Upsert `market_stats`, idempotent on zip plus month
-3. Claude drafts
-4. **Two pass safety**: deterministic `validateDraft` plus Claude `factCheckDraft` against source stats
+1. Stream Redfin's multi GB national zip file, keeping the newest row for each of the agent profile's `targetZips`
+2. Upsert `market_stats`, idempotent on zip plus month. The town pages (`/search/[slug]`) read it through `getGeoSnapshot`
 
-Both passes must succeed for `status: "ready"`; otherwise `"draft"` for human inspection. Each report is a section of The River Report, not its own email: the cron sends nothing but the summary to Anthony, sections are approved in `/admin/reports`, and `/api/admin/reports/[id]/send` answers 410. An issue is previewed and sent from `/admin/newsletter` through `/api/admin/newsletter/[slug]/send`: its words come from `src/app/newsletter/<slug>/content.ts`, which the archive page reads too, and the row saved in `newsletter_sends` before each email is what keeps it to once per subscriber. A zip gets a section only when it has a `market-report-subscribe` row with `newsletter_confirmed_at` set and `unsubscribed_at` null. Outbound marketing email goes through `applyComplianceFooter()` for the CAN-SPAM address and unsubscribe headers.
+The cron sends no email and calls no AI. What was saved, or what went wrong, is in its JSON response.
+
+### The River Report
+
+Zip sections are Metro MLS numbers, typed in and approved on `/admin/newsletter` and kept in `newsletter_zip_sections`, one row per issue and zip. An issue is previewed and sent from `/admin/newsletter` through `/api/admin/newsletter/[slug]/send`: its words come from `src/app/newsletter/<slug>/content.ts`, which the archive page reads too, and the row saved in `newsletter_sends` before each email is what keeps it to once per subscriber. Outbound marketing email goes through `applyComplianceFooter()` for the CAN-SPAM address and unsubscribe headers.
 
 ## Hard constraints
 

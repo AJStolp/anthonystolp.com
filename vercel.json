@@ -1,7 +1,7 @@
 {
   "crons": [
     {
-      "path": "/api/cron/market-reports",
+      "path": "/api/cron/market-stats",
       "schedule": "0 5 1 * *"
     }
   ]
