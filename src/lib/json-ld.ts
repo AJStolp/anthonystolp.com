@@ -6,6 +6,7 @@
 
 import { getAgentProfile } from "@/lib/agent-profile";
 import { telHref } from "@/lib/phone";
+import { REALSATISFIED_PROFILE_URL } from "@/lib/reviews";
 
 export const SITE_URL = "https://anthonystolp.com";
 export const AGENT_ID = `${SITE_URL}/#agent`;
@@ -33,6 +34,7 @@ export const agentCredential = {
 export const agentSameAs = [
   "https://exsellexperts.com/anthony-stolp/",
   "https://www.homes.com/real-estate-agents/anthony-stolp/kq5sqyc/",
+  REALSATISFIED_PROFILE_URL,
 ];
 
 export const agentJsonLd = {
