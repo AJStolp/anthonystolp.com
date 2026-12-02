@@ -65,17 +65,29 @@ const lead = (email: string, over: Row = {}): Row => ({
   unsubscribed_at: null,
   ...over,
 });
-const report = (over: Row = {}): Row => ({
+// Fake numbers.
+const section = (over: Row = {}): Row => ({
+  issue_slug: "2026-12",
   zip: "53012",
-  month: "2026-12-01",
-  status: "ready",
-  body_html: "<p>Cedarburg section words.</p>",
-  body_text: "Cedarburg section words.",
+  first_day: "2026-10-01",
+  last_day: "2026-10-31",
+  homes_sold: 11,
+  median_price: 111111,
+  supply: 1.1,
+  supply_kind: "months_of_supply",
+  days_on_market: 11,
+  days_on_market_kind: "average",
+  last_year_homes_sold: null,
+  last_year_median_price: null,
+  last_year_supply: null,
+  last_year_days_on_market: null,
+  revision: "r1",
+  approved_at: "2026-11-30T00:00:00Z",
   ...over,
 });
-const database = (leads: Row[], reports: Row[] = [], opts: FakeOptions = {}, sends: Row[] = []) =>
+const database = (leads: Row[], sections: Row[] = [], opts: FakeOptions = {}, sends: Row[] = []) =>
   fakeSupabase(
-    { funnel_leads: leads, market_reports: reports, newsletter_sends: sends },
+    { funnel_leads: leads, newsletter_zip_sections: sections, newsletter_sends: sends },
     { unique: UNIQUE, ...opts },
   );
 const people = (n: number) => Array.from({ length: n }, (_, i) => lead(`p${i}@example.com`));
@@ -124,30 +136,36 @@ describe("who receives an issue", () => {
 });
 
 describe("zip sections", () => {
-  test("only a ready section for that zip and the issue's month goes in", async () => {
+  test("only an approved section saved for that zip and that issue goes in", async () => {
     const db = database(
       [
-        lead("ready@example.com", { postal_code: "53012" }),
-        lead("draft@example.com", { postal_code: "53024" }),
-        lead("month@example.com", { postal_code: "53092" }),
+        lead("approved@example.com", { postal_code: "53012" }),
+        lead("waiting@example.com", { postal_code: "53024" }),
+        lead("elsewhere@example.com", { postal_code: "53092" }),
         lead("nozip@example.com"),
       ],
       [
-        report(),
-        report({ zip: "53012", month: "2026-11-01", body_html: "<p>Last month.</p>" }),
-        report({ zip: "53024", status: "draft" }),
-        report({ zip: "53092", month: "2026-11-01" }),
+        section(),
+        section({ issue_slug: "2026-11", median_price: 222222 }),
+        section({ zip: "53024", approved_at: null }),
+        section({ zip: "53024", issue_slug: "2026-11" }),
       ],
     );
+    // A report the old lookup would have sent.
+    db.tables.market_reports = [
+      { zip: "53024", month: "2026-12-01", status: "ready", body_html: "<p>Old report.</p>", body_text: "Old report." },
+    ];
     expect([...(await issueZipSections(db.client, issue)).keys()]).toEqual(["53012"]);
     await sendIssueToAll(db.client, issue);
     const html = Object.fromEntries(batches.flat().map((m) => [m.to, m.html]));
-    expect(html["ready@example.com"]).toContain("Your zip: Cedarburg (53012)");
-    expect(html["ready@example.com"]).toContain("Cedarburg section words.");
-    expect(html["ready@example.com"]).not.toContain("Last month.");
-    for (const other of ["draft@example.com", "month@example.com", "nozip@example.com"]) {
+    expect(html["approved@example.com"]).toContain("Your zip: Cedarburg (53012)");
+    expect(html["approved@example.com"]).toContain("$111,111");
+    expect(html["approved@example.com"]).not.toContain("$222,222");
+    for (const other of ["waiting@example.com", "elsewhere@example.com", "nozip@example.com"]) {
       expect(html[other]).toContain("Around the two counties");
       expect(html[other]).not.toContain("Your zip");
+      expect(html[other]).not.toContain("Old report.");
+      expect(html[other]).not.toContain("Metro MLS for the period");
     }
   });
 });
@@ -385,9 +403,9 @@ describe("refuses to send to all", () => {
   });
 
   test("when zip sections cannot be read, rather than leaving them out", async () => {
-    expect(await refused(database(people(2), [], { failTables: ["market_reports"] }))).toContain(
-      "could not read zip sections",
-    );
+    const error = await refused(database(people(2), [], { failTables: ["newsletter_zip_sections"] }));
+    expect(error).toContain("could not read zip sections");
+    expect(error).toContain("0018_newsletter_zip_sections.sql");
   });
 
   test("when who is next cannot be saved", async () => {
@@ -401,7 +419,7 @@ describe("refuses to send to all", () => {
 
 describe("the test email", () => {
   test("goes only to the agent, as that zip, unsubscribes nobody and saves no row", async () => {
-    const db = database(people(3), [report()]);
+    const db = database(people(3), [section()]);
     expect(await sendIssueTest(db.client, issue, "53012")).toMatchObject({ ok: true, sent: 1 });
     expect(singles).toHaveLength(1);
     expect(singles[0].to).toBe(agent.replyToEmail);
@@ -414,7 +432,7 @@ describe("the test email", () => {
   });
 
   test("has no zip section with no zip", async () => {
-    await sendIssueTest(database([], [report()]).client, issue);
+    await sendIssueTest(database([], [section()]).client, issue);
     expect(singles[0].html).not.toContain("Your zip");
   });
 
@@ -429,7 +447,7 @@ describe("the test email", () => {
   }
 
   test("is refused when zip sections cannot be read", async () => {
-    const result = await sendIssueTest(database([], [], { failTables: ["market_reports"] }).client, issue);
+    const result = await sendIssueTest(database([], [], { failTables: ["newsletter_zip_sections"] }).client, issue);
     expect(result).toMatchObject({ ok: false, refused: true });
     expect(singles).toHaveLength(0);
   });

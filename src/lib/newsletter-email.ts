@@ -10,13 +10,11 @@ import { NEWSLETTER_NAME } from "./newsletter";
 import { issueLinkHref, type Inline, type IssueBlock, type IssueBody } from "./newsletter-content";
 import type { NewsletterIssue } from "./newsletter-issues";
 import { preheader } from "./newsletter-mail";
+import type { ZipSection } from "./newsletter-zip-sections";
 import { escapeHtml } from "./utils";
 import { zipLabel } from "./zip-labels";
 
 const ISSUE_BODIES: Record<string, IssueBody> = { "2026-12": ISSUE_2026_12 };
-
-// A zip's approved market section, from market_reports.
-export type ZipSection = { zip: string; bodyHtml: string; bodyText: string };
 
 export type IssueEmail = {
   subject: string;
@@ -42,7 +40,7 @@ export function renderIssueEmail(args: {
   const issueLine = `, Issue ${body.number}`;
 
   const html = `${preheader(issue.preheader)}
-<div lang="en" style="font-family:-apple-system,system-ui,sans-serif;max-width:640px;color:#1a1c1c;line-height:1.6;font-size:16px;">
+<div lang="en" style="${BODY}">
 <p style="margin:0 0 8px;font-size:13px;color:#555555;"><a href="${SITE_URL}/newsletter" style="color:#555555;">${escapeHtml(NEWSLETTER_NAME)}</a>${issueLine}</p>
 <h1 style="margin:0 0 24px;font-size:28px;line-height:1.2;">${escapeHtml(issue.title)}</h1>
 ${blocks.map((b) => blockHtml(b, zipSection)).join("\n")}
@@ -57,6 +55,7 @@ ${blocks.map((b) => blockHtml(b, zipSection)).join("\n")}
   return { subject: issue.subject, ...applyComplianceFooter({ html, text, agent, leadId }) };
 }
 
+const BODY = "font-family:-apple-system,system-ui,sans-serif;max-width:640px;color:#1a1c1c;line-height:1.6;font-size:16px;";
 const P = "margin:0 0 16px;";
 const H2 = "margin:36px 0 12px;font-size:21px;line-height:1.3;";
 const CELL = "padding:8px 8px 8px 0;border-bottom:1px solid #e5e5e5;vertical-align:top;font-size:13px;line-height:1.4;";
@@ -72,10 +71,7 @@ function blockHtml(block: IssueBlock, zipSection: ZipSection | null): string {
     case "table":
       return tableHtml(block);
     case "zip":
-      // bodyHtml is ours: drafted by the cron, approved in /admin/reports.
-      return zipSection
-        ? `<h2 style="${H2}">${escapeHtml(zipHeading(zipSection))}</h2>\n<div>${zipSection.bodyHtml}</div>`
-        : "";
+      return zipSection ? zipSectionHtml(zipSection) : "";
     case "about":
       return `<p style="margin:24px 0 16px;padding-top:20px;border-top:1px solid #e5e5e5;font-size:14px;font-style:italic;">${escapeHtml(block.text)}</p>`;
     case "sources":
@@ -113,6 +109,19 @@ function anchor(link: Extract<Inline, { href: string }>): string {
 
 const zipHeading = (section: ZipSection) => `Your zip: ${zipLabel(section.zip)}`;
 
+const zipSectionHtml = (section: ZipSection) =>
+  `<h2 style="${H2}">${escapeHtml(zipHeading(section))}</h2>\n<div>${section.bodyHtml}</div>`;
+
+const zipSectionText = (section: ZipSection) => `${zipHeading(section)}\n\n${section.bodyText}`;
+
+/** A zip's section on its own, as the email prints it, to check before approving. */
+export function zipSectionPreview(section: ZipSection): { html: string; text: string } {
+  return {
+    html: `<div lang="en" style="${BODY}">${zipSectionHtml(section)}</div>`,
+    text: zipSectionText(section),
+  };
+}
+
 // ── The plain text half ────────────────────────────────────────────────────
 
 function blockText(block: IssueBlock, zipSection: ZipSection | null): string {
@@ -126,7 +135,7 @@ function blockText(block: IssueBlock, zipSection: ZipSection | null): string {
     case "table":
       return [block.caption, block.columns.join(" | "), ...block.rows.map((r) => r.join(" | "))].join("\n");
     case "zip":
-      return zipSection ? `${zipHeading(zipSection)}\n\n${zipSection.bodyText}` : "";
+      return zipSection ? zipSectionText(zipSection) : "";
     case "sources":
       return block.items
         .map((s) => `- ${s.label}: ${issueLinkHref({ text: s.label, href: s.href }, "email")}`)

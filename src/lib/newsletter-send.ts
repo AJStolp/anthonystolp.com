@@ -15,9 +15,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { Resend } from "resend";
 import { getAgentProfile, type AgentProfile } from "./agent-profile";
 import { NEWSLETTER_SOURCE } from "./newsletter";
-import { renderIssueEmail, type ZipSection } from "./newsletter-email";
+import { renderIssueEmail } from "./newsletter-email";
 import type { NewsletterIssue } from "./newsletter-issues";
 import { newsletterSender, type Message } from "./newsletter-mail";
+import { approvedZipSections, renderZipSection, type ZipSection } from "./newsletter-zip-sections";
 
 const SENDS = "newsletter_sends";
 const BATCH = 100; // Resend's most per request.
@@ -65,21 +66,13 @@ export async function newsletterRecipients(db: SupabaseClient): Promise<Recipien
   }
 }
 
-/** The approved zip sections for an issue's own month, by zip. */
+/** The approved zip sections saved for an issue, by zip. */
 export async function issueZipSections(
   db: SupabaseClient,
   issue: NewsletterIssue,
 ): Promise<Map<string, ZipSection>> {
-  const { data, error } = await db
-    .from("market_reports")
-    .select("zip,body_html,body_text")
-    .eq("month", `${issue.slug}-01`)
-    .eq("status", "ready");
-  if (error) throw new Error(`could not read zip sections: ${error.message}`);
-  const rows = (data ?? []) as { zip: string; body_html: string; body_text: string }[];
-  return new Map(
-    rows.map((r) => [r.zip, { zip: r.zip, bodyHtml: r.body_html, bodyText: r.body_text }]),
-  );
+  const rows = await approvedZipSections(db, issue.slug);
+  return new Map(rows.map((r) => [r.zip, renderZipSection(r)]));
 }
 
 function sectionFor(sections: Map<string, ZipSection>, zip: string | null | undefined) {
