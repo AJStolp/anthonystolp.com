@@ -57,6 +57,7 @@ const { default: ReviewsPage } = await import("@/app/reviews/page");
 const { default: AboutPage } = await import("@/app/about/page");
 const { default: Home } = await import("@/app/page");
 const { default: PropertyPage } = await import("@/app/property/[slug]/page");
+const { default: SellPage } = await import("@/app/sell/page");
 
 // Copied from https://www.realsatisfied.com/real-estate-agent/anthony-stolp on
 // 2026-12-01 and written out, not imported, so a word changed in
@@ -193,6 +194,33 @@ describe("the excerpt on other pages", () => {
     );
     expectExcerpt(body);
     expect(body.indexOf("<blockquote")).toBeGreaterThan(body.indexOf("accepted offer by Sunday"));
+  });
+
+  // T-176: /sell is the main seller page, so the seller's review sits under
+  // the 521 Alta Loma sale it is about, below the two buttons. Those buttons
+  // staying the first two links is held by tests/unit/sell-page.test.tsx.
+  describe("/sell", () => {
+    const html = renderToStaticMarkup(<SellPage />);
+    const body = main(html);
+
+    test("under the 521 Alta Loma sale, linking the full review", () => {
+      expectExcerpt(body);
+      expect(body.indexOf("<blockquote")).toBeGreaterThan(body.indexOf("accepted offer by Sunday"));
+    });
+
+    test("the same words the homepage shows, credited to the sale and the date", async () => {
+      expect(quotes(body)).toEqual(quotes(main(renderToStaticMarkup(await Home()))));
+      const caption = text(body.match(/<figcaption\b[^>]*>([\s\S]*?)<\/figcaption>/)![1]);
+      expect(caption).toContain("Mark Mrozinski");
+      expect(caption).toContain("521 Alta Loma Dr");
+      expect(caption).toContain("September 29, 2026");
+      expect(text(body)).not.toContain("—");
+    });
+
+    test("adds no review markup to the JSON-LD", () => {
+      const ld = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)![1];
+      expect(ld).not.toMatch(/"(Review|AggregateRating|Rating)"|aggregateRating|ratingValue|reviewCount|reviewRating/);
+    });
   });
 
   test("another sold property shows no review", async () => {

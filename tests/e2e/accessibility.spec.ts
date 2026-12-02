@@ -20,6 +20,7 @@ const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const PAGES = [
   ["the home page", "/"],
   ["the buyer page", "/buy"],
+  ["the seller page", "/sell"],
   ["about", "/about"],
   ["client reviews", "/reviews"],
   ["the digital card", "/card"],
