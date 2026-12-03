@@ -81,6 +81,8 @@ export async function backUp({ get, folder, say = () => {} }) {
         }
       } catch (err) {
         if (err instanceof LoftyRefused) throw err;
+        // An answer we could not count is still worth keeping.
+        if (err.pages) saved[spec.kind] = { pages: err.pages, count: null, loftyTotal: null };
         failures.push({ leadId: id, kind: spec.kind, why: err instanceof Error ? err.message : String(err) });
       }
     }

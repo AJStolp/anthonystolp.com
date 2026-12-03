@@ -133,6 +133,25 @@ describe("the backup", () => {
     expect(summary.failures[0].kind).toBe("texts");
   });
 
+  test("keeps an answer it could not count, and names what is in it but no values", async () => {
+    const lofty = fakeLofty([mine(1)]);
+    const odd = `{"first":["Pat"],"second":[],"who":"Sam"}`;
+    lofty.override.set("/v1.0/appts", () => reply(odd));
+    const summary = await backUp({ get: reader(lofty.send), folder });
+    expect(summary.complete).toBe(false);
+    expect(summary.failures[0].why).toContain("{ first: list, second: list, who: string }");
+    expect(JSON.stringify(summary)).not.toContain("Pat");
+    expect(savedLead(1).reads.appointments.pages[0].raw).toBe(odd);
+  });
+
+  test("reads appointments from a list under any name", async () => {
+    const lofty = fakeLofty([mine(1)]);
+    lofty.override.set("/v1.0/appts", () => reply({ someName: [{ id: 6 }] }));
+    const summary = await backUp({ get: reader(lofty.send), folder });
+    expect(summary.complete).toBe(true);
+    expect(summary.counts.appointments).toBe(1);
+  });
+
   test("says not complete when Lofty's call total is not what was read", async () => {
     const lofty = fakeLofty([mine(1)]);
     lofty.override.set("/v1.0/calls", () => reply({ calls: [], get_metadata: { total: 4 } }));

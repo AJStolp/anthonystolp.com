@@ -119,12 +119,30 @@ export function loftyReader({ send, sleep = sleepFor, paceMs = 200 }) {
   };
 }
 
-function rowsIn(data, name) {
-  const rows = name ? data?.[name] : data;
+/** The names and kinds of what is in an answer, never the values. */
+function outline(data) {
+  if (data === null || typeof data !== "object") return data === null ? "null" : typeof data;
+  if (Array.isArray(data)) return "a list";
+  const kindOf = (v) => (v === null ? "null" : Array.isArray(v) ? "list" : typeof v);
+  return `{ ${Object.entries(data).map(([k, v]) => `${k}: ${kindOf(v)}`).join(", ")} }`;
+}
+
+function rowsIn({ raw, data }, name, path) {
+  let rows = name ? data?.[name] : data;
+  // Lofty's docs say some lists have no name, and the real answer has one
+  // (appointments, 2026-12-03). One list in the answer can only be that list.
+  if (!name && !Array.isArray(data) && data !== null && typeof data === "object") {
+    const lists = Object.values(data).filter(Array.isArray);
+    rows = lists.length === 1 ? lists[0] : undefined;
+  }
   // Null means none. A missing name means Lofty's answer is not the shape we
   // expect, and counting that as none would lose records without a word.
   if (rows === null) return [];
-  if (!Array.isArray(rows)) throw new ReadFailed(`the answer has no list named "${name ?? "(top level)"}"`);
+  if (!Array.isArray(rows)) {
+    const err = new ReadFailed(`no list named "${name ?? "(any)"}" in the answer, which holds ${outline(data)}`);
+    err.pages = [{ path, raw }];
+    throw err;
+  }
   return rows;
 }
 
@@ -132,8 +150,8 @@ const totalIn = (data) => (data?._metadata ?? data?.get_metadata)?.total ?? null
 
 /** One answer that holds the whole list. */
 export async function readList(get, path, name) {
-  const { raw, data } = await get(path);
-  return { pages: [{ path, raw }], rows: rowsIn(data, name), total: totalIn(data) };
+  const answer = await get(path);
+  return { pages: [{ path, raw: answer.raw }], rows: rowsIn(answer, name, path), total: totalIn(answer.data) };
 }
 
 /**
@@ -147,13 +165,13 @@ export async function readPages(get, path, name, limit) {
   let last = "";
   for (;;) {
     const url = `${path}${path.includes("?") ? "&" : "?"}limit=${limit}&offset=${rows.length}`;
-    const { raw, data } = await get(url);
-    const found = rowsIn(data, name);
-    total ??= totalIn(data);
+    const answer = await get(url);
+    const found = rowsIn(answer, name, url);
+    total ??= totalIn(answer.data);
     const text = JSON.stringify(found);
     if (found.length && text === last) throw new ReadFailed("Lofty sent the same page twice");
     last = text;
-    pages.push({ path: url, raw });
+    pages.push({ path: url, raw: answer.raw });
     if (!found.length) return { pages, rows, total };
     rows.push(...found);
   }
