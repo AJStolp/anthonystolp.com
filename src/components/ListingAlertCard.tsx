@@ -37,7 +37,7 @@ const fieldClass = `mt-2 w-full ${fieldLook}`;
 const labelClass = "block text-[11px] uppercase tracking-[0.28em] text-ink-soft/80";
 
 // "Get new [Town] listings first": an inline sign up on each buy town page,
-// never a modal (T-078). Anthony sets up each alert by hand in Lofty, and the
+// never a modal (T-078). Anthony sets up each alert by hand in the MLS, and the
 // copy promises only that.
 //
 // With `towns`, as on the homepage (T-095), the visitor picks the town from a

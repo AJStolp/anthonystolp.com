@@ -16,7 +16,7 @@ import { Resend } from "resend";
 import { z } from "zod";
 import { getAgentProfile, type AgentProfile } from "./agent-profile";
 import { applyComplianceFooter } from "./email-compliance";
-import { LOFTY_SOURCE, type LoftyLeadInput } from "./lofty";
+import { FORM_SOURCE, type FormLead } from "./form-lead";
 import { NEWSLETTER_NAME, NEWSLETTER_SOURCE } from "./newsletter";
 import { escapeHtml } from "./utils";
 
@@ -206,7 +206,7 @@ function confirmEmail(agent: AgentProfile, signup: Signup): Message {
 
 export type ConfirmResult = "confirmed" | "invalid" | "error";
 
-// The signup a confirm click was for, as the Lofty push needs it.
+// The signup a confirm click was for, as saving the person needs it.
 export type ConfirmedSignup = {
   leadId: string;
   email: string;
@@ -273,8 +273,8 @@ export async function confirmNewsletter(
       .eq("email", lead.email)
       .not("newsletter_confirmed_at", "is", null)
       .limit(1);
-    // A failed lookup counts as a first confirm: a second Lofty lead for the
-    // same person is better than none.
+    // A failed lookup counts as a first confirm: saving the person
+    // again adds a note, which is better than not saving them.
     if (earlierError) console.error("[newsletter] earlier confirm lookup failed:", earlierError);
     else if (earlier && earlier.length > 0) firstConfirm = false;
   }
@@ -305,23 +305,19 @@ export async function confirmNewsletter(
   return { result: "confirmed", firstConfirm, signup };
 }
 
-// ── Lofty ──────────────────────────────────────────────────────────────────
+// ── The person ─────────────────────────────────────────────────────────────
 
-// The signup form asks for a first name only optionally, and a lead is never
-// filed under part of its email, so a signup with no name goes in under this.
-const UNNAMED_SUBSCRIBER = { firstName: "River Report", lastName: "Subscriber" };
-
-// The Lofty lead for a confirmed River Report signup (T-137). Only the
-// Lofty lead: nobody in Lofty is ever added to the list from there.
-export function newsletterLoftyLead(signup: ConfirmedSignup): LoftyLeadInput {
+// The person behind a confirmed River Report signup (T-137). The form does not
+// insist on a name, and a lead is never filed under part of its email, so a
+// signup with no name is saved with none.
+export function newsletterFormLead(signup: ConfirmedSignup): FormLead {
   const [firstName, ...rest] = (signup.name ?? "").trim().split(/\s+/);
-  const named = Boolean(firstName);
   return {
-    firstName: named ? firstName! : UNNAMED_SUBSCRIBER.firstName,
-    lastName: named ? rest.join(" ") || null : UNNAMED_SUBSCRIBER.lastName,
+    firstName: firstName || null,
+    lastName: rest.join(" ") || null,
     email: signup.email,
     phone: signup.phone,
-    source: LOFTY_SOURCE.newsletter,
+    source: FORM_SOURCE.newsletter,
     tags: ["River Report"],
     note: `Confirmed their signup for ${NEWSLETTER_NAME} on the website.`,
     smsConsent: signup.smsConsent,

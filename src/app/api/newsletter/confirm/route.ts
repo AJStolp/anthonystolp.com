@@ -2,11 +2,10 @@ import { after, NextResponse } from "next/server";
 import { z } from "zod";
 import { getAgentProfile } from "@/lib/agent-profile";
 import { saveFormLead } from "@/lib/leads";
-import { createLoftyLead } from "@/lib/lofty";
 import { NEWSLETTER_NAME } from "@/lib/newsletter";
 import {
   confirmNewsletter,
-  newsletterLoftyLead,
+  newsletterFormLead,
   type ConfirmOutcome,
 } from "@/lib/newsletter-mail";
 import { getSupabase } from "@/lib/supabase-server";
@@ -14,8 +13,8 @@ import { getSupabase } from "@/lib/supabase-server";
 // The link in the River Report confirm email (T-113). A good token confirms
 // the signup, sends the welcome email and lands on /newsletter/confirmed. A
 // bad one, including an unsubscribe token, gets an error page and changes
-// nothing. A first confirm also puts the signup into Lofty after the
-// response, so a Lofty failure never touches the redirect (T-137).
+// nothing. A first confirm also saves the person after the
+// response, so a failure there never touches the redirect (T-137).
 
 export const runtime = "nodejs";
 
@@ -57,20 +56,9 @@ export async function GET(req: Request): Promise<Response> {
   if (outcome.result === "confirmed") {
     if (outcome.firstConfirm) {
       const { signup } = outcome;
-      const loftyLead = newsletterLoftyLead(signup);
-      const details = {
-        ...loftyLead,
-        // Lofty needs a name, so a signup without one gets a stand-in there.
-        // Our own leads do not.
-        ...(signup.name?.trim() ? {} : { firstName: null, lastName: null }),
-        tags: [...(loftyLead.tags ?? []), loftyLead.source],
-      };
+      const person = newsletterFormLead(signup);
+      const details = { ...person, tags: [...(person.tags ?? []), person.source] };
       after(() => saveFormLead(getSupabase, details, signup.leadId));
-      // createLoftyLead never throws: a failure is logged and returns null.
-      after(async () => {
-        const id = await createLoftyLead(loftyLead);
-        if (!id) console.error("[newsletter/confirm] signup not created in Lofty");
-      });
     }
     return NextResponse.redirect(new URL("/newsletter/confirmed", url), 303);
   }

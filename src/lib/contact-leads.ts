@@ -1,10 +1,10 @@
-import { LOFTY_SOURCE, type LoftyLeadInput } from "./lofty";
+import { FORM_SOURCE, type FormLead } from "./form-lead";
 
-// The contact forms that reach Lofty directly: the home page's and the
+// The contact forms that save a person: the home page's and the
 // Northwoods page's, both the shared LeadForm, which asks for a name (T-080).
 const CONTACT_SOURCES = {
-  "contact-form": { source: LOFTY_SOURCE.contact, tag: "Contact form", form: "the contact form" },
-  northwoods: { source: LOFTY_SOURCE.northwoods, tag: "Northwoods", form: "the Northwoods contact form" },
+  "contact-form": { source: FORM_SOURCE.contact, tag: "Contact form", form: "the contact form" },
+  northwoods: { source: FORM_SOURCE.northwoods, tag: "Northwoods", form: "the Northwoods contact form" },
 } as const;
 
 type ContactSource = keyof typeof CONTACT_SOURCES;
@@ -30,9 +30,9 @@ export type ContactLead = {
   smsConsent?: boolean | null;
 };
 
-// The Lofty lead for a contact form, or null when it is not one, or has no
+// The person a contact form names, or null when it is not one, or has no
 // name to file it under.
-export function contactLoftyLead(lead: ContactLead): LoftyLeadInput | null {
+export function contactFormLead(lead: ContactLead): FormLead | null {
   if (!isContactLeadSource(lead.source)) return null;
   const [firstName, ...rest] = (lead.name ?? "").trim().split(/\s+/);
   if (!firstName) return null;

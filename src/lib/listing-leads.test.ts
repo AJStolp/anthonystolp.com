@@ -1,10 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { listingLoftyLead } from "./listing-leads";
+import { listingFormLead } from "./listing-leads";
 
-describe("listing sign ups in Lofty", () => {
+describe("the person behind a listing sign up", () => {
   test("a listing alert is tagged with its town and says what they want", () => {
     expect(
-      listingLoftyLead({
+      listingFormLead({
         source: "listing-alert",
         firstName: "Jamie",
         lastName: "Rivera",
@@ -24,7 +24,7 @@ describe("listing sign ups in Lofty", () => {
   });
 
   test("a saved home is tagged with its address", () => {
-    const lead = listingLoftyLead({
+    const lead = listingFormLead({
       source: "save-home",
       firstName: "Pat",
       lastName: "Lee",
@@ -37,7 +37,7 @@ describe("listing sign ups in Lofty", () => {
   });
 
   test("homes like a sold one are tagged Similar homes", () => {
-    const lead = listingLoftyLead({
+    const lead = listingFormLead({
       source: "similar-homes",
       firstName: "Pat",
       email: "a@b.co",
@@ -48,25 +48,25 @@ describe("listing sign ups in Lofty", () => {
 
   test("not for another form, and not without an email", () => {
     expect(
-      listingLoftyLead({ source: "contact-form", firstName: "Pat", email: "a@b.co" }),
+      listingFormLead({ source: "contact-form", firstName: "Pat", email: "a@b.co" }),
     ).toBeNull();
     expect(
-      listingLoftyLead({ source: "listing-alert", firstName: "Pat", town: "Mequon" }),
+      listingFormLead({ source: "listing-alert", firstName: "Pat", town: "Mequon" }),
     ).toBeNull();
     expect(
-      listingLoftyLead({ source: "listing-alert", firstName: "Pat", email: "  " }),
+      listingFormLead({ source: "listing-alert", firstName: "Pat", email: "  " }),
     ).toBeNull();
   });
 
-  test("never filed under part of the email: no first name, no Lofty lead", () => {
-    expect(listingLoftyLead({ source: "listing-alert", email: "jsmith42@example.com" })).toBeNull();
+  test("never filed under part of the email: no first name, nobody saved", () => {
+    expect(listingFormLead({ source: "listing-alert", email: "jsmith42@example.com" })).toBeNull();
     expect(
-      listingLoftyLead({ source: "save-home", firstName: "  ", email: "jsmith42@example.com" }),
+      listingFormLead({ source: "save-home", firstName: "  ", email: "jsmith42@example.com" }),
     ).toBeNull();
   });
 
   test("a missing last name is left empty, not invented", () => {
-    const lead = listingLoftyLead({ source: "similar-homes", firstName: "Pat", email: "a@b.co" });
+    const lead = listingFormLead({ source: "similar-homes", firstName: "Pat", email: "a@b.co" });
     expect(lead?.firstName).toBe("Pat");
     expect(lead?.lastName).toBeNull();
   });
