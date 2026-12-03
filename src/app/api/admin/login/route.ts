@@ -2,14 +2,15 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import {
   ADMIN_COOKIE,
-  checkPassword,
+  checkLogin,
   createSessionCookie,
   SESSION_COOKIE_OPTS,
 } from "@/lib/admin-auth";
 import { checkRateLimit, getClientIp } from "@/lib/bot-defense";
 
 const schema = z.object({
-  password: z.string().min(1),
+  email: z.string().trim().min(1).max(200),
+  password: z.string().min(1).max(1000),
 });
 
 export async function POST(req: Request) {
@@ -22,10 +23,10 @@ export async function POST(req: Request) {
 
   const parsed = schema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ error: "Password required" }, { status: 400 });
+    return NextResponse.json({ error: "Email and password required" }, { status: 400 });
   }
 
-  // Throttle brute-force attempts per IP *before* the password check, so
+  // Throttle brute-force attempts per IP *before* the login check, so
   // correctness doesn't matter — 5 attempts per 15 minutes.
   const ip = getClientIp(req) ?? "anonymous";
   const rateLimit = await checkRateLimit({
@@ -37,8 +38,8 @@ export async function POST(req: Request) {
     return NextResponse.json(rateLimit.body, { status: rateLimit.status });
   }
 
-  if (!checkPassword(parsed.data.password)) {
-    return NextResponse.json({ error: "Wrong password" }, { status: 401 });
+  if (!checkLogin(parsed.data.email, parsed.data.password)) {
+    return NextResponse.json({ error: "Wrong email or password" }, { status: 401 });
   }
 
   const cookie = await createSessionCookie();

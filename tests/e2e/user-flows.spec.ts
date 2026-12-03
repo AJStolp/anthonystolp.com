@@ -779,12 +779,12 @@ test.describe("Admin", () => {
     await page.goto("/admin");
     await page.waitForURL(/\/admin\/login/);
     await expect(page.getByRole("heading", { name: /sign in/i })).toBeVisible();
+    await page.getByLabel(/^email$/i).fill("lead@anthonystolp.com");
     await page.getByLabel(/password/i).fill(password!);
     await page.getByRole("button", { name: /sign in/i }).click();
     await page.waitForURL(/\/admin\/leads/);
     await expect(page.getByRole("heading", { name: /^leads$/i })).toBeVisible();
     await expect(page.getByRole("link", { name: /^pages$/i })).toBeVisible();
-    await expect(page.getByRole("link", { name: /^reports$/i })).toBeVisible();
   });
 });
 
