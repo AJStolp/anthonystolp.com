@@ -492,3 +492,92 @@ describe("a lead form's River Report box", () => {
     expect(r.confirms).toHaveLength(1);
   });
 });
+
+// T-193: each form that reaches Lofty also saves its person to our own leads,
+// after the response. Nothing that goes wrong there may cost the form.
+describe("the person each form saves", () => {
+  const LEAD_TABLES = { lead_emails: ["lead_id", "email"], lead_phones: ["lead_id", "phone"] };
+  const FORMS: [source: string, tag: string][] = [
+    ["contact-form", "anthonystolp.com Contact"],
+    ["northwoods", "anthonystolp.com Northwoods"],
+    ["home-value", "anthonystolp.com Home Value"],
+    ["listing-alert", "anthonystolp.com Listing Alert"],
+    ["save-home", "anthonystolp.com Saved Home"],
+    ["similar-homes", "anthonystolp.com Similar Homes"],
+    ["open-house", "anthonystolp.com Open House"],
+  ];
+  const send = (source: string, fields: Record<string, unknown> = {}) =>
+    POST(
+      new Request("http://localhost:3000/api/lead", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          origin: "http://localhost:3000",
+          "x-forwarded-for": `10.0.9.${++ip}`,
+        },
+        body: JSON.stringify({
+          source, funnelStep: "completed", name: "Sam Tester", firstName: "Sam", lastName: "Tester",
+          email: "sam@example.com", ...fields,
+        }),
+      }),
+    );
+
+  for (const [source, tag] of FORMS) {
+    test(`${source}: the person, a note, and the form pointing at them, after the response`, async () => {
+      db = fakeSupabase({ funnel_leads: [] }, { unique: LEAD_TABLES });
+      expect((await send(source)).status).toBe(200);
+      expect(db.tables.leads ?? []).toHaveLength(0);
+      await flush();
+      const [person] = db.tables.leads!;
+      expect(person).toMatchObject({ first_name: "Sam", last_name: "Tester", source: tag });
+      expect(person!.tags).toContain(tag);
+      expect(db.tables.lead_emails).toMatchObject([{ lead_id: person!.id, email: "sam@example.com" }]);
+      expect(db.tables.lead_notes).toHaveLength(1);
+      expect(db.tables.funnel_leads![0]!.crm_lead_id).toBe(person!.id as string);
+      // Lofty still gets its copy for now.
+      expect(lofty.posts).toHaveLength(1);
+    });
+  }
+
+  test("two forms from one person are one person with two notes", async () => {
+    db = fakeSupabase({ funnel_leads: [] }, { unique: LEAD_TABLES });
+    await send("contact-form");
+    await send("home-value", { address: "1 Main St, Grafton" });
+    await flush();
+    expect(db.tables.leads).toHaveLength(1);
+    expect(db.tables.leads![0]!.address).toBe("1 Main St, Grafton");
+    expect(db.tables.lead_notes).toHaveLength(2);
+  });
+
+  test("a home someone saved is not their own address", async () => {
+    db = fakeSupabase({ funnel_leads: [] }, { unique: LEAD_TABLES });
+    await send("save-home", { address: "9 Lake Dr, Mequon" });
+    await flush();
+    expect(db.tables.leads![0]!.address).toBeUndefined();
+  });
+
+  test("a listing search and an unfinished form save nobody", async () => {
+    db = fakeSupabase({ funnel_leads: [] }, { unique: LEAD_TABLES });
+    await send("search-redirect");
+    await send("home-value", { funnelStep: "address-only" });
+    await flush();
+    expect(db.tables.leads ?? []).toHaveLength(0);
+  });
+
+  test("when saving the person fails, the form, its email and Lofty still work", async () => {
+    const error = console.error;
+    console.error = () => {};
+    try {
+      db = fakeSupabase({ funnel_leads: [] }, { failTables: ["leads", "lead_emails"] });
+      const res = await send("contact-form");
+      expect(res.status).toBe(200);
+      expect(await res.json()).toMatchObject({ ok: true, accepted: true });
+      await flush();
+      expect(sent.some((m) => m.to === "anthony@exsellexperts.com")).toBe(true);
+      expect(lofty.posts).toHaveLength(1);
+      expect(db.tables.funnel_leads).toHaveLength(1);
+    } finally {
+      console.error = error;
+    }
+  });
+});

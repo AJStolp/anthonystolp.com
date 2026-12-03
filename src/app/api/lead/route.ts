@@ -5,7 +5,8 @@ import { generateDraft, type LeadDraftInput } from "@/lib/ai-draft";
 import { runLeadDefenses } from "@/lib/bot-defense";
 import { getSupabase } from "@/lib/supabase-server";
 import { resolveToken, type LinkTokenContext } from "@/lib/link-tokens";
-import { createLoftyLead, LOFTY_SOURCE } from "@/lib/lofty";
+import { saveFormLead, type LeadDetails } from "@/lib/leads";
+import { createLoftyLead, LOFTY_SOURCE, type LoftyLeadInput } from "@/lib/lofty";
 import { contactLoftyLead, isContactLeadSource } from "@/lib/contact-leads";
 import { northwoodsCc } from "@/lib/northwoods";
 import { alertSubject, homeValueLoftyLead } from "@/lib/hot-lead";
@@ -263,53 +264,16 @@ export async function POST(req: Request) {
       });
     }
 
-    // Open-house sign-ins get pushed into Lofty as new leads. Best-effort and
-    // deferred so a slow/failed Lofty call never blocks the sign-in response.
-    if (lead.source === "open-house" && lead.name?.trim()) {
+    // The forms below save their person to our own leads, and send Lofty a
+    // copy. Both run after the response and neither can fail the form.
+    const person = personFrom(lead);
+    if (person) {
+      const { details, loftyLead } = person;
+      after(() => saveFormLead(getSupabase, details, leadId));
       after(async () => {
-        try {
-          await pushOpenHouseToLofty(lead);
-        } catch (err) {
-          console.error("[lead] lofty push failed:", err);
-        }
+        const id = await createLoftyLead(loftyLead);
+        if (!id) console.error(`[lead] ${lead.source} lead not created in Lofty`);
       });
-    }
-
-    // Home value requests go into Lofty too, tagged Seller, Home Value, the
-    // town and the timeframe, plus Hot for 1 to 3 months, so a Lofty text
-    // alert on the Hot tag reaches Anthony (AJ, 2026-11-20, T-073).
-    if (lead.source === "home-value") {
-      const loftyLead = homeValueLoftyLead(lead);
-      if (loftyLead) {
-        after(async () => {
-          const id = await createLoftyLead(loftyLead);
-          if (!id) console.error("[lead] home value lead not created in Lofty");
-        });
-      }
-    }
-
-    // Listing sign ups go straight into Lofty, tagged with the town or the
-    // home, so Anthony can set up the saved search (T-078).
-    if (isListingLeadSource(lead.source)) {
-      const loftyLead = listingLoftyLead(lead);
-      if (loftyLead) {
-        after(async () => {
-          const id = await createLoftyLead(loftyLead);
-          if (!id) console.error(`[lead] ${lead.source} lead not created in Lofty`);
-        });
-      }
-    }
-
-    // The contact forms on the home page and the Northwoods page go into
-    // Lofty with the name, what they want and their message (T-080).
-    if (isContactLeadSource(lead.source)) {
-      const loftyLead = contactLoftyLead(lead);
-      if (loftyLead) {
-        after(async () => {
-          const id = await createLoftyLead(loftyLead);
-          if (!id) console.error(`[lead] ${lead.source} lead not created in Lofty`);
-        });
-      }
     }
 
     // A River Report signup is not on the list until its confirm link is
@@ -750,35 +714,66 @@ async function closeFarmOutreachLoop(
     .eq("id", targetId);
 }
 
-// ── Lofty push (open-house sign-ins) ───────────────────────────────────────
+// ── The person behind a form ───────────────────────────────────────────────
 
-async function pushOpenHouseToLofty(lead: LeadInput): Promise<void> {
-  const fullName = (lead.name ?? "").trim();
-  if (!fullName) return;
+// The person a form names, or null for a form that saves nobody: an active
+// listing search, a River Report signup (saved when it is confirmed), or a form
+// with no name.
+function personFrom(
+  lead: LeadInput,
+): { details: LeadDetails & { note?: string | null }; loftyLead: LoftyLeadInput } | null {
+  const loftyLead = loftyLeadFrom(lead);
+  if (!loftyLead) return null;
+  const details = { ...loftyLead, tags: [...(loftyLead.tags ?? []), loftyLead.source] };
+  // Only a home value request asks for the person's own address. Elsewhere the
+  // address is a property they like.
+  if (lead.source !== "home-value") return { details, loftyLead };
+  return {
+    details: {
+      ...details,
+      address: lead.addressLine1 ?? lead.address,
+      city: lead.city,
+      state: lead.state,
+      postalCode: lead.postalCode,
+    },
+    loftyLead,
+  };
+}
 
-  const [firstName, ...rest] = fullName.split(/\s+/);
-  if (!firstName) return;
-  const lastName = rest.join(" ") || undefined;
+function loftyLeadFrom(lead: LeadInput): LoftyLeadInput | null {
+  // Tagged Seller, Home Value, the town and the timeframe, plus Hot for 1 to 3
+  // months (AJ, 2026-11-20, T-073).
+  if (lead.source === "home-value") return homeValueLoftyLead(lead);
+  // Tagged with the town or the home, so Anthony can set up the saved search
+  // (T-078).
+  if (isListingLeadSource(lead.source)) return listingLoftyLead(lead);
+  // The contact forms on the home page and the Northwoods page (T-080).
+  if (isContactLeadSource(lead.source)) return contactLoftyLead(lead);
+  if (lead.source === "open-house") return openHouseLoftyLead(lead);
+  return null;
+}
+
+function openHouseLoftyLead(lead: LeadInput): LoftyLeadInput | null {
+  const [firstName, ...rest] = (lead.name ?? "").trim().split(/\s+/);
+  if (!firstName) return null;
 
   const agentNote = lead.hasAgent
     ? (hasAgentLabel[lead.hasAgent] ?? lead.hasAgent)
     : "Unknown";
-  const propertyLabel = lead.propertySlug ?? "open house";
-
   const tags = ["Open House"];
   if (lead.propertySlug) tags.push(lead.propertySlug);
   if (lead.hasAgent === "no") tags.push("Unrepresented");
 
-  await createLoftyLead({
+  return {
     firstName,
-    lastName,
+    lastName: rest.join(" ") || undefined,
     email: lead.email ?? null,
     phone: lead.phone ?? null,
     source: LOFTY_SOURCE.openHouse,
     tags,
-    note: `Signed in at ${propertyLabel} open house. Working with an agent: ${agentNote}.`,
+    note: `Signed in at ${lead.propertySlug ?? "open house"} open house. Working with an agent: ${agentNote}.`,
     smsConsent: lead.smsConsent,
-  });
+  };
 }
 
 // ── Util ───────────────────────────────────────────────────────────────────
