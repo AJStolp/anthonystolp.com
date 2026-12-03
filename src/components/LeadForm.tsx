@@ -329,7 +329,7 @@ export function LeadForm({
                 />
               </div>
 
-              {/* 10DLC consent: Lofty's Sole Proprietor checkbox wording. It names
+              {/* 10DLC consent: the Sole Proprietor checkbox wording. It names
                   Anthony Stolp only, the one sender the texting number is
                   registered for (AJ, 2026-11-20). Every form, /privacy and
                   /terms name the same sender. */}

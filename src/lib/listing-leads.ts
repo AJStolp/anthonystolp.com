@@ -1,10 +1,10 @@
 // Buyer sign ups on the town and property pages (T-078, from the 2026-11-24
 // handoff): a listing alert for a town, a saved home, and "homes like this
 // one" from a sold or pending listing. Each asks only for an email, and each
-// goes into Lofty tagged with what the visitor asked for, so Anthony can set
-// up the saved search by hand. The forms promise only what he will do.
+// is saved tagged with what the visitor asked for, so Anthony can set up the
+// saved search in the MLS by hand. The forms promise only what he will do.
 
-import { LOFTY_SOURCE, type LoftyLeadInput, type LoftySource } from "@/lib/lofty";
+import { FORM_SOURCE, type FormLead, type FormSource } from "@/lib/form-lead";
 
 export const LISTING_LEAD_SOURCES = [
   "listing-alert",
@@ -62,16 +62,16 @@ export type ListingLead = {
   smsConsent?: boolean | null;
 };
 
-const LISTING_LOFTY_SOURCE: Record<ListingLeadSource, LoftySource> = {
-  "listing-alert": LOFTY_SOURCE.listingAlert,
-  "save-home": LOFTY_SOURCE.savedHome,
-  "similar-homes": LOFTY_SOURCE.similarHomes,
+const LISTING_SOURCE: Record<ListingLeadSource, FormSource> = {
+  "listing-alert": FORM_SOURCE.listingAlert,
+  "save-home": FORM_SOURCE.savedHome,
+  "similar-homes": FORM_SOURCE.similarHomes,
 };
 
-// The Lofty lead for a listing sign up, or null when it is not one, or has no
+// The person behind a listing sign up, or null when it is not one, or has no
 // email or first name to file it under. The forms ask for first and last name
 // (AJ, 2026-11-24, T-082); a lead is never filed under part of its email.
-export function listingLoftyLead(lead: ListingLead): LoftyLeadInput | null {
+export function listingFormLead(lead: ListingLead): FormLead | null {
   if (!isListingLeadSource(lead.source)) return null;
   const email = lead.email?.trim();
   const firstName = lead.firstName?.trim();
@@ -110,7 +110,7 @@ export function listingLoftyLead(lead: ListingLead): LoftyLeadInput | null {
     firstName,
     lastName,
     email,
-    source: LISTING_LOFTY_SOURCE[lead.source],
+    source: LISTING_SOURCE[lead.source],
     tags: ["Buyer", tag],
     note,
     smsConsent: lead.smsConsent,

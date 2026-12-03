@@ -112,7 +112,7 @@ export default function PrivacyPage() {
               </li>
               <li>
                 Service providers who help us operate the website, email, and
-                CRM systems (e.g., Lofty, Resend) under confidentiality
+                CRM systems (e.g., Supabase, Resend) under confidentiality
                 obligations
               </li>
               <li>Government authorities if required by law</li>
