@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { authorSchema, crmRoute, leadIdSchema, notFound } from "@/lib/crm-api";
-import { ACTIVITY_TYPES, leadExists, logActivity, OUTCOMES } from "@/lib/leads";
+import { ACTIVITY_TYPES, OUTCOMES } from "@/lib/lead-fields";
+import { leadExists, logActivity } from "@/lib/leads";
 import { getSupabase } from "@/lib/supabase-server";
 
 const schema = z

@@ -6,13 +6,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-export const STAGES = ["new", "contacted", "warm", "nurture", "client", "closed", "dead"] as const;
-export const ACTIVITY_TYPES = ["call", "voicemail", "email", "text", "meeting"] as const;
-export const OUTCOMES = ["talked", "no answer", "bad number", "dnc"] as const;
-export const OPT_OUTS = ["do_not_contact", "do_not_call", "do_not_text", "do_not_email"] as const;
-
-export type Stage = (typeof STAGES)[number];
-export type OptOut = (typeof OPT_OUTS)[number];
+import type { ActivityType, OptOut, Outcome, Stage } from "./lead-fields";
 
 export const POSSIBLE_DUPLICATE_TAG = "Possible duplicate";
 
@@ -189,8 +183,8 @@ export async function addNote(
 }
 
 export type Activity = {
-  type: (typeof ACTIVITY_TYPES)[number];
-  outcome?: (typeof OUTCOMES)[number] | null;
+  type: ActivityType;
+  outcome?: Outcome | null;
   direction?: "in" | "out" | null;
   body?: string | null;
   happenedAt?: string | null;
