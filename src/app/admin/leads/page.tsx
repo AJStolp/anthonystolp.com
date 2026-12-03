@@ -3,6 +3,8 @@ import Link from "next/link";
 import { getSupabase } from "@/lib/supabase-server";
 import { AdminNavLinks } from "@/components/admin/AdminNavLinks";
 import { InboxClient, type LeadRow } from "@/components/admin/InboxClient";
+import { PeopleClient } from "@/components/admin/PeopleClient";
+import { listPeople } from "@/lib/lead-admin";
 
 export const metadata: Metadata = {
   title: "Leads",
@@ -27,6 +29,7 @@ export default async function LeadsPage({
   searchParams: SearchParams;
 }) {
   const { tab: rawTab } = await searchParams;
+  if (rawTab === "people") return peoplePage();
   const tab: TabKey =
     rawTab === "closed" || rawTab === "partial" ? rawTab : "active";
 
@@ -62,40 +65,7 @@ export default async function LeadsPage({
 
   return (
     <main className="min-h-dvh bg-white pb-32">
-      <header className="border-b border-ink/10 bg-white/95 backdrop-blur">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-6 pt-4 pb-3">
-          <AdminNavLinks current="leads" />
-          <form action="/api/admin/logout" method="POST">
-            <button
-              type="submit"
-              className="text-[11px] uppercase tracking-[0.28em] text-ink-soft/70 underline-offset-4 hover:underline"
-            >
-              Sign out
-            </button>
-          </form>
-        </div>
-        <div className="mx-auto flex max-w-5xl items-baseline justify-between px-6 pb-6 md:pb-8">
-          <div>
-            <p className="text-[11px] uppercase tracking-[0.32em] text-ink-soft/70">
-              Inbox
-            </p>
-            <h1 className="mt-1 font-display text-2xl font-semibold tracking-[-0.02em] text-ink md:text-3xl">
-              Leads
-            </h1>
-          </div>
-        </div>
-        <nav className="mx-auto flex max-w-5xl gap-6 px-6 pb-3 text-[12px] uppercase tracking-[0.24em]">
-          <TabLink href="/admin/leads?tab=active" active={tab === "active"}>
-            Active ({counts.active})
-          </TabLink>
-          <TabLink href="/admin/leads?tab=closed" active={tab === "closed"}>
-            Closed ({counts.closed})
-          </TabLink>
-          <TabLink href="/admin/leads?tab=partial" active={tab === "partial"}>
-            Partial ({counts.partial})
-          </TabLink>
-        </nav>
-      </header>
+      <LeadsHeader tab={tab} counts={counts} />
 
       <div className="mx-auto max-w-5xl px-6 py-10">
         {leads.length === 0 ? (
@@ -105,6 +75,78 @@ export default async function LeadsPage({
         )}
       </div>
     </main>
+  );
+}
+
+// Our own leads (T-194). The other tabs are the forms people sent.
+async function peoplePage() {
+  let people: Awaited<ReturnType<typeof listPeople>>;
+  let counts: Counts;
+  try {
+    [people, counts] = await Promise.all([listPeople(getSupabase()), fetchCounts()]);
+  } catch (err) {
+    console.error("[admin/leads] people not loaded:", err);
+    return (
+      <main className="min-h-dvh bg-white px-6 py-20 text-ink">
+        <p className="text-accent">Your leads did not load. Try again in a minute.</p>
+      </main>
+    );
+  }
+  return (
+    <main className="min-h-dvh bg-white pb-32">
+      <LeadsHeader tab="people" counts={counts} people={people.length} />
+      <div className="mx-auto max-w-7xl">
+        <PeopleClient people={people} />
+      </div>
+    </main>
+  );
+}
+
+function LeadsHeader({
+  tab,
+  counts,
+  people,
+}: {
+  tab: TabKey | "people";
+  counts: Counts;
+  people?: number;
+}) {
+  return (
+    <header className="border-b border-ink/10 bg-white/95 backdrop-blur">
+      <div className="mx-auto flex max-w-5xl items-center justify-between px-6 pt-4 pb-3">
+        <AdminNavLinks current="leads" />
+        <form action="/api/admin/logout" method="POST">
+          <button
+            type="submit"
+            className="text-[11px] uppercase tracking-[0.28em] text-ink-soft/70 underline-offset-4 hover:underline"
+          >
+            Sign out
+          </button>
+        </form>
+      </div>
+      <div className="mx-auto flex max-w-5xl items-baseline justify-between px-6 pb-6 md:pb-8">
+        <div>
+          <p className="text-[11px] uppercase tracking-[0.32em] text-ink-soft/70">Inbox</p>
+          <h1 className="mt-1 font-display text-2xl font-semibold tracking-[-0.02em] text-ink md:text-3xl">
+            Leads
+          </h1>
+        </div>
+      </div>
+      <nav className="mx-auto flex max-w-5xl flex-wrap gap-x-6 px-6 pb-3 text-[12px] uppercase tracking-[0.24em]">
+        <TabLink href="/admin/leads?tab=people" active={tab === "people"}>
+          {people === undefined ? "People" : `People (${people})`}
+        </TabLink>
+        <TabLink href="/admin/leads?tab=active" active={tab === "active"}>
+          Active ({counts.active})
+        </TabLink>
+        <TabLink href="/admin/leads?tab=closed" active={tab === "closed"}>
+          Closed ({counts.closed})
+        </TabLink>
+        <TabLink href="/admin/leads?tab=partial" active={tab === "partial"}>
+          Partial ({counts.partial})
+        </TabLink>
+      </nav>
+    </header>
   );
 }
 
@@ -131,7 +173,9 @@ function TabLink({
   );
 }
 
-async function fetchCounts() {
+type Counts = { active: number; closed: number; partial: number };
+
+async function fetchCounts(): Promise<Counts> {
   const supabase = getSupabase();
   const [activeRes, closedRes, partialRes] = await Promise.all([
     supabase

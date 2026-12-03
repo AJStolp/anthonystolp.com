@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { crmRoute, leadIdSchema, notFound } from "@/lib/crm-api";
-import { leadExists, OPT_OUTS, STAGES, updateLead } from "@/lib/leads";
+import { OPT_OUTS, STAGES } from "@/lib/lead-fields";
+import { leadExists, updateLead } from "@/lib/leads";
 import { getSupabase } from "@/lib/supabase-server";
 
 // An opt out can be turned on here and never off, so `optOuts` is a list of
