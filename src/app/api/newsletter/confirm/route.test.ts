@@ -224,3 +224,40 @@ describe("POST /api/unsubscribe", () => {
     expect(row().unsubscribed_at).toBeTruthy();
   });
 });
+
+// T-193: a confirmed signup is saved to our own leads, once.
+describe("the confirm click and our own leads", () => {
+  const tables = (name: string | null) =>
+    fakeSupabase(
+      { funnel_leads: [{ id: LID, agent_id: null, source: SOURCE, email: "sam@example.com", name, newsletter_confirmed_at: null, unsubscribed_at: null }] },
+      { unique: { lead_emails: ["lead_id", "email"], lead_phones: ["lead_id", "phone"] } },
+    );
+
+  test("a first confirm saves the person after the redirect, and a second click adds nothing", async () => {
+    db = tables("Sam");
+    await confirm(LID, confirmToken(LID));
+    expect(db.tables.leads ?? []).toHaveLength(0);
+    await flush();
+    await confirm(LID, confirmToken(LID));
+    await flush();
+    expect(db.tables.leads).toHaveLength(1);
+    expect(db.tables.leads![0]!.tags).toEqual(["River Report", "anthonystolp.com Newsletter"]);
+    expect(db.tables.lead_notes).toHaveLength(1);
+    expect(row()!.crm_lead_id).toBe(db.tables.leads![0]!.id as string);
+  });
+
+  test("a signup with no name is not given a made up one", async () => {
+    db = tables(null);
+    await confirm(LID, confirmToken(LID));
+    await flush();
+    expect(db.tables.leads![0]!.first_name).toBeUndefined();
+    expect(lofty.posts[0]).toMatchObject({ firstName: "River Report" });
+  });
+
+  test("a bad link saves nobody", async () => {
+    db = tables("Sam");
+    await confirm(LID, "0".repeat(32));
+    await flush();
+    expect(db.tables.leads ?? []).toHaveLength(0);
+  });
+});

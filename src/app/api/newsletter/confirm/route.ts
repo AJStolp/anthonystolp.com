@@ -1,6 +1,7 @@
 import { after, NextResponse } from "next/server";
 import { z } from "zod";
 import { getAgentProfile } from "@/lib/agent-profile";
+import { saveFormLead } from "@/lib/leads";
 import { createLoftyLead } from "@/lib/lofty";
 import { NEWSLETTER_NAME } from "@/lib/newsletter";
 import {
@@ -55,7 +56,16 @@ export async function GET(req: Request): Promise<Response> {
 
   if (outcome.result === "confirmed") {
     if (outcome.firstConfirm) {
-      const loftyLead = newsletterLoftyLead(outcome.signup);
+      const { signup } = outcome;
+      const loftyLead = newsletterLoftyLead(signup);
+      const details = {
+        ...loftyLead,
+        // Lofty needs a name, so a signup without one gets a stand-in there.
+        // Our own leads do not.
+        ...(signup.name?.trim() ? {} : { firstName: null, lastName: null }),
+        tags: [...(loftyLead.tags ?? []), loftyLead.source],
+      };
+      after(() => saveFormLead(getSupabase, details, signup.leadId));
       // createLoftyLead never throws: a failure is logged and returns null.
       after(async () => {
         const id = await createLoftyLead(loftyLead);
