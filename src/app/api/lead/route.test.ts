@@ -1,5 +1,4 @@
-import { afterAll, beforeEach, describe, expect, mock, test } from "bun:test";
-import { fakeLofty } from "@/lib/fake-lofty";
+import { beforeEach, describe, expect, mock, test } from "bun:test";
 import { fakeSupabase, type FakeSupabase } from "@/test/fake-supabase";
 
 // What the route hands to Resend, one entry per emails.send call.
@@ -16,8 +15,7 @@ mock.module("resend", () => ({
   },
 }));
 // No database unless a test sets `db`: persistLead logs and carries on, which
-// is how the route behaves when Supabase is down. No Claude, and Lofty's
-// create-lead request is caught at fetch, so the real createLoftyLead runs.
+// is how the route behaves when Supabase is down. No Claude.
 let db: FakeSupabase | null = null;
 mock.module("@/lib/supabase-server", () => ({
   getSupabase: () => {
@@ -25,8 +23,6 @@ mock.module("@/lib/supabase-server", () => ({
     return db.client;
   },
 }));
-const lofty = fakeLofty();
-afterAll(() => lofty.restore());
 mock.module("@/lib/ai-draft", () => ({ generateDraft: async () => null }));
 // after() work is held here, and a test that needs it runs it with flush().
 const deferred: (() => Promise<unknown> | unknown)[] = [];
@@ -47,6 +43,8 @@ process.env.UNSUBSCRIBE_SECRET = "test-secret";
 process.env.NEWSLETTER_FROM_EMAIL = "anthony@news.anthonystolp.com";
 process.env.NEWSLETTER_RESEND_API_KEY = "re_news";
 const { POST } = await import("./route");
+
+const LEAD_TABLES = { lead_emails: ["lead_id", "email"], lead_phones: ["lead_id", "phone"] };
 
 let ip = 0;
 async function submit(source: string) {
@@ -76,8 +74,6 @@ async function submit(source: string) {
 
 beforeEach(() => {
   sent.length = 0;
-  lofty.posts.length = 0;
-  lofty.mode = "ok";
   deferred.length = 0;
   db = null;
 });
@@ -100,120 +96,6 @@ describe("the lead notification email", () => {
       expect(email.cc).toBeUndefined();
     }
   });
-});
-
-// T-137: the No phone and SMS consent tags come through from every form.
-// T-141: each lead goes in under a source Lofty knows, Open House or Website,
-// and carries its form's anthonystolp.com name as a tag.
-describe("the Lofty push from each form", () => {
-  const FORMS: [source: string, loftySource: string, formTag: string][] = [
-    ["contact-form", "Website", "anthonystolp.com Contact"],
-    ["northwoods", "Website", "anthonystolp.com Northwoods"],
-    ["home-value", "Website", "anthonystolp.com Home Value"],
-    ["listing-alert", "Website", "anthonystolp.com Listing Alert"],
-    ["save-home", "Website", "anthonystolp.com Saved Home"],
-    ["similar-homes", "Website", "anthonystolp.com Similar Homes"],
-    ["open-house", "Open House", "anthonystolp.com Open House"],
-  ];
-
-  async function push(source: string, fields: Record<string, unknown>) {
-    lofty.posts.length = 0;
-    const res = await POST(
-      new Request("http://localhost:3000/api/lead", {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          origin: "http://localhost:3000",
-          "x-forwarded-for": `10.0.2.${++ip}`,
-        },
-        body: JSON.stringify({
-          source,
-          funnelStep: "completed",
-          name: "Sam Tester",
-          firstName: "Sam",
-          lastName: "Tester",
-          email: "sam@example.com",
-          ...fields,
-        }),
-      }),
-    );
-    expect(res.status).toBe(200);
-    // Nothing reaches Lofty before the response.
-    expect(lofty.posts).toHaveLength(0);
-    await flush();
-    expect(lofty.posts).toHaveLength(1);
-    return lofty.posts[0] as { source: string; tags: string[] };
-  }
-
-  test("no phone and SMS consent given: both tags and the form's tag, under its Lofty source", async () => {
-    for (const [source, loftySource, formTag] of FORMS) {
-      const lead = await push(source, { smsConsent: true });
-      expect(lead.source).toBe(loftySource);
-      expect(lead.tags).toContain("No phone");
-      expect(lead.tags).toContain("SMS consent");
-      expect(lead.tags).toContain(formTag);
-    }
-  });
-
-  // The listing forms ask for no phone, so their leads are always No phone.
-  test("a phone and no SMS consent, on a form that takes a phone: neither tag", async () => {
-    const LISTING = ["listing-alert", "save-home", "similar-homes"];
-    for (const [source, , formTag] of FORMS.filter(([s]) => !LISTING.includes(s))) {
-      for (const consent of [{ smsConsent: false }, {}]) {
-        const lead = await push(source, { phone: "262-555-0100", ...consent });
-        expect(lead.tags).not.toContain("No phone");
-        expect(lead.tags).not.toContain("SMS consent");
-        expect(lead.tags).toContain(formTag);
-      }
-    }
-  });
-});
-
-// T-139: Lofty is reached through the n8n relay, after the response. When the
-// relay answers non-2xx or cannot be reached, only the Lofty copy is lost.
-describe("a lead when the n8n relay fails", () => {
-  for (const mode of ["error", "reject"] as const) {
-    test(`(${mode}): the row is saved, Anthony's alert goes, and the response is still success`, async () => {
-      db = fakeSupabase({ funnel_leads: [] });
-      lofty.mode = mode;
-      const res = await POST(
-        new Request("http://localhost:3000/api/lead", {
-          method: "POST",
-          headers: {
-            "content-type": "application/json",
-            origin: "http://localhost:3000",
-            "x-forwarded-for": `10.0.3.${++ip}`,
-          },
-          body: JSON.stringify({
-            source: "contact-form",
-            funnelStep: "completed",
-            firstName: "Sam",
-            lastName: "Tester",
-            email: "sam@example.com",
-            message: "Forty acres near Pembine.",
-          }),
-        }),
-      );
-      expect(res.status).toBe(200);
-      const body = (await res.json()) as Record<string, unknown>;
-      expect(body).toMatchObject({ ok: true, accepted: true });
-      // The relay is not called before the response.
-      expect(lofty.posts).toHaveLength(0);
-
-      const error = console.error;
-      console.error = () => {};
-      try {
-        await flush();
-      } finally {
-        console.error = error;
-      }
-      expect(lofty.posts).toHaveLength(1);
-      const [row] = db.tables.funnel_leads;
-      expect(row).toMatchObject({ source: "contact-form", email: "sam@example.com" });
-      expect(body.leadId).toBe(row.id as string);
-      expect(sent.filter((m) => m.to === "anthony@exsellexperts.com")).toHaveLength(1);
-    });
-  }
 });
 
 // T-113: The River Report signup posts here as market-report-subscribe.
@@ -331,12 +213,12 @@ describe("a River Report signup", () => {
     expect(warnings.some((w) => w.includes("NEWSLETTER_RESEND_API_KEY is not set"))).toBe(true);
   });
 
-  // T-137: it reaches Lofty only when the confirm link is clicked.
-  test("is never pushed to Lofty on signup", async () => {
+  // T-137: the person is saved only when the confirm link is clicked.
+  test("saves nobody on signup", async () => {
     db = fakeSupabase({ funnel_leads: [] });
     await signUp({ email: "sam@example.com", firstName: "Sam", smsConsent: true });
     await flush();
-    expect(lofty.posts).toHaveLength(0);
+    expect(db.tables.leads ?? []).toHaveLength(0);
   });
 });
 
@@ -348,11 +230,10 @@ describe("a lead form's River Report box", () => {
 
   // One submit from a lead form, with its deferred work run, from a fresh
   // database. What a test compares: the rows, Anthony's alerts, the confirm
-  // emails and the Lofty pushes.
+  // emails and the people saved.
   async function submitForm(source: string, fields: Record<string, unknown>) {
     sent.length = 0;
-    lofty.posts.length = 0;
-    db = fakeSupabase({ funnel_leads: [] });
+    db = fakeSupabase({ funnel_leads: [] }, { unique: LEAD_TABLES });
     const res = await POST(
       new Request("http://localhost:3000/api/lead", {
         method: "POST",
@@ -389,7 +270,7 @@ describe("a lead form's River Report box", () => {
       signups: rows.filter((r) => r.source === SOURCE),
       alerts: sent.filter((m) => m.to === "anthony@exsellexperts.com"),
       confirms: confirms(),
-      lofty: [...lofty.posts],
+      people: (db.tables.leads ?? []).map(({ id: _id, ...person }) => person),
     };
   }
   const confirms = () => sent.filter((m) => m.subject === "Confirm your River Report signup");
@@ -424,15 +305,19 @@ describe("a lead form's River Report box", () => {
       expect(await confirmNewsletter(db!.client, link![1], link![2])).toMatchObject({ result: "confirmed" });
       expect(signup.newsletter_confirmed_at).toEqual(expect.any(String));
 
-      // The lead itself is saved, alerted and pushed as it is without the box.
-      // Each submit comes from its own address, so the ip is left out too.
-      const { id: _a, raw: _ra, ip: _ia, ...lead } = checked.lead!;
-      const { id: _b, raw: _rb, ip: _ib, ...leadWithout } = without.lead!;
+      // The lead itself is saved and alerted as it is without the box.
+      // Each submit comes from its own address, so the ip is left out
+      // too, and each points at a person of its own.
+      const { id: _a, raw: _ra, ip: _ia, crm_lead_id: personId, ...lead } = checked.lead!;
+      const { id: _b, raw: _rb, ip: _ib, crm_lead_id: personIdWithout, ...leadWithout } = without.lead!;
       expect(lead).toEqual(leadWithout);
+      expect(personId).toEqual(expect.any(String));
+      expect(personIdWithout).toEqual(expect.any(String));
       expect(lead.source).toBe(form);
       expect(checked.alerts).toHaveLength(1);
       expect(checked.alerts.map((m) => m.subject)).toEqual(without.alerts.map((m) => m.subject));
-      expect(checked.lofty).toEqual(without.lofty);
+      expect(checked.people).toHaveLength(1);
+      expect(checked.people).toEqual(without.people);
     });
   }
 
@@ -493,10 +378,8 @@ describe("a lead form's River Report box", () => {
   });
 });
 
-// T-193: each form that reaches Lofty also saves its person to our own leads,
-// after the response. Nothing that goes wrong there may cost the form.
+// T-193: each form below saves its person to our own leads, after the response. Nothing that goes wrong there may cost the form.
 describe("the person each form saves", () => {
-  const LEAD_TABLES = { lead_emails: ["lead_id", "email"], lead_phones: ["lead_id", "phone"] };
   const FORMS: [source: string, tag: string][] = [
     ["contact-form", "anthonystolp.com Contact"],
     ["northwoods", "anthonystolp.com Northwoods"],
@@ -534,10 +417,16 @@ describe("the person each form saves", () => {
       expect(db.tables.lead_emails).toMatchObject([{ lead_id: person!.id, email: "sam@example.com" }]);
       expect(db.tables.lead_notes).toHaveLength(1);
       expect(db.tables.funnel_leads![0]!.crm_lead_id).toBe(person!.id as string);
-      // Lofty still gets its copy for now.
-      expect(lofty.posts).toHaveLength(1);
     });
   }
+
+  test("a phone and SMS consent come with the person", async () => {
+    db = fakeSupabase({ funnel_leads: [] }, { unique: LEAD_TABLES });
+    await send("contact-form", { phone: "262-555-0100", smsConsent: true });
+    await flush();
+    expect(db.tables.leads![0]).toMatchObject({ sms_consent: true });
+    expect(db.tables.lead_phones).toMatchObject([{ phone: "2625550100" }]);
+  });
 
   test("two forms from one person are one person with two notes", async () => {
     db = fakeSupabase({ funnel_leads: [] }, { unique: LEAD_TABLES });
@@ -564,7 +453,7 @@ describe("the person each form saves", () => {
     expect(db.tables.leads ?? []).toHaveLength(0);
   });
 
-  test("when saving the person fails, the form, its email and Lofty still work", async () => {
+  test("when saving the person fails, the form and its email still work", async () => {
     const error = console.error;
     console.error = () => {};
     try {
@@ -574,7 +463,6 @@ describe("the person each form saves", () => {
       expect(await res.json()).toMatchObject({ ok: true, accepted: true });
       await flush();
       expect(sent.some((m) => m.to === "anthony@exsellexperts.com")).toBe(true);
-      expect(lofty.posts).toHaveLength(1);
       expect(db.tables.funnel_leads).toHaveLength(1);
     } finally {
       console.error = error;

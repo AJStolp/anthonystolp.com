@@ -1,13 +1,12 @@
 // Home value leads and the hot ones among them (v4 handoff, 2026-11-20; AJ
-// chose an email alert now and a Hot tag in Lofty, T-073).
+// chose an email alert and a Hot tag, T-073).
 //
 // A seller who says 1 to 3 months should hear from Anthony within minutes.
-// Their lead alert email says so in its subject, and the lead goes into Lofty
-// tagged Hot, where a Lofty new lead text alert filtered on that tag can text
-// Anthony. The alert goes only to Anthony, never to the lead.
+// Their lead alert email says so in its subject, and the person is
+// saved tagged Hot. The alert goes only to Anthony, never to the lead.
 
 import { COMMUNITIES } from "@/lib/communities";
-import { LOFTY_SOURCE, type LoftyLeadInput } from "@/lib/lofty";
+import { FORM_SOURCE, type FormLead } from "@/lib/form-lead";
 
 export type HomeValueLead = {
   source: string;
@@ -66,9 +65,9 @@ function money(n: number): string {
   return n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 }
 
-// The Lofty lead for a home value request, or null without a name to file it
+// The person behind a home value request, or null without a name to file them
 // under.
-export function homeValueLoftyLead(lead: HomeValueLead): LoftyLeadInput | null {
+export function homeValueFormLead(lead: HomeValueLead): FormLead | null {
   const fullName = (lead.name ?? "").trim();
   const [firstName, ...rest] = fullName.split(/\s+/);
   if (!firstName) return null;
@@ -96,7 +95,7 @@ export function homeValueLoftyLead(lead: HomeValueLead): LoftyLeadInput | null {
     lastName: rest.join(" ") || null,
     email: lead.email ?? null,
     phone: lead.phone ?? null,
-    source: LOFTY_SOURCE.homeValue,
+    source: FORM_SOURCE.homeValue,
     tags,
     note,
     smsConsent: lead.smsConsent,

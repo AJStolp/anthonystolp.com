@@ -5,8 +5,8 @@ import { testEmail } from "./test-email";
 // Save this home (or Get homes like this one) and Anthony's call or text line
 // on each property page. Listings stay open: no gate on /property/*.
 //
-// /api/lead is stubbed, so nothing here writes a lead, sends mail or reaches
-// Lofty. Events are read from the beacons track() sends, as
+// /api/lead is stubbed, so nothing here writes a lead or sends mail.
+// Events are read from the beacons track() sends, as
 // contact-paths.spec.ts does, because Playwright cannot read a beacon's body.
 
 type Sent = { event: string; properties?: Record<string, unknown> };
@@ -105,7 +105,7 @@ test.describe("Listing alert on a town page", () => {
     expect(leads).toHaveLength(0);
   });
 
-  test("needs a first and last name, because Lofty files the lead under them", async ({ page }) => {
+  test("needs a first and last name, because the lead is filed under them", async ({ page }) => {
     const { leads } = await watch(page);
     await page.goto("/search/grafton-homes-for-sale");
     const card = page.getByRole("region", { name: "Get new Grafton listings first" }).first();

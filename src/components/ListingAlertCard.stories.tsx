@@ -5,7 +5,7 @@ import { ListingAlertCard } from "./ListingAlertCard";
 /**
  * "Get new [Town] listings first": an inline sign up, never a modal. On a
  * town page the town is fixed; on the homepage `towns` adds a required town
- * dropdown. Anthony sets each alert up by hand in Lofty, and the copy
+ * dropdown. Anthony sets each alert up by hand in the MLS, and the copy
  * promises only that.
  */
 const meta = {

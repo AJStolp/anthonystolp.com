@@ -6,15 +6,15 @@ import { runLeadDefenses } from "@/lib/bot-defense";
 import { getSupabase } from "@/lib/supabase-server";
 import { resolveToken, type LinkTokenContext } from "@/lib/link-tokens";
 import { saveFormLead, type LeadDetails } from "@/lib/leads";
-import { createLoftyLead, LOFTY_SOURCE, type LoftyLeadInput } from "@/lib/lofty";
-import { contactLoftyLead, isContactLeadSource } from "@/lib/contact-leads";
+import { FORM_SOURCE, type FormLead } from "@/lib/form-lead";
+import { contactFormLead, isContactLeadSource } from "@/lib/contact-leads";
 import { northwoodsCc } from "@/lib/northwoods";
-import { alertSubject, homeValueLoftyLead } from "@/lib/hot-lead";
+import { alertSubject, homeValueFormLead } from "@/lib/hot-lead";
 import {
   BEDS_VALUES,
   bedsLabel,
   isListingLeadSource,
-  listingLoftyLead,
+  listingFormLead,
   PRICE_RANGE_VALUES,
   priceRangeLabel,
 } from "@/lib/listing-leads";
@@ -76,7 +76,7 @@ const schema = z.object({
   // Contact (optional for partial captures)
   name: z.string().max(120).optional(),
   // Forms that ask for the two separately (the listing sign ups, T-082).
-  // Lofty wants them apart; `name` is filled from them when a form sends
+  // `name` is filled from them when a form sends
   // no `name` of its own.
   firstName: z.string().trim().max(60).optional(),
   lastName: z.string().trim().max(60).optional(),
@@ -264,22 +264,14 @@ export async function POST(req: Request) {
       });
     }
 
-    // The forms below save their person to our own leads, and send Lofty a
-    // copy. Both run after the response and neither can fail the form.
+    // The person is saved after the response, and can never fail the form.
     const person = personFrom(lead);
-    if (person) {
-      const { details, loftyLead } = person;
-      after(() => saveFormLead(getSupabase, details, leadId));
-      after(async () => {
-        const id = await createLoftyLead(loftyLead);
-        if (!id) console.error(`[lead] ${lead.source} lead not created in Lofty`);
-      });
-    }
+    if (person) after(() => saveFormLead(getSupabase, person, leadId));
 
     // A River Report signup is not on the list until its confirm link is
     // clicked. The confirm email goes out after the response, so a Resend
-    // failure never fails the signup (T-113). No Lofty push here: a signup
-    // reaches Lofty only when its confirm link is clicked (T-137).
+    // failure never fails the signup (T-113). The person is
+    // saved only when the confirm link is clicked (T-137).
     if (lead.source === NEWSLETTER_SOURCE && leadId && lead.email) {
       const signup = {
         leadId,
@@ -298,7 +290,7 @@ export async function POST(req: Request) {
     // A lead form with its River Report box checked (T-138) starts the same
     // double opt in as the signup card: a market-report-subscribe row of its
     // own, then the confirm email carrying that row's id. The lead above is
-    // untouched, and a failure here is logged, never returned. No Lofty push.
+    // untouched, and a failure here is logged, never returned.
     const email = lead.email;
     if (lead.riverReport === true && lead.source !== NEWSLETTER_SOURCE && email) {
       const signup: LeadInput = {
@@ -719,41 +711,36 @@ async function closeFarmOutreachLoop(
 // The person a form names, or null for a form that saves nobody: an active
 // listing search, a River Report signup (saved when it is confirmed), or a form
 // with no name.
-function personFrom(
-  lead: LeadInput,
-): { details: LeadDetails & { note?: string | null }; loftyLead: LoftyLeadInput } | null {
-  const loftyLead = loftyLeadFrom(lead);
-  if (!loftyLead) return null;
-  const details = { ...loftyLead, tags: [...(loftyLead.tags ?? []), loftyLead.source] };
+function personFrom(lead: LeadInput): (LeadDetails & { note?: string | null }) | null {
+  const formLead = formLeadFrom(lead);
+  if (!formLead) return null;
+  const details = { ...formLead, tags: [...(formLead.tags ?? []), formLead.source] };
   // Only a home value request asks for the person's own address. Elsewhere the
   // address is a property they like.
-  if (lead.source !== "home-value") return { details, loftyLead };
+  if (lead.source !== "home-value") return details;
   return {
-    details: {
-      ...details,
-      address: lead.addressLine1 ?? lead.address,
-      city: lead.city,
-      state: lead.state,
-      postalCode: lead.postalCode,
-    },
-    loftyLead,
+    ...details,
+    address: lead.addressLine1 ?? lead.address,
+    city: lead.city,
+    state: lead.state,
+    postalCode: lead.postalCode,
   };
 }
 
-function loftyLeadFrom(lead: LeadInput): LoftyLeadInput | null {
+function formLeadFrom(lead: LeadInput): FormLead | null {
   // Tagged Seller, Home Value, the town and the timeframe, plus Hot for 1 to 3
   // months (AJ, 2026-11-20, T-073).
-  if (lead.source === "home-value") return homeValueLoftyLead(lead);
+  if (lead.source === "home-value") return homeValueFormLead(lead);
   // Tagged with the town or the home, so Anthony can set up the saved search
   // (T-078).
-  if (isListingLeadSource(lead.source)) return listingLoftyLead(lead);
+  if (isListingLeadSource(lead.source)) return listingFormLead(lead);
   // The contact forms on the home page and the Northwoods page (T-080).
-  if (isContactLeadSource(lead.source)) return contactLoftyLead(lead);
-  if (lead.source === "open-house") return openHouseLoftyLead(lead);
+  if (isContactLeadSource(lead.source)) return contactFormLead(lead);
+  if (lead.source === "open-house") return openHouseFormLead(lead);
   return null;
 }
 
-function openHouseLoftyLead(lead: LeadInput): LoftyLeadInput | null {
+function openHouseFormLead(lead: LeadInput): FormLead | null {
   const [firstName, ...rest] = (lead.name ?? "").trim().split(/\s+/);
   if (!firstName) return null;
 
@@ -769,7 +756,7 @@ function openHouseLoftyLead(lead: LeadInput): LoftyLeadInput | null {
     lastName: rest.join(" ") || undefined,
     email: lead.email ?? null,
     phone: lead.phone ?? null,
-    source: LOFTY_SOURCE.openHouse,
+    source: FORM_SOURCE.openHouse,
     tags,
     note: `Signed in at ${lead.propertySlug ?? "open house"} open house. Working with an agent: ${agentNote}.`,
     smsConsent: lead.smsConsent,

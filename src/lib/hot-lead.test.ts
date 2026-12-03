@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { alertSubject, homeValueLoftyLead, isHotLead, townOf } from "./hot-lead";
+import { alertSubject, homeValueFormLead, isHotLead, townOf } from "./hot-lead";
 
 const hot = {
   source: "home-value",
@@ -50,9 +50,9 @@ describe("the town a lead names", () => {
   });
 });
 
-describe("the Lofty lead for a home value request", () => {
+describe("the person behind a home value request", () => {
   test("a hot lead is tagged Hot, with its town and timeframe", () => {
-    const l = homeValueLoftyLead(hot)!;
+    const l = homeValueFormLead(hot)!;
     expect(l.firstName).toBe("Test");
     expect(l.lastName).toBe("Lead ContentEngine");
     expect(l.source).toBe("anthonystolp.com Home Value");
@@ -62,7 +62,7 @@ describe("the Lofty lead for a home value request", () => {
     );
   });
   test("a later seller is not tagged Hot", () => {
-    expect(homeValueLoftyLead({ ...hot, timeframe: "6-12mo" })!.tags).toEqual([
+    expect(homeValueFormLead({ ...hot, timeframe: "6-12mo" })!.tags).toEqual([
       "Seller",
       "Home Value",
       "Cedarburg",
@@ -70,7 +70,7 @@ describe("the Lofty lead for a home value request", () => {
     ]);
   });
   test("carries bndryiq's range and the seller's notes when there are any", () => {
-    const l = homeValueLoftyLead({
+    const l = homeValueFormLead({
       ...hot,
       message: "New roof in 2024.",
       bndryiqEstimate: { low: 410000, high: 455000 },
@@ -79,6 +79,6 @@ describe("the Lofty lead for a home value request", () => {
     expect(l.note).toEndWith("Notes: New roof in 2024.");
   });
   test("none without a name", () => {
-    expect(homeValueLoftyLead({ ...hot, name: "  " })).toBeNull();
+    expect(homeValueFormLead({ ...hot, name: "  " })).toBeNull();
   });
 });

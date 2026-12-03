@@ -10,7 +10,7 @@ import { testEmail } from "./test-email";
 // entry in the code cannot also be the expectation.
 //
 // /api/track and /api/lead are always stubbed in the browser tests: `next dev`
-// reads .env.local, which is the live Supabase and Lofty.
+// reads .env.local, which is the live Supabase.
 
 const TOWNS: [slug: string, name: string, searchPath: string][] = [
   ["west-bend", "West Bend", "/properties/city-West%20Bend,%20WI/"],

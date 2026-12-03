@@ -1,10 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { contactLoftyLead, isContactLeadSource } from "./contact-leads";
+import { contactFormLead, isContactLeadSource } from "./contact-leads";
 
-describe("contact forms in Lofty", () => {
+describe("the person a contact form names", () => {
   test("the home page form files the name, intent and message", () => {
     expect(
-      contactLoftyLead({
+      contactFormLead({
         source: "contact-form",
         name: " Pat  van Dyke ",
         email: "pat@example.com",
@@ -24,7 +24,7 @@ describe("contact forms in Lofty", () => {
   });
 
   test("the Northwoods form is tagged Northwoods", () => {
-    const lead = contactLoftyLead({ source: "northwoods", name: "Sam", email: "s@example.com", intent: "buy" });
+    const lead = contactFormLead({ source: "northwoods", name: "Sam", email: "s@example.com", intent: "buy" });
     expect(lead?.source).toBe("anthonystolp.com Northwoods");
     expect(lead?.tags).toEqual(["Northwoods", "Buyer"]);
     expect(lead?.lastName).toBeNull();
@@ -32,8 +32,8 @@ describe("contact forms in Lofty", () => {
   });
 
   test("never filed without a name, and never for another form", () => {
-    expect(contactLoftyLead({ source: "contact-form", name: "  ", email: "x@example.com" })).toBeNull();
-    expect(contactLoftyLead({ source: "search-redirect", name: "Pat", email: "x@example.com" })).toBeNull();
+    expect(contactFormLead({ source: "contact-form", name: "  ", email: "x@example.com" })).toBeNull();
+    expect(contactFormLead({ source: "search-redirect", name: "Pat", email: "x@example.com" })).toBeNull();
     expect(isContactLeadSource("toString")).toBe(false);
   });
 });
