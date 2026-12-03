@@ -34,10 +34,17 @@ function timingSafeEqual(a: string, b: string): boolean {
   return result === 0;
 }
 
-export function checkPassword(input: string): boolean {
+// The one admin account's name (AJ, 2026-12-03, T-196). It is not a secret: the
+// password is what keeps people out.
+export const ADMIN_EMAIL = "lead@anthonystolp.com";
+
+// Both are always checked, so a wrong email takes as long as a wrong password.
+export function checkLogin(email: string, password: string): boolean {
   const expected = getPassword();
   if (!expected) return false;
-  return timingSafeEqual(input, expected);
+  const emailOk = timingSafeEqual(email.trim().toLowerCase(), ADMIN_EMAIL);
+  const passwordOk = timingSafeEqual(password, expected);
+  return emailOk && passwordOk;
 }
 
 function b64urlEncode(bytes: Uint8Array): string {
