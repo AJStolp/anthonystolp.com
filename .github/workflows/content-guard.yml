@@ -1,0 +1,51 @@
+name: Content guard
+
+# Content pull requests go from `marketing-content` or
+# `marketing-content/<slug>` into `main` (CONTENT_PUBLISHING.md). This check
+# passes them only when every changed file is content and those files are
+# still plain content. A pull request from `dev`, the promotion AJ merges,
+# passes without a path check. A pull request into main from any other branch
+# is refused, so the check cannot be sidestepped by renaming a branch.
+#
+# pull_request_target, not pull_request: the workflow file and the guard script
+# are read from the base branch (`main`), so a content pull request cannot
+# loosen the check that judges it. Nothing from the pull request is run or
+# installed. The guard only reads git objects.
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+jobs:
+  content-guard:
+    name: content-guard
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: latest
+
+      # The head commit of a pull request from this repo is reachable through
+      # refs/pull/<n>/head, which the checkout above does not fetch.
+      - name: Fetch the pull request head
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: git fetch --no-tags origin "refs/pull/${PR_NUMBER}/head"
+
+      - name: The guard's own tests
+        run: bun tools/test-content-guard.mjs
+
+      - name: Content allowlist
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: bun tools/content-guard.mjs "$BASE_SHA" "$HEAD_SHA"

@@ -52,6 +52,13 @@ jobs:
       - name: Build
         run: bun run build
 
+      # content-guard's own tests, on every pull request into dev or main, so a
+      # change to the post list, the issue list or an issue's words that the
+      # guard can no longer read fails here, not on the first content pull
+      # request into main. The content-guard workflow also runs them.
+      - name: Content guard tests
+        run: bun tools/test-content-guard.mjs
+
       # test:e2e is deliberately absent. Playwright here has no webServer, so it
       # needs a dev server already running, and against anything real it writes
       # funnel_leads rows and sends live email. That is a gate a person runs, not
