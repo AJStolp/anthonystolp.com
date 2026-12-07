@@ -1,0 +1,47 @@
+name: Sync main into dev
+
+# Content pull requests merge straight into `main`, skipping `dev`. Without
+# this, `dev` would fall behind production and the next promotion of `dev` to
+# `main` could undo published content. After every push to `main`, this merges
+# `main` back into `dev`.
+#
+# A merge commit, never a rebase or force push. If the merge conflicts, the job
+# fails and changes nothing, and Engineering Lead resolves it.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-main-into-dev
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Merge main into dev
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: dev
+          fetch-depth: 0
+          persist-credentials: true
+
+      - name: Merge main into dev
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch --no-tags origin main dev
+          if git merge-base --is-ancestor origin/main HEAD; then
+            echo "dev already contains main. Nothing to do."
+            exit 0
+          fi
+          if ! git merge --no-edit origin/main -m "Merge main back into dev after a push to main"; then
+            echo "::error::main does not merge cleanly into dev. Nothing was pushed. Engineering Lead resolves the conflict."
+            git merge --abort || true
+            exit 1
+          fi
+          git push origin HEAD:dev

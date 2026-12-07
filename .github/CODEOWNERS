@@ -1,0 +1,21 @@
+# Informational only. GitHub asks these owners for review only when a branch
+# rule turns on "Require review from Code Owners", and none does today.
+#
+# Code and config: Engineering Lead, with AJ as the reviewer.
+/.github/                    @AJStolp
+/tools/                      @AJStolp
+/supabase/                   @AJStolp
+/src/                        @AJStolp
+/package.json                @AJStolp
+/bun.lock                    @AJStolp
+/next.config.ts              @AJStolp
+/vercel.json                 @AJStolp
+
+# Content the marketing and content bots publish through marketing-content
+# (CONTENT_PUBLISHING.md). Listed after /src/ because the last matching line
+# wins, so these have no code owner.
+/src/app/newsletter/*/content.ts
+/src/app/newsletter/*/content-date.ts
+/src/app/blog/*/content-date.ts
+/src/lib/newsletter-issues.ts
+/src/lib/blog-posts.ts
