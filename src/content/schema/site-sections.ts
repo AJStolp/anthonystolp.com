@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { Slotted } from "../slots";
+import { SlotText } from "../slots";
 import { Link, Text } from "./shared";
 
 /** The content files this schema reads (`content:check` holds every file to exactly one). */
@@ -13,8 +13,8 @@ export const schema = z.strictObject({
   /** The town tiles: the home page's grid, and a town page's own town and its neighbors. */
   townTiles: z.strictObject({
     seeHomes: Text,
-    buyerGuide: Slotted("town"),
-    townHeading: Slotted("town"),
+    buyerGuide: SlotText("town"),
+    townHeading: SlotText("town"),
     northwoods: z.strictObject({
       name: Text,
       blurb: Text,
@@ -24,7 +24,7 @@ export const schema = z.strictObject({
     }),
   }),
   /** The line under a listings link offering the alert sign up, on /buy, /northwoods and town pages. */
-  alertsLine: z.strictObject({ ask: Text, askTown: Slotted("town"), link: Text }),
+  alertsLine: z.strictObject({ ask: Text, askTown: SlotText("town"), link: Text }),
   /** Under a client's quote on the home page, /about, /sell and a property page. */
   reviewQuote: z.strictObject({ fullReview: Text }),
 });

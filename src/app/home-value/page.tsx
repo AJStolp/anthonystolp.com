@@ -1,6 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Suspense } from "react";
+import { Fragment, Suspense } from "react";
+import raw from "@content/pages/home-value";
+import { WithCellLink } from "@/content/cell-link";
+import { load } from "@/content/load";
+import { schema } from "@/content/schema/home-value";
 import { HomeValueFunnel } from "@/components/HomeValueFunnel";
 import { NewsletterSignup } from "@/components/NewsletterSignup";
 import { getAgentProfile } from "@/lib/agent-profile";
@@ -19,19 +23,19 @@ import {
   brokerageJsonLd,
 } from "@/lib/json-ld";
 import { OG_IMAGES } from "@/lib/og";
-import { telHref } from "@/lib/phone";
 import { PublicShell } from "@/components/PublicShell";
 
-const DESCRIPTION =
-  "Free home value for Cedarburg, Ozaukee County, and nearby Washington County. An honest range from Anthony Stolp, sent within 24 hours.";
+// Every word on this page and in its form is in content/pages/home-value.ts
+// (T-211).
+const copy = load(schema, raw, "pages/home-value.ts");
 
 export const metadata: Metadata = {
-  title: "What's your home worth?",
-  description: DESCRIPTION,
+  title: copy.seo.title,
+  description: copy.seo.description,
   alternates: { canonical: "/home-value" },
   openGraph: {
-    title: "What's your home worth? · Anthony Stolp",
-    description: DESCRIPTION,
+    title: copy.seo.shareTitle,
+    description: copy.seo.description,
     url: "/home-value",
     images: OG_IMAGES,
   },
@@ -41,24 +45,9 @@ const PAGE_URL = `${SITE_URL}/home-value`;
 
 const CELL = getAgentProfile().mobilePhone;
 
-// Rendered on the page and emitted as FAQPage JSON-LD from the same array, so
-// the structured data can never say something the page does not. Google only
-// allows FAQ markup for questions shown on the page (T-104).
-const HOME_VALUE_FAQS = [
-  {
-    q: "Is the home value really free?",
-    a: "Yes. No cost and no obligation. You get a price range and the nearby sales I based it on.",
-  },
-  {
-    q: "How is this different from an online estimate?",
-    a: "Online estimates are an algorithm guessing from public records. I look at what actually sold near you, plus the condition and updates you tell me about, and I send a range with the reasons behind it.",
-  },
-  {
-    q: "Do I have to list with you?",
-    a: `No. Use the number however you want. If you ever want to talk about selling, call or text me at ${CELL}.`,
-  },
-];
-
+// The FAQs are rendered on the page and emitted as FAQPage JSON-LD from the
+// same list, so the structured data can never say something the page does
+// not. Google only allows FAQ markup for questions shown on the page (T-104).
 const jsonLd = {
   "@context": "https://schema.org",
   "@graph": [
@@ -67,8 +56,8 @@ const jsonLd = {
     {
       "@type": "WebPage",
       "@id": `${PAGE_URL}#webpage`,
-      name: "What's your home worth?",
-      description: DESCRIPTION,
+      name: copy.seo.title,
+      description: copy.seo.description,
       isPartOf: { "@id": WEBSITE_ID },
       mainEntity: { "@id": `${PAGE_URL}#service` },
       breadcrumb: { "@id": `${PAGE_URL}#breadcrumb` },
@@ -76,10 +65,9 @@ const jsonLd = {
     {
       "@type": "Service",
       "@id": `${PAGE_URL}#service`,
-      name: "Free home value estimate",
-      serviceType: "Home valuation",
-      description:
-        "An honest price range for your home based on what is actually selling nearby, emailed within 24 hours. No algorithm guess, no pressure.",
+      name: copy.service.name,
+      serviceType: copy.service.type,
+      description: copy.service.description,
       provider: { "@id": AGENT_ID },
       areaServed: [
         "Cedarburg, WI",
@@ -102,13 +90,13 @@ const jsonLd = {
       "@id": `${PAGE_URL}#breadcrumb`,
       itemListElement: [
         { "@type": "ListItem", position: 1, name: "Home", item: SITE_URL },
-        { "@type": "ListItem", position: 2, name: "Home value", item: PAGE_URL },
+        { "@type": "ListItem", position: 2, name: copy.breadcrumb, item: PAGE_URL },
       ],
     },
     {
       "@type": "FAQPage",
       "@id": `${PAGE_URL}#faq`,
-      mainEntity: HOME_VALUE_FAQS.map((f) => ({
+      mainEntity: copy.faq.items.map((f) => ({
         "@type": "Question",
         name: f.q,
         acceptedAnswer: { "@type": "Answer", text: f.a },
@@ -116,26 +104,6 @@ const jsonLd = {
     },
   ],
 };
-
-// The answer text as written, with Anthony's cell made a tel: link wherever it
-// appears, so the visible text stays identical to the JSON-LD text.
-function FaqAnswer({ text }: { text: string }) {
-  const i = text.indexOf(CELL);
-  if (i === -1) return <>{text}</>;
-  return (
-    <>
-      {text.slice(0, i)}
-      <a
-        href={telHref(CELL)}
-        data-placement="home_value"
-        className="text-ink underline underline-offset-4"
-      >
-        {CELL}
-      </a>
-      {text.slice(i + CELL.length)}
-    </>
-  );
-}
 
 // The heading and intro are rendered here, on the server, so they are in the
 // HTML Google fetches. Only the form waits on the browser: it reads an address
@@ -153,44 +121,24 @@ export default function HomeValuePage() {
       <section className="relative w-full bg-white pb-32 pt-32 md:pt-40">
         <div className="mx-auto w-full max-w-3xl px-6 md:px-12">
           <p className="text-[11px] font-medium uppercase leading-[1.8] tracking-[0.38em] text-ink-soft/70">
-            Free home value for Cedarburg, Ozaukee County, and nearby
-            Washington County
+            {copy.eyebrow}
           </p>
           <h1 className="mt-6 font-display text-[clamp(2.5rem,6vw,5rem)] font-semibold leading-[1.02] tracking-[-0.025em] text-ink">
-            What&apos;s your
-            <br />
-            home worth?
+            {copy.h1.map((line, i) => (
+              <Fragment key={i}>
+                {i > 0 ? <br /> : null}
+                {line}
+              </Fragment>
+            ))}
           </h1>
           <p className="mt-8 max-w-md text-[15px] leading-[1.7] text-ink-soft/80">
-            {BNDRYIQ_LIVE ? (
-              <>
-                Get an instant range from real comparable sales below. Want a
-                personal analysis? Drop me your info after, no pressure.
-              </>
-            ) : (
-              <>
-                Tell me the address and I&apos;ll email you an honest range
-                within 24 hours, based on what is actually selling nearby. No
-                algorithm guess, no pressure.
-              </>
-            )}
+            {BNDRYIQ_LIVE ? copy.intro.live : copy.intro.manual}
           </p>
           <p className="mt-4 max-w-md text-[15px] leading-[1.7] text-ink-soft/80">
-            I cover Cedarburg, Mequon, Thiensville, Grafton, Port Washington,
-            Saukville, and nearby Washington County towns like West Bend,
-            Hartford, Germantown, Jackson, and Slinger. Rather talk it
-            through? Call or text me at{" "}
-            <a
-              href={telHref(cell)}
-              data-placement="home_value"
-              className="text-ink underline underline-offset-4"
-            >
-              {cell}
-            </a>
-            .
+            <WithCellLink text={copy.coverage} placement="home_value" />
           </p>
           <Suspense fallback={<div className="min-h-[60vh]" aria-hidden />}>
-            <HomeValueFunnel cell={cell} />
+            <HomeValueFunnel cell={cell} copy={copy.form} />
           </Suspense>
         </div>
       </section>
@@ -204,14 +152,14 @@ export default function HomeValuePage() {
             id="faq-heading"
             className="font-display text-2xl font-semibold tracking-[-0.01em] text-ink"
           >
-            Questions
+            {copy.faq.heading}
           </h2>
           <div className="mt-6 divide-y divide-ink/10 border-t border-ink/10">
-            {HOME_VALUE_FAQS.map((f) => (
+            {copy.faq.items.map((f) => (
               <div key={f.q} className="py-6">
                 <h3 className="text-[15px] font-semibold text-ink">{f.q}</h3>
                 <p className="mt-2 max-w-xl text-[14px] leading-[1.7] text-ink-soft/75">
-                  <FaqAnswer text={f.a} />
+                  <WithCellLink text={f.a} placement="home_value" />
                 </p>
               </div>
             ))}
@@ -237,8 +185,8 @@ const AREA_LINK =
 // (T-160). Below the form, like everything else after the FAQ.
 function AreaLinks() {
   const counties = [
-    { id: "home-values-ozaukee", name: "Ozaukee County", places: COMMUNITIES },
-    { id: "home-values-washington", name: "Washington County", places: WASHINGTON_COMMUNITIES },
+    { id: "home-values-ozaukee", name: copy.areas.ozaukee, places: COMMUNITIES },
+    { id: "home-values-washington", name: copy.areas.washington, places: WASHINGTON_COMMUNITIES },
   ];
   return (
     <section
@@ -251,7 +199,7 @@ function AreaLinks() {
           id="areas-heading"
           className="font-display text-2xl font-semibold tracking-[-0.01em] text-ink"
         >
-          Home values by town
+          {copy.areas.heading}
         </h2>
         {counties.map((county) => (
           <div key={county.id}>
@@ -268,7 +216,7 @@ function AreaLinks() {
               {county.places.map((c) => (
                 <li key={c.slug}>
                   <Link href={valueHref(c.slug)} className={AREA_LINK}>
-                    {c.name} home values
+                    {c.name} {copy.areas.townLink}
                   </Link>
                 </li>
               ))}
@@ -279,7 +227,7 @@ function AreaLinks() {
           id="guides-heading"
           className="mt-14 font-display text-2xl font-semibold tracking-[-0.01em] text-ink"
         >
-          Seller guides
+          {copy.areas.guidesHeading}
         </h2>
         <ul aria-labelledby="guides-heading" className="mt-6 space-y-2">
           {GUIDES.map((g) => (

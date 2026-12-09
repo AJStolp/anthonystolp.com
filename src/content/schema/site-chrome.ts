@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { Slotted } from "../slots";
+import { SlotText } from "../slots";
 import { Link, Text } from "./shared";
 
 /** The content files this schema reads (`content:check` holds every file to exactly one). */
@@ -35,7 +35,7 @@ export const schema = z.strictObject({
       cell: Text,
       office: Text,
       /** One line per Northwoods team member; {first} is their first name. */
-      teamMember: Slotted("first"),
+      teamMember: SlotText("first"),
     }),
     siteHeading: Text,
     siteLinks: z.array(Link).min(1),
@@ -45,7 +45,7 @@ export const schema = z.strictObject({
     wordmark: Text,
     credits: z.array(z.strictObject({ label: Text, link: Link })).min(1),
     /** {year} is this year. */
-    copyright: Slotted("year"),
+    copyright: SlotText("year"),
     legalLinks: z.array(Link).min(1),
     equalHousing: Text,
     backToTop: Text,

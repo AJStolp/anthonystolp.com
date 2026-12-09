@@ -20,11 +20,13 @@ import { REQUIRED_STORIES } from "../../src/storybook/required-stories";
 import chromeRaw from "../../content/site/chrome";
 import formsRaw from "../../content/site/forms";
 import homeRaw from "../../content/pages/home";
+import homeValueRaw from "../../content/pages/home-value";
 import { load } from "../../src/content/load";
 import { fillSlots } from "../../src/content/slots";
 import { schema as chromeSchema } from "../../src/content/schema/site-chrome";
 import { schema as formsSchema } from "../../src/content/schema/site-forms";
 import { schema as homeSchema } from "../../src/content/schema/home";
+import { schema as homeValueSchema } from "../../src/content/schema/home-value";
 // The words these stories show are marketing's, in content/ (T-212), so each
 // check reads its expected words from there: a copy change must not fail it.
 const chrome = load(chromeSchema, chromeRaw, "site/chrome.ts");
@@ -92,6 +94,10 @@ function onlyLead(): Record<string, unknown> {
 function noLead() {
   expect(leadPosts()).toHaveLength(0);
 }
+
+// The home value form's words are marketing's, in content/pages/home-value.ts
+// (T-211), so its checks find fields and buttons by them.
+const homeValueForm = load(homeValueSchema, homeValueRaw, "pages/home-value.ts").form;
 
 const SUITES: Suite[] = [
   {
@@ -291,12 +297,12 @@ const SUITES: Suite[] = [
     stories: composeStories(homeValueStories),
     checks: {
       Default: (el) => {
-        expect((q(el).getByLabelText("Home address") as HTMLInputElement).value).toBe("");
+        expect((q(el).getByLabelText(homeValueForm.fields.address) as HTMLInputElement).value).toBe("");
         expect(markup(el.querySelector("iframe"))).toBeNull();
-        expect(q(el).getByRole("button", { name: "Ask for my home value" })).toBeTruthy();
+        expect(q(el).getByRole("button", { name: homeValueForm.buttons.ask })).toBeTruthy();
       },
       AddressPrefilled: (el) => {
-        expect((q(el).getByLabelText("Home address") as HTMLInputElement).value).toBe(VISITOR.address);
+        expect((q(el).getByLabelText(homeValueForm.fields.address) as HTMLInputElement).value).toBe(VISITOR.address);
       },
       ValidationErrors: (el) => {
         expect(q(el).getByText("Add the address so I can pull the right sales.")).toBeTruthy();
@@ -305,7 +311,7 @@ const SUITES: Suite[] = [
       },
       Submitted: (el) => {
         const status = q(el).getByRole("status");
-        expect(status.textContent).toContain("Check your inbox.");
+        for (const line of homeValueForm.done.heading) expect(status.textContent).toContain(line);
         expect(status.textContent).toContain(VISITOR.address);
         expect(onlyLead()).toMatchObject({
           source: "home-value",

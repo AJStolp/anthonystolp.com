@@ -1,6 +1,12 @@
 import { test, expect, type Page } from "@playwright/test";
 import { testEmail } from "./test-email";
 import { fillSlots, forms } from "./site-copy";
+import propertyTemplate from "../../content/templates/property";
+
+// The listing template's words are marketing's, in content/templates/property.ts
+// (T-213), so the expected words are read from there, with Anthony's cell in them.
+const TOUR = propertyTemplate.tour;
+const cell = (text: string) => fillSlots(text, { cell: "(262) 483-7932" });
 
 // T-078, from the 2026-11-24 handoff: a listing alert on each buy town page,
 // Save this home (or Get homes like this one) and Anthony's call or text line
@@ -127,13 +133,13 @@ test.describe("A listing on the market", () => {
   test("offers a tour by call or text, on Anthony's cell", async ({ page }) => {
     const { events } = await watch(page);
     await page.goto(PATH);
-    await expect(page.getByText("Want a tour? Call or text me at (262) 483-7932")).toBeVisible();
-    const call = page.getByRole("link", { name: "Call Anthony at (262) 483-7932" }).first();
-    const text = page.getByRole("link", { name: "Text Anthony at (262) 483-7932" }).first();
+    await expect(page.getByText(cell(TOUR.open))).toBeVisible();
+    const call = page.getByRole("link", { name: cell(TOUR.callLabel) }).first();
+    const text = page.getByRole("link", { name: cell(TOUR.textLabel) }).first();
     await expect(call).toHaveAttribute("href", "tel:+12624837932");
     await expect(text).toHaveAttribute(
       "href",
-      `sms:+12624837932?&body=${encodeURIComponent("Hi Anthony, I'd like to tour 100 Fixture Lane.")}`,
+      `sms:+12624837932?&body=${encodeURIComponent(fillSlots(TOUR.openMessage, { address: "100 Fixture Lane" }))}`,
     );
     await page.locator('a[data-placement="property_tour"][href^="tel:"]').click();
     await expect
@@ -180,7 +186,7 @@ test.describe("A sold listing", () => {
     const html = await res.text();
     expect(html).not.toContain('role="dialog"');
     expect(html).not.toMatch(/<meta name="robots" content="[^"]*noindex/);
-    expect(html).toContain("Thinking about selling? Call or text me at (262) 483-7932");
+    expect(html).toContain(cell(TOUR.sold));
     expect(html).toContain("Get homes like this one");
   });
 
@@ -188,7 +194,7 @@ test.describe("A sold listing", () => {
     const { leads, events } = await watch(page);
     await page.goto(PATH);
     await expect(
-      page.getByText("Thinking about selling? Call or text me at (262) 483-7932"),
+      page.getByText(cell(TOUR.sold)),
     ).toBeVisible();
     await expect(page.getByRole("button", { name: "Save this home" })).toHaveCount(0);
 

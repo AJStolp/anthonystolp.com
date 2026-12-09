@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import T from "../../content/templates/search";
 import { testEmail } from "./test-email";
 import { fillSlots, forms } from "./site-copy";
 
@@ -20,17 +21,19 @@ const TOWNS: [slug: string, name: string, searchPath: string][] = [
 ];
 
 // What the snapshot says it covers. Germantown has no note: whether 53022 runs
-// past the village is unconfirmed.
+// past the village is unconfirmed. The heading's own words are the template's,
+// in content/templates/search.ts (T-213); the area each one names is the code's.
+const snapshot = (area: string) => fillSlots(T.snapshot.heading, { area });
 const SNAPSHOT: Record<string, { heading: string; note: RegExp | null }> = {
   "west-bend": {
-    heading: "West Bend and nearby (53090 and 53095) market snapshot",
+    heading: snapshot("West Bend and nearby (53090 and 53095)"),
     note: /Redfin reports the 53090 and 53095 zip codes, which cover West Bend and some of the surrounding area, not the city limits alone\./,
   },
   hartford: {
-    heading: "Hartford and nearby (53027) market snapshot",
+    heading: snapshot("Hartford and nearby (53027)"),
     note: /Redfin reports the 53027 zip code, which reaches past the city into the Town of Hartford and nearby areas\./,
   },
-  germantown: { heading: "Germantown market snapshot", note: null },
+  germantown: { heading: snapshot("Germantown"), note: null },
 };
 
 const count = (html: string, s: string) => html.split(s).length - 1;

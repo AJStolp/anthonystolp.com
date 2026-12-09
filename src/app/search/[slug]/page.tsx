@@ -17,6 +17,14 @@ import { OG_IMAGES } from "@/lib/og";
 import { getAgentProfile } from "@/lib/agent-profile";
 import { telHref } from "@/lib/phone";
 import { PublicShell } from "@/components/PublicShell";
+import raw from "@content/templates/search";
+import { load } from "@/content/load";
+import { schema } from "@/content/schema/template-search";
+import { fillSlots } from "@/content/slots";
+
+// The template's own words are in content/templates/search.ts (T-213). Each
+// page's title, heading, body and FAQ are its row in niche_pages.
+const copy = load(schema, raw, "templates/search.ts");
 
 export const revalidate = 3600; // ISR: refresh published pages hourly
 
@@ -36,7 +44,7 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { slug } = await params;
   const page = await getActiveBySlug(slug);
-  if (!page) return { title: "Not found", robots: { index: false } };
+  if (!page) return { title: copy.notFound, robots: { index: false } };
   return {
     title: page.title,
     description: page.meta_desc ?? undefined,
@@ -58,7 +66,7 @@ export async function generateMetadata({
 
 // "Cedarburg, WI" -> "Cedarburg"
 function shortGeo(geo: string | null): string {
-  return (geo ?? "").replace(/,\s*WI$/i, "").trim() || "your area";
+  return (geo ?? "").replace(/,\s*WI$/i, "").trim() || copy.geoFallback;
 }
 
 function usd(n: number | null): string | null {
@@ -70,36 +78,10 @@ function buildFaqs(
   intent: NicheIntent,
   geoShort: string,
 ): { q: string; a: string }[] {
-  if (intent === "sell") {
-    return [
-      {
-        q: `How much is my home in ${geoShort} worth?`,
-        a: `It depends on your home's condition, updates, and exact location, not just the zip code. The snapshot above is a real starting point, and an online estimate gets you in the range. To get an actual number I walk the home, look at what is selling block by block, and price it to the current market. Ask me for a free, no obligation estimate.`,
-      },
-      {
-        q: `How fast are homes selling in ${geoShort}?`,
-        a: `Days on market moves with the season and with price. The figure above reflects the latest Redfin window for this area. Homes that are priced right and shown well tend to move faster than the average, and that is the part I focus on with you.`,
-      },
-      {
-        q: `What does it cost to sell with you?`,
-        a: `I keep it straightforward and walk you through commission, closing costs, and your likely net before you list, so there are no surprises at the table. No scripts and no pressure. Reach out and I will give you honest numbers for your situation.`,
-      },
-    ];
-  }
-  return [
-    {
-      q: `What do homes cost in ${geoShort}?`,
-      a: `Prices vary a lot by neighborhood, lot, and condition, so treat the snapshot above as a baseline rather than a quote. Tell me your budget and must-haves and I will send live listings that actually fit, not whatever is trending.`,
-    },
-    {
-      q: `How competitive is the ${geoShort} market?`,
-      a: `Inventory and days on market above tell most of the story. When listings are tight, good homes go quickly, so being ready to move matters. I help you act fast when the right one shows up without overpaying for it.`,
-    },
-    {
-      q: `How do I start looking in ${geoShort}?`,
-      a: `Tell me what you are after and your timeframe and I will set up a search tailored to you, then we tour the ones worth your time. No pressure and no spam. Start with the search above or just reach out.`,
-    },
-  ];
+  return copy.faq[intent].map((f) => ({
+    q: fillSlots(f.q, { geo: geoShort }),
+    a: fillSlots(f.a, { geo: geoShort }),
+  }));
 }
 
 // Markdown-lite body parser: a line starting "## " opens a new section heading;
@@ -153,20 +135,24 @@ function MarketSnapshot({
     snap.medianPrice != null
       ? usd(snap.medianPrice)
       : snap.medianPriceLow != null && snap.medianPriceHigh != null
-        ? `${usd(snap.medianPriceLow)} to ${usd(snap.medianPriceHigh)}`
+        ? fillSlots(copy.snapshot.priceRange, {
+            low: usd(snap.medianPriceLow)!,
+            high: usd(snap.medianPriceHigh)!,
+          })
         : null;
 
+  const label = copy.snapshot.tiles;
   const tiles: { label: string; value: string }[] = [];
-  if (price) tiles.push({ label: "Median sale price", value: price });
+  if (price) tiles.push({ label: label.price, value: price });
   if (snap.medianDom != null)
-    tiles.push({ label: "Median days on market", value: `${snap.medianDom}` });
+    tiles.push({ label: label.daysOnMarket, value: `${snap.medianDom}` });
   if (snap.inventory != null)
-    tiles.push({ label: "Active listings", value: `${snap.inventory}` });
+    tiles.push({ label: label.inventory, value: `${snap.inventory}` });
   if (snap.homesSold != null)
-    tiles.push({ label: "Homes sold", value: `${snap.homesSold}` });
+    tiles.push({ label: label.sold, value: `${snap.homesSold}` });
   if (snap.yoyPct != null)
     tiles.push({
-      label: "Price vs. last year",
+      label: label.yearOverYear,
       value: `${snap.yoyPct >= 0 ? "+" : ""}${Math.round(snap.yoyPct * 100)}%`,
     });
 
@@ -175,15 +161,20 @@ function MarketSnapshot({
   return (
     <section className="mt-16 w-full">
       <h2 className="font-display text-2xl font-semibold tracking-[-0.01em] text-ink">
-        {snap.areaLabel ?? geoShort} market snapshot
+        {fillSlots(copy.snapshot.heading, { area: snap.areaLabel ?? geoShort })}
       </h2>
       <p className="mt-2 text-[13px] leading-[1.6] text-ink-soft/70">
-        Based on Redfin&rsquo;s rolling 90 day data through {snap.periodLabel}
-        {snap.zipCount > 1 ? `, across ${snap.zipCount} zip codes` : ""}.
+        {fillSlots(copy.snapshot.basis, {
+          period: snap.periodLabel,
+          zips:
+            snap.zipCount > 1
+              ? fillSlots(copy.snapshot.zips, { count: `${snap.zipCount}` })
+              : "",
+        })}
         {snap.areaNote ? ` ${snap.areaNote}` : ""}
       </p>
       <p className="mt-1 text-[13px] leading-[1.6] text-ink-soft/70">
-        Updated{" "}
+        {copy.snapshot.pulled.lead}{" "}
         <time dateTime={snap.pulledAt}>
           {new Date(snap.pulledAt).toLocaleDateString("en-US", {
             month: "short",
@@ -192,7 +183,7 @@ function MarketSnapshot({
             timeZone: "America/Chicago",
           })}
         </time>
-        .
+        {copy.snapshot.pulled.tail}
       </p>
       <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
         {tiles.map((t) => (
@@ -200,14 +191,14 @@ function MarketSnapshot({
         ))}
       </div>
       <p className="mt-4 text-[11px] leading-[1.6] text-ink-soft/70">
-        Data from{" "}
+        {copy.snapshot.source.lead}{" "}
         <a
-          href="https://www.redfin.com/news/data-center/"
+          href={copy.snapshot.source.link.href}
           className="underline underline-offset-2 hover:text-ink-soft/80"
         >
-          Redfin Data Center
+          {copy.snapshot.source.link.text}
         </a>
-        . Past performance does not predict future results.
+        {copy.snapshot.source.tail}
       </p>
     </section>
   );
@@ -231,8 +222,10 @@ export default async function NichePage({ params }: { params: RouteParams }) {
   // seller pages and pages with no town do not.
   const listingAlerts = page.intent === "buy" && Boolean(page.geo) && !isGuide;
   const tileTown = townSearchForSlug(page.slug);
-  const area = page.geo ?? (page.intent === "sell" ? "Sellers" : "Buyers");
-  const eyebrow = isGuide ? `Seller guide · ${area}` : area;
+  const area =
+    page.geo ??
+    (page.intent === "sell" ? copy.eyebrow.sellers : copy.eyebrow.buyers);
+  const eyebrow = isGuide ? fillSlots(copy.eyebrow.guide, { area }) : area;
   // Every sell page offers the seller guides: a guide the other three, a town
   // home value page all four (T-160).
   const guides = sellerGuidesFor(page.slug, page.intent);
@@ -379,7 +372,9 @@ export default async function NichePage({ params }: { params: RouteParams }) {
         {/* FAQ */}
         <section className="mt-16 w-full">
           <h2 className="font-display text-2xl font-semibold tracking-[-0.01em] text-ink">
-            {isGuide ? "Common questions" : `${geoShort} questions, answered`}
+            {isGuide
+              ? copy.faq.guideHeading
+              : fillSlots(copy.faq.heading, { geo: geoShort })}
           </h2>
           <dl className="mt-6 divide-y divide-ink/10 border-t border-ink/10">
             {faqs.map((f) => (
@@ -397,10 +392,7 @@ export default async function NichePage({ params }: { params: RouteParams }) {
         {isGuide ? (
           <section className="mt-14 w-full max-w-2xl">
             <p className="border-l-2 border-ink/15 pl-4 text-[13px] leading-[1.7] text-ink-soft/70">
-              This page is general information, not legal or tax advice. Every
-              situation is different, so please talk to a qualified attorney or
-              CPA about yours. I handle the real estate side and help keep the
-              process organized.
+              {copy.guideDisclaimer}
             </p>
           </section>
         ) : null}
@@ -409,11 +401,11 @@ export default async function NichePage({ params }: { params: RouteParams }) {
         {crossLink || nearby.length > 0 || guides.length > 0 ? (
           <section className="mt-16 w-full">
             <h2 className="font-display text-2xl font-semibold tracking-[-0.01em] text-ink">
-              Keep exploring
+              {copy.explore.heading}
             </h2>
             {guides.length > 0 ? (
               <h3 className="mt-6 text-[15px] font-semibold text-ink">
-                Seller guides
+                {copy.explore.guides}
               </h3>
             ) : null}
             {guides.length > 0 ? (
@@ -437,21 +429,21 @@ export default async function NichePage({ params }: { params: RouteParams }) {
                     href={`/search/${crossLink.slug}`}
                     className="underline underline-offset-4 hover:text-ink"
                   >
-                    Browse homes for sale in {geoShort}
+                    {fillSlots(copy.explore.homesFor, { geo: geoShort })}
                   </Link>
                 ) : (
                   <Link
                     href={`/search/${crossLink.slug}`}
                     className="underline underline-offset-4 hover:text-ink"
                   >
-                    See what your {geoShort} home is worth
+                    {fillSlots(copy.explore.valueOf, { geo: geoShort })}
                   </Link>
                 )}
               </p>
             ) : null}
             {isGuide && nearby.length > 0 ? (
               <h3 className="mt-6 text-[15px] font-semibold text-ink">
-                Home values in Ozaukee and Washington County
+                {copy.explore.homeValues}
               </h3>
             ) : null}
             {nearby.length > 0 ? (
@@ -485,7 +477,7 @@ function CityPhoneLine() {
   const cell = getAgentProfile().mobilePhone;
   return (
     <p className="mt-5 text-[15px] leading-[1.6] text-ink-soft">
-      Rather talk it through? Call or text me at{" "}
+      {copy.phoneLine.lead}{" "}
       <a
         href={telHref(cell)}
         data-placement="city_top"
@@ -493,7 +485,7 @@ function CityPhoneLine() {
       >
         {cell}
       </a>
-      . You&apos;ll get me, not a call center.
+      {copy.phoneLine.tail}
     </p>
   );
 }
@@ -504,11 +496,11 @@ function TownHomeValueLine({ town }: { town: string }) {
   const article = /^[aeiou]/i.test(town) ? "an" : "a";
   return (
     <p className="mt-8 text-[15px] leading-[1.7] text-ink-soft/80">
-      Selling {article} {town} home before you buy?{" "}
-      <Link href="/home-value" className={HOME_VALUE_LINK}>
-        See what your home is worth
+      {fillSlots(copy.townHomeValue.lead, { article, town })}{" "}
+      <Link href={copy.townHomeValue.link.href} className={HOME_VALUE_LINK}>
+        {copy.townHomeValue.link.text}
       </Link>
-      .
+      {copy.townHomeValue.tail}
     </p>
   );
 }
@@ -516,11 +508,11 @@ function TownHomeValueLine({ town }: { town: string }) {
 function GuideHomeValueLine() {
   return (
     <p className="mt-4 text-[15px] leading-[1.7] text-ink-soft/80">
-      Want a straight number before you decide anything?{" "}
-      <Link href="/home-value" className={HOME_VALUE_LINK}>
-        Get my free home value
+      {copy.guideHomeValue.lead}{" "}
+      <Link href={copy.guideHomeValue.link.href} className={HOME_VALUE_LINK}>
+        {copy.guideHomeValue.link.text}
       </Link>
-      , personally prepared within 24 hours.
+      {copy.guideHomeValue.tail}
     </p>
   );
 }

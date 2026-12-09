@@ -37,19 +37,30 @@ const { default: sitemap } = await import("./sitemap");
 // content/ (T-207).
 const dateIn = (file: string) => async () => ((await import(file)) as { CONTENT_DATE: string }).CONTENT_DATE;
 const updatedIn = (file: string) => async () => ((await import(file)) as { default: { updated: string } }).default.updated;
+// A blog post's date is its `updated` in the post list (T-209).
+const postUpdatedIn = (file: string, slug: string) => async () =>
+  ((await import(file)) as { default: { posts: { slug: string; updated: string }[] } }).default.posts.find(
+    (p) => p.slug === slug,
+  )!.updated;
+// /reviews' copy and its reviews each carry a date, and the page changes when
+// either does, so its lastmod is the later of the two (T-213).
+const reviewsUpdated = async () => {
+  const [page, locked] = [await updatedIn("@content/pages/reviews")(), await updatedIn("@/content/locked/reviews")()];
+  return page > locked ? page : locked;
+};
 
 const CORE: [path: string, date: () => Promise<string>][] = [
   ["/", updatedIn("@content/pages/home")],
-  ["/buy", dateIn("./buy/content-date")],
+  ["/buy", updatedIn("@content/pages/buy")],
   ["/sell", updatedIn("@content/pages/sell")],
-  ["/home-value", dateIn("./home-value/content-date")],
-  ["/about", dateIn("./about/content-date")],
-  ["/reviews", dateIn("./reviews/content-date")],
-  ["/northwoods", dateIn("./northwoods/content-date")],
-  ["/privacy", dateIn("./privacy/content-date")],
-  ["/terms", dateIn("./terms/content-date")],
-  ["/fair-housing", dateIn("./fair-housing/content-date")],
-  ["/blog/cedarburg-market-nov-2026", dateIn("./blog/cedarburg-market-nov-2026/content-date")],
+  ["/home-value", updatedIn("@content/pages/home-value")],
+  ["/about", updatedIn("@content/pages/about")],
+  ["/reviews", reviewsUpdated],
+  ["/northwoods", updatedIn("@content/pages/northwoods")],
+  ["/privacy", updatedIn("@/content/locked/privacy")],
+  ["/terms", updatedIn("@/content/locked/terms")],
+  ["/fair-housing", updatedIn("@/content/locked/fair-housing")],
+  ["/blog/cedarburg-market-nov-2026", postUpdatedIn("@content/blog/posts", "cedarburg-market-nov-2026")],
   ["/newsletter/2026-12", dateIn("./newsletter/2026-12/content-date")],
 ];
 
@@ -164,10 +175,10 @@ describe("sitemap blog entries", () => {
   });
 
   test("/blog keeps its own content date when every post is older", async () => {
-    const { CONTENT_DATE } = await import("./blog/content-date");
+    const { default: blogIndex } = await import("@content/pages/blog-index");
     serve([post("old", "2000-01-01")]);
     try {
-      expect(entry(await sitemap(), BLOG_INDEX).lastModified).toBe(CONTENT_DATE);
+      expect(entry(await sitemap(), BLOG_INDEX).lastModified).toBe(blogIndex.updated);
     } finally {
       restore();
     }

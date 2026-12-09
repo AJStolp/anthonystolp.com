@@ -92,3 +92,15 @@ describe("content:check", () => {
     expect(problems).toContain("content/notes.md: not a content file; content/README.md says what lives where");
   });
 });
+
+describe("content:check on src/content/locked", () => {
+  test("the real locked folder passes, its README read by people and skipped by the check", async () => {
+    const problems = await checkContent({
+      contentDir: path.join(ROOT, "content"),
+      lockedDir: path.join(ROOT, "src/content/locked"),
+      schemaDir: SCHEMAS,
+      appDir: APP,
+    });
+    expect(problems).toEqual([]);
+  });
+});

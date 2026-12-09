@@ -1,8 +1,15 @@
 import { test, expect, type Page } from "@playwright/test";
 import { chrome, fillSlots, forms, home, seasonal, sections } from "./site-copy";
+import northwoods from "../../content/pages/northwoods";
+import searchTemplate from "../../content/templates/search";
 
 // v4 handoff (2026-11-20): every page reaches Anthony in one tap on a phone,
 // city pages show his number near the top, and each tap is counted.
+//
+// The words of /northwoods and the town page template are marketing's, in
+// content/ (T-213), so the expected words are read from there; what is held
+// here is where they sit and where each link goes.
+const PHONE_LINE = searchTemplate.phoneLine;
 
 const CELL_TEL = "tel:+12624837932";
 // The text's opening line is in content/site/chrome.ts (T-212).
@@ -97,8 +104,8 @@ test.describe("Phone line near the top of the city pages", () => {
     for (const kind of ["homes-for-sale", "home-value"]) {
       test(`${town}-${kind}`, async ({ page }) => {
         await page.goto(`/search/${town}-${kind}`);
-        const line = page.locator("p", { hasText: "Rather talk it through? Call or text me at" });
-        await expect(line).toHaveText("Rather talk it through? Call or text me at (262) 483-7932. You'll get me, not a call center.");
+        const line = page.locator("p", { hasText: PHONE_LINE.lead });
+        await expect(line).toHaveText(`${PHONE_LINE.lead} (262) 483-7932${PHONE_LINE.tail}`);
         await expect(line.getByRole("link")).toHaveAttribute("href", CELL_TEL);
         // Above the page's body copy, so it is near the main action.
         const lineY = (await line.boundingBox())!.y;
@@ -111,13 +118,13 @@ test.describe("Phone line near the top of the city pages", () => {
   test("is not on the seller guides", async ({ page }) => {
     await page.goto("/search/selling-an-inherited-house-wisconsin");
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    await expect(page.getByText("Rather talk it through?")).toHaveCount(0);
+    await expect(page.getByText(PHONE_LINE.lead)).toHaveCount(0);
   });
 
   test("a tap is counted with placement city_top", async ({ page }) => {
     const events = await watchContactEvents(page);
     await page.goto("/search/grafton-home-value");
-    await page.locator("p", { hasText: "Rather talk it through?" }).getByRole("link").click();
+    await page.locator("p", { hasText: PHONE_LINE.lead }).getByRole("link").click();
     await expect.poll(events).toEqual(["call_click:city_top:/search/grafton-home-value"]);
   });
 });
@@ -174,7 +181,7 @@ test.describe("Northwoods lists Jay and Anthony", () => {
   test("both cards, both in the footer, and the we wording", async ({ page }) => {
     await page.goto("/northwoods");
     const team = page.locator("#team");
-    await expect(team.getByRole("heading", { name: "Anthony and Jay." })).toBeVisible();
+    await expect(team.getByRole("heading", { name: northwoods.team.heading })).toBeVisible();
     await expect(team.getByRole("img", { name: "Jay Stolp" })).toHaveAttribute("src", "/images/northwoods/jay-headshot.png");
     await expect(team.getByRole("img", { name: "Anthony Stolp" })).toBeVisible();
     await expect(team.getByRole("link", { name: "(414) 807-2478" })).toHaveAttribute("href", JAY_TEL);
@@ -189,13 +196,14 @@ test.describe("Northwoods lists Jay and Anthony", () => {
     await expect(footer.getByRole("link", { name: `${fillSlots(chrome.footer.call.teamMember, { first: "Jay" })} (414) 807-2478` })).toHaveAttribute("href", JAY_TEL);
     await expect(footer.getByRole("link", { name: `${fillSlots(chrome.footer.call.teamMember, { first: "Anthony" })} (262) 483-7932` })).toHaveAttribute("href", CELL_TEL);
 
-    await expect(page.getByRole("link", { name: /Call or Text Us/ })).toBeVisible();
-    await expect(page.getByRole("link", { name: /Tell us about your land/ })).toBeVisible();
-    await expect(page.getByText(/Jay and Anthony both read every message/)).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Questions land owners ask us." })).toBeVisible();
-    await expect(page.getByText(/Send us the coordinates or the parcel number/)).toBeVisible();
-    await expect(page.getByText(/Tell us what you're after and we'll send listings/)).toBeVisible();
-    await expect(page).toHaveTitle("Marinette County Land and Cabins · Jay and Anthony Stolp");
+    await expect(page.getByRole("link", { name: northwoods.hero.call })).toBeVisible();
+    await expect(page.getByRole("link", { name: northwoods.land.cta })).toBeVisible();
+    await expect(page.getByText(northwoods.form.intro, { exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: northwoods.faq.heading })).toBeVisible();
+    for (const { a } of northwoods.faq.items.filter((f) => !f.a.includes("{"))) {
+      await expect(page.getByText(a, { exact: true })).toBeVisible();
+    }
+    await expect(page).toHaveTitle(northwoods.seo.title);
   });
 
   test("every call, text and email link goes to Jay or Anthony", async ({ page }) => {

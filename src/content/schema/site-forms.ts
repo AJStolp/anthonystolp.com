@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { Slotted } from "../slots";
+import { SlotText } from "../slots";
 import { Text } from "./shared";
 
 /** The content files this schema reads (`content:check` holds every file to exactly one). */
@@ -41,9 +41,9 @@ export const schema = z.strictObject({
     }),
   }),
   listingAlert: z.strictObject({
-    heading: Slotted("town"),
-    intro: Slotted("town"),
-    done: Slotted("town"),
+    heading: SlotText("town"),
+    intro: SlotText("town"),
+    done: SlotText("town"),
     town: Text,
     chooseTown: Text,
     firstName: Text,
@@ -54,7 +54,7 @@ export const schema = z.strictObject({
     beds: Text,
     anyBeds: Text,
     riverReport: Text,
-    submit: Slotted("town"),
+    submit: SlotText("town"),
     sending: Text,
     failed: Text,
   }),

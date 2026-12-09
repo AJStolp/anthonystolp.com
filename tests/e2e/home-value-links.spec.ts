@@ -1,13 +1,14 @@
 import { createClient } from "@supabase/supabase-js";
 import { expect, test, type APIRequestContext } from "@playwright/test";
 import home from "../../content/pages/home";
-import { CONTENT_DATE as BUY } from "../../src/app/buy/content-date";
-import { CONTENT_DATE as HOME_VALUE } from "../../src/app/home-value/content-date";
-import { CONTENT_DATE as ABOUT } from "../../src/app/about/content-date";
-import { CONTENT_DATE as NORTHWOODS } from "../../src/app/northwoods/content-date";
-import { CONTENT_DATE as PRIVACY } from "../../src/app/privacy/content-date";
-import { CONTENT_DATE as TERMS } from "../../src/app/terms/content-date";
-import { CONTENT_DATE as FAIR_HOUSING } from "../../src/app/fair-housing/content-date";
+import { about, asHtml, buy, homeValue } from "./copy/buy-home-value-about";
+import { escapeRegExp } from "./site-copy";
+import northwoods from "../../content/pages/northwoods";
+import searchTemplate from "../../content/templates/search";
+import { fillSlots } from "../../src/content/slots";
+import privacy from "../../src/content/locked/privacy";
+import terms from "../../src/content/locked/terms";
+import fairHousing from "../../src/content/locked/fair-housing";
 
 // T-092: the town pages, the four seller guides and /buy each carry one
 // sentence in their copy that links to /home-value, and the sitemap gives the
@@ -21,14 +22,19 @@ import { CONTENT_DATE as FAIR_HOUSING } from "../../src/app/fair-housing/content
 const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:3000";
 const isLocal = /^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(baseURL);
 
+// The town page template's words are marketing's, in content/templates/search.ts
+// (T-213), so each sentence is built from there. Which article goes before
+// which town is the code's grammar, so it is written out here.
+const T = searchTemplate;
+const townSentence = (article: string, town: string) => fillSlots(T.townHomeValue.lead, { article, town });
 const TOWNS: [slug: string, sentence: string][] = [
-  ["cedarburg", "Selling a Cedarburg home before you buy?"],
-  ["mequon", "Selling a Mequon home before you buy?"],
-  ["thiensville", "Selling a Thiensville home before you buy?"],
-  ["grafton", "Selling a Grafton home before you buy?"],
-  ["port-washington", "Selling a Port Washington home before you buy?"],
-  ["saukville", "Selling a Saukville home before you buy?"],
-  ["ozaukee-county", "Selling an Ozaukee County home before you buy?"],
+  ["cedarburg", townSentence("a", "Cedarburg")],
+  ["mequon", townSentence("a", "Mequon")],
+  ["thiensville", townSentence("a", "Thiensville")],
+  ["grafton", townSentence("a", "Grafton")],
+  ["port-washington", townSentence("a", "Port Washington")],
+  ["saukville", townSentence("a", "Saukville")],
+  ["ozaukee-county", townSentence("an", "Ozaukee County")],
 ];
 const GUIDES = [
   "/search/selling-a-house-during-divorce-wisconsin",
@@ -37,11 +43,18 @@ const GUIDES = [
   "/search/downsizing-in-wisconsin",
 ];
 
-const TOWN_LINK = '<a class="[^"]*" href="/home-value">See what your home is worth</a>.';
-const GUIDE =
-  'Want a straight number before you decide anything\\? <a class="[^"]*" href="/home-value">Get my free home value</a>, personally prepared within 24 hours.';
-const BUY_LINE =
-  'Need to sell first\\? <a class="[^"]*" href="/home-value">Find out what your home is worth</a>.';
+const linkLine = (line: { lead: string; link: { text: string; href: string }; tail: string }) =>
+  `${escapeRegExp(line.lead)} <a class="[^"]*" href="${escapeRegExp(line.link.href)}">${escapeRegExp(line.link.text)}</a>${escapeRegExp(line.tail)}`;
+
+const TOWN_LINK = `<a class="[^"]*" href="${escapeRegExp(T.townHomeValue.link.href)}">${escapeRegExp(T.townHomeValue.link.text)}</a>${escapeRegExp(T.townHomeValue.tail)}`;
+const GUIDE = linkLine(T.guideHomeValue);
+// The town FAQ heading's own words, after the town's name.
+const QUESTIONS = fillSlots(T.faq.heading, { geo: "" }).trim();
+// /buy's words are in content/pages/buy.ts (T-211); its link must still go
+// to /home-value.
+const BUY_LINE = `${escapeRegExp(asHtml(buy.sellFirst.lead))} <a class="[^"]*" href="/home-value">${escapeRegExp(
+  asHtml(buy.sellFirst.link.text),
+)}</a>${escapeRegExp(asHtml(buy.sellFirst.tail))}`;
 
 async function copy(request: APIRequestContext, path: string): Promise<string> {
   const res = await request.get(path, { maxRedirects: 0 });
@@ -54,8 +67,10 @@ async function copy(request: APIRequestContext, path: string): Promise<string> {
 const count = (html: string, pattern: string) =>
   (html.match(new RegExp(pattern, "g")) ?? []).length;
 
-const townLine = (sentence: string) => `${sentence.replace("?", "\\?")} ${TOWN_LINK}`;
-const ANY_TOWN_LINE = `Selling an? [A-Z][A-Za-z ]+ home before you buy\\? ${TOWN_LINK}`;
+const townLine = (sentence: string) => `${escapeRegExp(sentence)} ${TOWN_LINK}`;
+const ANY_TOWN_LINE = `${escapeRegExp(T.townHomeValue.lead)
+  .replace(escapeRegExp("{article}"), "an?")
+  .replace(escapeRegExp("{town}"), "[A-Z][A-Za-z ]+")} ${TOWN_LINK}`;
 
 test.describe("The home value sentence, in the server HTML", () => {
   for (const [town, sentence] of TOWNS) {
@@ -69,7 +84,7 @@ test.describe("The home value sentence, in the server HTML", () => {
       // It follows the listing alert card, and the FAQ follows it.
       const at = html.search(new RegExp(townLine(sentence)));
       expect(html.indexOf('id="alerts"')).toBeLessThan(at);
-      expect(html.indexOf("questions, answered")).toBeGreaterThan(at);
+      expect(html.indexOf(QUESTIONS)).toBeGreaterThan(at);
     });
 
     test(`/search/${town}-home-value has neither sentence`, async ({ request }) => {
@@ -94,7 +109,8 @@ test.describe("The home value sentence, in the server HTML", () => {
       expect(h2s.filter((m) => m.index! < at).length).toBeLessThanOrEqual(1);
       const next = h2s.find((m) => m.index! > at)?.[1];
       expect(next, "a body section follows").toBeDefined();
-      expect(next).not.toMatch(/Common questions|market snapshot/);
+      expect(next).not.toContain(T.faq.guideHeading);
+      expect(next).not.toContain(fillSlots(T.snapshot.heading, { area: "" }).trim());
     });
   }
 
@@ -104,15 +120,18 @@ test.describe("The home value sentence, in the server HTML", () => {
     const html = await copy(request, "/buy");
     expect(count(html, BUY_LINE)).toBe(1);
     const at = html.search(new RegExp(BUY_LINE));
-    expect(html.indexOf("Buyer questions, answered")).toBeLessThan(at);
+    expect(html.indexOf(asHtml(buy.faq.heading))).toBeGreaterThan(-1);
+    expect(html.indexOf(asHtml(buy.faq.heading))).toBeLessThan(at);
     expect(html.indexOf("<footer")).toBeGreaterThan(at);
   });
 
-  test("/about's Ask for my home value button points at /home-value", async ({
+  test("/about's home value button points at /home-value", async ({
     request,
   }) => {
     const html = await copy(request, "/about");
-    expect(html).toMatch(/<a [^>]*href="\/home-value"[^>]*><span>Ask for my home value<\/span>/);
+    expect(html).toMatch(
+      new RegExp(`<a [^>]*href="/home-value"[^>]*><span>${escapeRegExp(asHtml(about.buttons.homeValue.text))}</span>`),
+    );
   });
 });
 
@@ -123,10 +142,10 @@ test.describe("The home value sentence, on fixture pages", () => {
     request,
   }) => {
     const html = await copy(request, "/search/e2e-fixture-city");
-    const at = html.search(new RegExp(townLine("Selling a Cedarburg home before you buy?")));
+    const at = html.search(new RegExp(townLine(townSentence("a", "Cedarburg"))));
     expect(at).toBeGreaterThan(-1);
     expect(html.indexOf('id="alerts"')).toBeLessThan(at);
-    expect(html.indexOf("Cedarburg questions, answered")).toBeGreaterThan(at);
+    expect(html.indexOf(fillSlots(T.faq.heading, { geo: "Cedarburg" }))).toBeGreaterThan(at);
     expect(count(html, GUIDE)).toBe(0);
   });
 
@@ -145,13 +164,13 @@ test.describe("The home value sentence, on fixture pages", () => {
 test.describe("Sitemap lastmod", () => {
   const CORE: [path: string, date: string][] = [
     ["/", home.updated],
-    ["/buy", BUY],
-    ["/home-value", HOME_VALUE],
-    ["/about", ABOUT],
-    ["/northwoods", NORTHWOODS],
-    ["/privacy", PRIVACY],
-    ["/terms", TERMS],
-    ["/fair-housing", FAIR_HOUSING],
+    ["/buy", buy.updated],
+    ["/home-value", homeValue.updated],
+    ["/about", about.updated],
+    ["/northwoods", northwoods.updated],
+    ["/privacy", privacy.updated],
+    ["/terms", terms.updated],
+    ["/fair-housing", fairHousing.updated],
   ];
 
   async function entries(request: APIRequestContext) {
