@@ -13,13 +13,6 @@
       "path": "src/app/search/[slug]/page.tsx",
       "ticket": "T-124",
       "reason": "Deliberate: the call writes a JSON-LD script tag. Its data comes from niche_pages, which only an admin can edit, and JSON.stringify plus escaping < as \\u003c means the content cannot close the script tag early."
-    },
-    {
-      "tool": "zizmor",
-      "rule": "dangerous-triggers",
-      "path": ".github/workflows/content-guard.yml",
-      "ticket": "anthonystolp:T-208",
-      "reason": "pull_request_target is the design: the base branch's copy of the guard decides, so a PR that edits the guard cannot change its own verdict. Void unless all five guardrails hold. (1) Checkout is the base sha only (github.event.pull_request.base.sha) with persist-credentials false; no PR head ref or sha anywhere. (2) Permissions are read-only: contents read and pull-requests read, no write permission. (3) No repository secrets passed to PR code; the only credential is the workflow's read-only GITHUB_TOKEN, given to the guard as an env var. (4) No install, no build, and nothing from the PR runs: the guard reads the changed-file list and blobs through the API as data, PR-controlled text is never put in a run line, and actions are pinned by commit SHA. (5) The repo's tests fail if a head checkout appears."
     }
   ]
 }
