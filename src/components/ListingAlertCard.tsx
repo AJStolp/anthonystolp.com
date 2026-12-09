@@ -9,6 +9,15 @@ import { BEDS, PRICE_RANGES } from "@/lib/listing-leads";
 import { track } from "@/lib/track";
 import { FIELD_TONES, Select } from "@/components/Field";
 import { Honeypot } from "@/components/Honeypot";
+import raw from "@content/site/forms";
+import { load } from "@/content/load";
+import { schema as formsSchema } from "@/content/schema/site-forms";
+import { fillSlots } from "@/content/slots";
+
+// The card's words are in content/site/forms.ts (T-212), read here rather than
+// passed in, because /buy and the town pages render the card with only a town.
+// What a field says when it is filled in wrong stays below.
+const copy = load(formsSchema, raw, "site/forms.ts").listingAlert;
 
 const schema = z.object({
   firstName: z.string().trim().min(1, "First name is required").max(60),
@@ -132,7 +141,7 @@ export function ListingAlertCard({
       });
       if (!res.ok) {
         const data = (await res.json().catch(() => ({}))) as { error?: string };
-        throw new Error(data.error ?? "Something went wrong. Try again?");
+        throw new Error(data.error ?? copy.failed);
       }
       const data = (await res.json().catch(() => ({}))) as { accepted?: boolean };
       // The honeypot answers 200 too, so only a real sign up is a conversion.
@@ -150,7 +159,7 @@ export function ListingAlertCard({
       setSignedUpTown(chosenTown);
       setDone(true);
     } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : "Something went wrong. Try again?");
+      setSubmitError(err instanceof Error ? err.message : copy.failed);
     }
   };
 
@@ -164,26 +173,26 @@ export function ListingAlertCard({
         id={headingId}
         className="font-display text-2xl font-semibold tracking-[-0.01em] text-ink"
       >
-        {`Get new ${town} listings first`}
+        {fillSlots(copy.heading, { town })}
       </h2>
       <div role="status" aria-live="polite">
         {done ? (
           <p className="mt-4 max-w-xl text-[15px] leading-[1.7] text-ink-soft">
-            {`You're set. I'll set up your ${signedUpTown} alert myself and you'll see the first matches soon. Questions? Call or text me at (262) 483-7932.`}
+            {fillSlots(copy.done, { town: signedUpTown })}
           </p>
         ) : null}
       </div>
       {done ? null : (
         <>
           <p className="mt-4 max-w-xl text-[15px] leading-[1.7] text-ink-soft/80">
-            {`Tell me what you're after and I'll send new ${town} listings that fit as soon as they hit the MLS. No spam, unsubscribe any time.`}
+            {fillSlots(copy.intro, { town })}
           </p>
           <form onSubmit={handleSubmit(onSubmit)} noValidate className="mt-6 space-y-6">
             <Honeypot value={honeypot} onChange={setHoneypot} />
             {towns ? (
               <div>
                 <label htmlFor={townId} className={`${labelClass} mb-2`}>
-                  Town
+                  {copy.town}
                 </label>
                 <Select
                   tone="light"
@@ -194,7 +203,7 @@ export function ListingAlertCard({
                   {...register("town")}
                   className={fieldLook}
                 >
-                  <option value="">Choose a town</option>
+                  <option value="">{copy.chooseTown}</option>
                   {towns.map((t) => (
                     <option key={t} value={t}>
                       {t}
@@ -211,7 +220,7 @@ export function ListingAlertCard({
             <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
               <div>
                 <label htmlFor={firstId} className={labelClass}>
-                  First name
+                  {copy.firstName}
                 </label>
                 <input
                   id={firstId}
@@ -231,7 +240,7 @@ export function ListingAlertCard({
               </div>
               <div>
                 <label htmlFor={lastId} className={labelClass}>
-                  Last name
+                  {copy.lastName}
                 </label>
                 <input
                   id={lastId}
@@ -252,7 +261,7 @@ export function ListingAlertCard({
             </div>
             <div>
               <label htmlFor={emailId} className={labelClass}>
-                Email
+                {copy.email}
               </label>
               <input
                 id={emailId}
@@ -274,7 +283,7 @@ export function ListingAlertCard({
             <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
               <div>
                 <label htmlFor={priceId} className={`${labelClass} mb-2`}>
-                  Price range (optional)
+                  {copy.price}
                 </label>
                 <Select
                   tone="light"
@@ -282,7 +291,7 @@ export function ListingAlertCard({
                   {...register("priceRange")}
                   className={fieldLook}
                 >
-                  <option value="">Any price</option>
+                  <option value="">{copy.anyPrice}</option>
                   {PRICE_RANGES.map((p) => (
                     <option key={p.value} value={p.value}>
                       {p.label}
@@ -292,10 +301,10 @@ export function ListingAlertCard({
               </div>
               <div>
                 <label htmlFor={bedsId} className={`${labelClass} mb-2`}>
-                  Beds (optional)
+                  {copy.beds}
                 </label>
                 <Select tone="light" id={bedsId} {...register("beds")} className={fieldLook}>
-                  <option value="">Any</option>
+                  <option value="">{copy.anyBeds}</option>
                   {BEDS.map((b) => (
                     <option key={b.value} value={b.value}>
                       {b.label}
@@ -347,7 +356,7 @@ export function ListingAlertCard({
                   {...register("riverReport")}
                   className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-ink"
                 />
-                <span>Also send me The River Report, Anthony&apos;s monthly market email.</span>
+                <span>{copy.riverReport}</span>
               </label>
             </div>
             <div>
@@ -357,7 +366,7 @@ export function ListingAlertCard({
                 aria-describedby={submitError ? formErrorId : undefined}
                 className="inline-flex min-h-11 items-center justify-center border border-ink bg-ink px-8 py-4 text-[12px] uppercase tracking-[0.28em] text-white transition-all hover:bg-transparent hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/60 focus-visible:ring-offset-2 focus-visible:ring-offset-white disabled:opacity-50"
               >
-                {isSubmitting ? "Sending…" : `Get ${town} listings`}
+                {isSubmitting ? copy.sending : fillSlots(copy.submit, { town })}
               </button>
               {submitError ? (
                 <p id={formErrorId} role="alert" className="mt-3 text-[12px] text-accent">

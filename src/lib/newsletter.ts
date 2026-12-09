@@ -1,6 +1,8 @@
 // The River Report: the one monthly email from the site (T-113). Shared by
-// the signup component, the confirm and welcome emails, the compliance footer
-// and the unsubscribe pages, so the name is written once.
+// the confirm and welcome emails, the compliance footer and the pages
+// /api/unsubscribe and /api/newsletter/confirm answer with, so the name is
+// written once in code. The site's pages and the issue emails write it in
+// their copy, in content/newsletter/ (T-210).
 
 export const NEWSLETTER_NAME = "The River Report";
 

@@ -1,3 +1,11 @@
+import raw from "@content/site/sections";
+import { load } from "@/content/load";
+import { schema } from "@/content/schema/site-sections";
+import { fillSlots } from "@/content/slots";
+
+// Its words are in content/site/sections.ts (T-212).
+const copy = load(schema, raw, "site/sections.ts").alertsLine;
+
 // The one small line under a listings link, offering the alert sign up the
 // email gate used to ask for (T-088). `href` is the page's own alerts card,
 // "#alerts", unless the card lives on another page.
@@ -12,11 +20,9 @@ export function GetAlertsLine({
 }) {
   return (
     <p className={className}>
-      {town
-        ? `Want new ${town} listings sent to you first?`
-        : "Want new listings sent to you first?"}{" "}
+      {town ? fillSlots(copy.askTown, { town }) : copy.ask}{" "}
       <a href={href} className="underline underline-offset-4">
-        Get alerts
+        {copy.link}
       </a>
     </p>
   );

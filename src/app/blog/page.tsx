@@ -1,28 +1,31 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import raw from "@content/pages/blog-index";
+import { load } from "@/content/load";
+import { Runs } from "@/content/runs";
+import { schema } from "@/content/schema/blog-index";
 import { NewsletterSignup } from "@/components/NewsletterSignup";
 import { getAgentProfile } from "@/lib/agent-profile";
-import { BLOG_POSTS, blogPostPath, formatPostDate } from "@/lib/blog-posts";
+import { BLOG_POSTS, blogPostPath, formatPostDate, withPhoneLinks } from "@/lib/blog-posts";
 import { AGENT_ID, SITE_URL } from "@/lib/json-ld";
 import { OG_IMAGES } from "@/lib/og";
-import { telHref } from "@/lib/phone";
 import { PublicShell } from "@/components/PublicShell";
+
+// The words around the list are in content/pages/blog-index.ts, and each
+// post's card in content/blog/posts.ts (T-209).
+const copy = load(schema, raw, "pages/blog-index.ts");
 
 const PATH = "/blog";
 const PAGE_URL = `${SITE_URL}${PATH}`;
-// The layout appends " · Anthony Stolp".
-const TITLE = "Cedarburg and Ozaukee Real Estate Blog";
-const HEADING = "Cedarburg and Ozaukee County Real Estate Blog";
-const DESCRIPTION =
-  "Local market updates and practical buying and selling guides for Cedarburg, Ozaukee County and nearby Washington County, WI, from Anthony Stolp.";
 
 export const metadata: Metadata = {
-  title: TITLE,
-  description: DESCRIPTION,
+  // The layout appends " · Anthony Stolp".
+  title: copy.seo.title,
+  description: copy.seo.description,
   alternates: { canonical: PATH },
   openGraph: {
-    title: TITLE,
-    description: DESCRIPTION,
+    title: copy.seo.title,
+    description: copy.seo.description,
     type: "website",
     url: PATH,
     images: OG_IMAGES,
@@ -39,8 +42,8 @@ const jsonLd = {
       "@type": "Blog",
       "@id": `${PAGE_URL}#blog`,
       url: PAGE_URL,
-      name: HEADING,
-      description: DESCRIPTION,
+      name: copy.h1,
+      description: copy.seo.description,
       author: agentRef,
       publisher: agentRef,
       blogPost: BLOG_POSTS.map((p) => ({
@@ -56,7 +59,7 @@ const jsonLd = {
       "@id": `${PAGE_URL}#breadcrumb`,
       itemListElement: [
         { "@type": "ListItem", position: 1, name: "Home", item: SITE_URL },
-        { "@type": "ListItem", position: 2, name: "Blog", item: PAGE_URL },
+        { "@type": "ListItem", position: 2, name: copy.breadcrumb, item: PAGE_URL },
       ],
     },
   ],
@@ -78,25 +81,16 @@ export default function BlogIndexPage() {
       />
       <div className="mx-auto max-w-2xl px-6 pt-32 pb-24 md:pt-44">
         <h1 className="font-display text-[clamp(2.25rem,5.5vw,4rem)] font-semibold leading-[1.04] tracking-[-0.02em] text-ink">
-          {HEADING}
+          {copy.h1}
         </h1>
 
         <div className="mt-10 space-y-5 text-[15px] leading-[1.75] text-ink-soft md:text-[16px]">
-          <p>
-            Straight talk on the local market. I post monthly market updates
-            and simple guides for buyers and sellers in Cedarburg, Mequon,
-            Grafton, Port Washington, Saukville, Thiensville, and nearby
-            Washington County towns like West Bend, Hartford, and Germantown.
-          </p>
-          <p>
-            Every number comes from local sources like Metro MLS and the
-            Wisconsin REALTORS Association, and I explain what it actually
-            means for you, whether you&apos;re thinking about selling this
-            spring or just watching prices.
-          </p>
+          {copy.intro.map((p, i) => (
+            <p key={i}>{p}</p>
+          ))}
         </div>
 
-        <h2 className={h2}>Latest posts</h2>
+        <h2 className={h2}>{copy.latest}</h2>
         <ul className="mt-6 space-y-6">
           {BLOG_POSTS.map((p) => (
             <li key={p.slug}>
@@ -121,18 +115,9 @@ export default function BlogIndexPage() {
           <NewsletterSignup variant="card" placement="blog" cell={cell} streetCta />
         </div>
 
-        <h2 className={h2}>Have a question about your home or your town?</h2>
+        <h2 className={h2}>{copy.question.heading}</h2>
         <p className="mt-5 text-[15px] leading-[1.75] text-ink-soft md:text-[16px]">
-          Call or text me at{" "}
-          <a href={telHref(cell)} className={link}>
-            {cell}
-          </a>
-          , or{" "}
-          <Link href="/home-value" className={link}>
-            get a free home value estimate
-          </Link>
-          . I&apos;m a local agent with ExSell Experts | Epique Realty, backed
-          by a strong team when you need it.
+          <Runs runs={withPhoneLinks(copy.question.body)} linkClassName={link} />
         </p>
       </div>
     </PublicShell>

@@ -61,7 +61,8 @@ const { default: SellPage } = await import("@/app/sell/page");
 
 // Copied from https://www.realsatisfied.com/real-estate-agent/anthony-stolp on
 // 2026-12-01 and written out, not imported, so a word changed in
-// src/lib/reviews.ts cannot also change what is expected.
+// src/content/locked/reviews.ts cannot also change what is expected. Reviews
+// are the client's words, never copy, so this file holds them byte for byte.
 const PROFILE = "https://www.realsatisfied.com/real-estate-agent/anthony-stolp";
 const FIRST =
   "Tony was professional, courteous, and extremely knowledgeable throughout the entire process. He was always responsive, returned phone calls in a timely manner, and kept me well informed every step of the way. His communication was excellent, and I always felt that I was in good hands.";

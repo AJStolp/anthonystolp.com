@@ -12,12 +12,20 @@ import { getRecentResults } from "@/lib/properties";
 import { getAgentProfile } from "@/lib/agent-profile";
 import { agentJsonLd, brokerageJsonLd } from "@/lib/json-ld";
 import { seasonalLine } from "@/lib/seasonal";
+import raw from "@content/pages/home";
+import { load } from "@/content/load";
+import { schema } from "@/content/schema/home";
 
 // The hero card reads properties from Supabase, so the home page is ISR rather
 // than fully static: a status flip in /admin shows up within the window.
 export const revalidate = 300;
 
 const SITE_URL = "https://anthonystolp.com";
+
+// Every word on this page is in content/pages/home.ts (T-212), and the
+// sections read theirs from it through their props. The newsletter card is
+// the newsletter's and the contact form is content/site/forms.ts.
+const copy = load(schema, raw, "pages/home.ts");
 
 const jsonLd = {
   "@context": "https://schema.org",
@@ -28,9 +36,8 @@ const jsonLd = {
       "@type": "WebSite",
       "@id": `${SITE_URL}/#website`,
       url: SITE_URL,
-      name: "Anthony Stolp",
-      description:
-        "Honest guidance for buyers and sellers across southeast Wisconsin.",
+      name: copy.website.name,
+      description: copy.website.description,
       publisher: { "@id": `${SITE_URL}/#agent` },
       inLanguage: "en-US",
     },
@@ -54,13 +61,14 @@ export default async function Home() {
         featured={featured ?? null}
         cell={getAgentProfile().mobilePhone}
         seasonal={seasonalLine()}
+        copy={copy.hero}
       />
-      <HomesForSale />
-      <TrustStrip />
-      <Reviews />
-      <RecentResults results={rest} />
-      <Approach />
-      <Communities />
+      <HomesForSale copy={copy.homes} />
+      <TrustStrip copy={copy.trust} />
+      <Reviews copy={copy.reviews} />
+      <RecentResults results={rest} copy={copy.recent} />
+      <Approach copy={copy.approach} />
+      <Communities copy={copy.communities} />
       <div className="w-full bg-white py-24 md:py-32">
         <div className="mx-auto max-w-3xl px-6 md:px-12">
           <NewsletterSignup

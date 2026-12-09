@@ -7,58 +7,62 @@ import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { FALLBACK_SEARCH, listingSearchUrl } from "@/lib/listing-search";
 import { track } from "@/lib/track";
+import type { HomeCopy } from "@/content/schema/home";
 
-const services: {
+type Copy = HomeCopy["approach"];
+
+type Service = {
   n: string;
+  key: "buy" | "sell" | "search";
   word: string;
   short: string;
   points: string[];
   cta: string;
   image: string;
   href: string;
-}[] = [
-  {
-    n: "01",
-    word: "Buy",
-    short: "Buy without overpaying.",
-    points: [
-      "Inspection coordination",
-      "Appraisal and financing timeline",
-      "Offer strategy and negotiation",
-    ],
-    cta: "How I help buyers",
-    image: "/images/services/buy.webp",
-    href: "/buy",
-  },
-  {
-    n: "02",
-    word: "Sell",
-    short: "Sell on your terms.",
-    points: [
-      "Pricing built on local comps",
-      "Staging and prep guidance",
-      "Photography that sells",
-    ],
-    cta: "Get my home value",
-    image: "/images/services/home.webp",
-    href: "/home-value",
-  },
-  {
-    n: "03",
-    word: "Search",
-    short: "Find the one that fits.",
-    points: [
-      "New listings sent to you as they hit the MLS",
-      "Set up by town, price, and beds",
-      "My honest notes on the ones worth seeing",
-    ],
-    cta: "Browse listings",
-    image: "/images/services/aerial.webp",
-    href: listingSearchUrl(FALLBACK_SEARCH, "hero"),
-  },
-];
+};
 
-export function Approach() {
+// The three cards' words are in content/pages/home.ts (T-212). Their order,
+// photos and the listings search link are the code's.
+function services(copy: Copy): Service[] {
+  const { buy, sell, search } = copy;
+  return [
+    {
+      n: "01",
+      key: "buy",
+      word: buy.word,
+      short: buy.short,
+      points: buy.points,
+      cta: buy.link.text,
+      image: "/images/services/buy.webp",
+      href: buy.link.href,
+    },
+    {
+      n: "02",
+      key: "sell",
+      word: sell.word,
+      short: sell.short,
+      points: sell.points,
+      cta: sell.link.text,
+      image: "/images/services/home.webp",
+      href: sell.link.href,
+    },
+    {
+      n: "03",
+      key: "search",
+      word: search.word,
+      short: search.short,
+      points: search.points,
+      cta: search.cta,
+      image: "/images/services/aerial.webp",
+      href: listingSearchUrl(FALLBACK_SEARCH, "hero"),
+    },
+  ];
+}
+
+// Its words are passed in by the page, so this client component does not carry
+// its own copy of the content file.
+export function Approach({ copy }: { copy: Copy }) {
   const sectionRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
@@ -97,24 +101,24 @@ export function Approach() {
     >
       <div className="mx-auto max-w-6xl px-6 py-16 md:px-12 md:py-20">
         <p className="text-[10px] font-medium uppercase tracking-[0.32em] text-ink-soft/70">
-          How I work
+          {copy.eyebrow}
         </p>
         <h2
           id="approach-heading"
           className="mt-3 max-w-xl font-display text-[clamp(1.75rem,3vw,2.5rem)] font-semibold leading-[1.15] tracking-[-0.02em]"
         >
-          Three ways to start.
+          {copy.heading}
         </h2>
 
         <div className="mt-10 grid grid-cols-1 gap-6 md:mt-12 md:grid-cols-3 md:gap-8">
-          {services.map((s) => {
+          {services(copy).map((s) => {
             // The listings search opens in the same tab, with no gate, and the
             // click is recorded without stopping it (T-088).
-            const isSearch = s.word === "Search";
+            const isSearch = s.key === "search";
             const isExternal = s.href.startsWith("http");
             return (
               <a
-                key={s.word}
+                key={s.key}
                 href={s.href}
                 target={isExternal && !isSearch ? "_blank" : undefined}
                 rel={isExternal && !isSearch ? "noopener noreferrer" : undefined}

@@ -17,6 +17,23 @@ import preview from "../../.storybook/preview";
 import { FAILED_MESSAGE, leadPosts } from "../../src/storybook/site-api";
 import { CELL, SOLD_LISTING, VISITOR } from "../../src/storybook/fixtures";
 import { REQUIRED_STORIES } from "../../src/storybook/required-stories";
+import chromeRaw from "../../content/site/chrome";
+import formsRaw from "../../content/site/forms";
+import homeRaw from "../../content/pages/home";
+import homeValueRaw from "../../content/pages/home-value";
+import rawSignup from "../../content/newsletter/signup";
+import { load } from "../../src/content/load";
+import { fillSlots } from "../../src/content/slots";
+import { schema as chromeSchema } from "../../src/content/schema/site-chrome";
+import { schema as formsSchema } from "../../src/content/schema/site-forms";
+import { schema as homeSchema } from "../../src/content/schema/home";
+import { schema as homeValueSchema } from "../../src/content/schema/home-value";
+import { schema as signupSchema } from "../../src/content/schema/newsletter-signup";
+// The words these stories show are marketing's, in content/ (T-212), so each
+// check reads its expected words from there: a copy change must not fail it.
+const chrome = load(chromeSchema, chromeRaw, "site/chrome.ts");
+const forms = load(formsSchema, formsRaw, "site/forms.ts");
+const hero = load(homeSchema, homeRaw, "pages/home.ts").hero;
 // src/components/Field.test.tsx replaces next/navigation's useSearchParams with
 // one that always returns an empty query, and Bun keeps a module mock for the
 // rest of the run. HomeValueFunnel's AddressPrefilled story needs the real one,
@@ -34,6 +51,10 @@ const newsletterStories = await import("../../src/components/NewsletterSignup.st
 const signInStories = await import("../../src/components/PropertySignInForm.stories");
 const publicShellStories = await import("../../src/components/PublicShell.stories");
 const saveHomeStories = await import("../../src/components/SaveHomeForm.stories");
+
+// The River Report signup's words are marketing's, in content/newsletter/signup.ts
+// (T-210), so its checks read them from there.
+const signup = load(signupSchema, rawSignup, "newsletter/signup.ts");
 
 // T-154. Every story is run the way Storybook runs it: the project's preview
 // (its fetch stub included), the story's args and decorators, its beforeEach,
@@ -80,6 +101,10 @@ function noLead() {
   expect(leadPosts()).toHaveLength(0);
 }
 
+// The home value form's words are marketing's, in content/pages/home-value.ts
+// (T-211), so its checks find fields and buttons by them.
+const homeValueForm = load(homeValueSchema, homeValueRaw, "pages/home-value.ts").form;
+
 const SUITES: Suite[] = [
   {
     title: navStories.default.title,
@@ -87,7 +112,7 @@ const SUITES: Suite[] = [
     checks: {
       Default: (el) => {
         expect(el.querySelector("header")!.className).not.toContain("backdrop-blur-md");
-        expect(q(el).getByRole("button", { name: "Open menu" }).getAttribute("aria-expanded")).toBe("false");
+        expect(q(el).getByRole("button", { name: chrome.nav.openMenu }).getAttribute("aria-expanded")).toBe("false");
       },
       Scrolled: (el) => {
         const header = el.querySelector("header")!;
@@ -95,11 +120,11 @@ const SUITES: Suite[] = [
         expect(header.className).not.toContain("-translate-y-full");
       },
       MobileClosed: (el) => {
-        expect(q(el).getByRole("button", { name: "Open menu" }).getAttribute("aria-expanded")).toBe("false");
+        expect(q(el).getByRole("button", { name: chrome.nav.openMenu }).getAttribute("aria-expanded")).toBe("false");
         expect(el.querySelector("#mobile-nav")!.hasAttribute("hidden")).toBe(true);
       },
       MobileOpen: (el) => {
-        expect(q(el).getByRole("button", { name: "Close menu" }).getAttribute("aria-expanded")).toBe("true");
+        expect(q(el).getByRole("button", { name: chrome.nav.closeMenu }).getAttribute("aria-expanded")).toBe("true");
         expect(el.querySelector("#mobile-nav")!.hasAttribute("hidden")).toBe(false);
         expect(doc().activeElement?.textContent).toBe("Buy");
       },
@@ -110,8 +135,8 @@ const SUITES: Suite[] = [
     stories: composeStories(leadFormStories),
     checks: {
       Default: (el) => {
-        expect((q(el).getByLabelText("I'm looking to") as HTMLSelectElement).value).toBe("buy");
-        expect(q(el).getByRole("button", { name: "Send" })).toBeTruthy();
+        expect((q(el).getByLabelText(forms.contact.intent) as HTMLSelectElement).value).toBe("buy");
+        expect(q(el).getByRole("button", { name: forms.contact.send })).toBeTruthy();
         noLead();
       },
       ValidationErrors: (el) => {
@@ -121,25 +146,25 @@ const SUITES: Suite[] = [
         noLead();
       },
       Submitting: (el) => {
-        const button = q(el).getByRole("button", { name: "Sending…" }) as HTMLButtonElement;
+        const button = q(el).getByRole("button", { name: forms.contact.sending }) as HTMLButtonElement;
         expect(button.disabled).toBe(true);
         expect(onlyLead()).toMatchObject({ email: VISITOR.email, source: "contact-form", termsConsent: true });
       },
       Success: (el) => {
-        expect(q(el).getByRole("status").textContent).toContain("Got it.");
+        expect(q(el).getByRole("status").textContent).toContain(forms.contact.sent.heading);
         expect(markup(el.querySelector("form"))).toBeNull();
         expect(onlyLead()).toMatchObject({ name: VISITOR.name, email: VISITOR.email });
       },
       SubmitFailed: (el) => {
         expect(q(el).getByRole("alert").textContent).toBe(FAILED_MESSAGE);
-        expect((q(el).getByLabelText("Email") as HTMLInputElement).value).toBe(VISITOR.email);
+        expect((q(el).getByLabelText(forms.contact.emailLabel) as HTMLInputElement).value).toBe(VISITOR.email);
         expect(onlyLead()).toMatchObject({ email: VISITOR.email });
       },
       IntentPrefill: (el) => {
-        expect((q(el).getByLabelText("I'm looking to") as HTMLSelectElement).value).toBe("sell");
+        expect((q(el).getByLabelText(forms.contact.intent) as HTMLSelectElement).value).toBe("sell");
       },
       AddressPrefill: (el) => {
-        expect((q(el).getByLabelText("Anything else?") as HTMLTextAreaElement).value).toBe(
+        expect((q(el).getByLabelText(forms.contact.message) as HTMLTextAreaElement).value).toBe(
           `Home value request for: ${VISITOR.address}`,
         );
       },
@@ -150,35 +175,32 @@ const SUITES: Suite[] = [
     stories: composeStories(newsletterStories),
     checks: {
       Card: (el) => {
-        expect(q(el).getByRole("heading", { name: "The River Report" })).toBeTruthy();
-        const zip = q(el).getByLabelText("Your zip (optional)") as HTMLSelectElement;
+        expect(q(el).getByRole("heading", { name: signup.card.heading })).toBeTruthy();
+        const zip = q(el).getByLabelText(signup.card.zip) as HTMLSelectElement;
         expect([...zip.options].map((o) => [o.value, o.textContent])).toEqual([
-          ["", "Pick a zip for your local numbers"],
+          ["", signup.card.zipPlaceholder],
           ["53012", "Cedarburg (53012)"],
           ["53024", "Grafton (53024)"],
         ]);
-        expect(q(el).getByLabelText("First name (optional)")).toBeTruthy();
-        expect(el.textContent).toContain(
-          "Pick Cedarburg (53012) or Grafton (53024) for a quick monthly read on your zip code.",
-        );
-        expect(el.textContent).not.toContain("your own zip code");
+        expect(q(el).getByLabelText(signup.card.firstName)).toBeTruthy();
+        expect(el.textContent).toContain(signup.card.intro);
         expect(el.textContent).not.toMatch(/[–—]/);
       },
       Compact: (el) => {
-        expect(markup(q(el).queryByLabelText("Your zip (optional)"))).toBeNull();
+        expect(markup(q(el).queryByLabelText(signup.card.zip))).toBeNull();
         expect(markup(el.querySelector("select"))).toBeNull();
-        expect(q(el).getByLabelText("Email").getAttribute("placeholder")).toBe("Your email");
-        expect(q(el).getByRole("button", { name: "Sign up" })).toBeTruthy();
+        expect(q(el).getByLabelText(signup.compact.email).getAttribute("placeholder")).toBe(signup.compact.placeholder);
+        expect(q(el).getByRole("button", { name: signup.compact.button })).toBeTruthy();
       },
       CardSuccess: (el) => {
-        expect(q(el).getByText("Almost done. Check your email.")).toBeTruthy();
-        expect(el.textContent).toContain(`I just sent a confirm link to ${VISITOR.email}.`);
+        expect(q(el).getByText(signup.card.sentHeading)).toBeTruthy();
+        expect(el.textContent).toContain(`${signup.card.sentBefore}${VISITOR.email}${signup.card.sentAfter}`);
         expect(markup(el.querySelector("form"))).toBeNull();
         expect(onlyLead()).toMatchObject({ source: "market-report-subscribe", email: VISITOR.email });
         expect(onlyLead()).not.toHaveProperty("postalCode");
       },
       CardSuccessWithZip: (el) => {
-        expect(q(el).getByText("Almost done. Check your email.")).toBeTruthy();
+        expect(q(el).getByText(signup.card.sentHeading)).toBeTruthy();
         expect(onlyLead()).toMatchObject({
           source: "market-report-subscribe",
           email: VISITOR.email,
@@ -186,14 +208,14 @@ const SUITES: Suite[] = [
         });
       },
       CompactSuccess: (el) => {
-        expect(q(el).getByText("Check your email for a confirm link.")).toBeTruthy();
+        expect(q(el).getByText(signup.compact.sent)).toBeTruthy();
         expect(markup(el.querySelector("form"))).toBeNull();
         expect(onlyLead()).toMatchObject({ source: "market-report-subscribe" });
         expect(onlyLead()).not.toHaveProperty("postalCode");
       },
       ValidationErrors: (el) => {
-        expect(q(el).getByText("That email doesn't look right. Mind checking it?")).toBeTruthy();
-        expect(q(el).getByText("Check the box so I know it's OK to email you.")).toBeTruthy();
+        expect(q(el).getByText(signup.errors.email)).toBeTruthy();
+        expect(q(el).getByText(signup.errors.consent)).toBeTruthy();
         noLead();
       },
     },
@@ -204,13 +226,13 @@ const SUITES: Suite[] = [
     checks: {
       WithFeaturedListing: (el) => {
         const card = el.querySelector(`a[href="/property/${SOLD_LISTING.slug}"]`);
-        expect(card?.textContent).toContain("Recently sold in Cedarburg");
+        expect(card?.textContent).toContain(`${hero.featured.sold} in Cedarburg`);
         expect(card?.textContent).toContain(SOLD_LISTING.address);
         expect(markup(el.querySelector('img[src*="hero-wisco"]'))).toBeNull();
       },
       Fallback: (el) => {
         const img = el.querySelector('img[src*="hero-wisco"]');
-        expect(img?.getAttribute("alt")).toContain("Wisconsin lakefront home");
+        expect(img?.getAttribute("alt")).toBe(hero.fallbackAlt);
         expect(markup(el.querySelector('a[href^="/property/"]'))).toBeNull();
       },
     },
@@ -220,16 +242,16 @@ const SUITES: Suite[] = [
     stories: composeStories(listingAlertStories),
     checks: {
       Default: (el) => {
-        expect(q(el).getByRole("heading", { name: "Get new Cedarburg listings first" })).toBeTruthy();
-        expect(markup(q(el).queryByLabelText("Town"))).toBeNull();
+        expect(q(el).getByRole("heading", { name: fillSlots(forms.listingAlert.heading, { town: "Cedarburg" }) })).toBeTruthy();
+        expect(markup(q(el).queryByLabelText(forms.listingAlert.town))).toBeNull();
       },
       WithTownPicker: (el) => {
-        const town = q(el).getByLabelText("Town") as HTMLSelectElement;
+        const town = q(el).getByLabelText(forms.listingAlert.town) as HTMLSelectElement;
         expect([...town.options].map((o) => o.value)).toEqual(["", "Cedarburg", "Grafton", "Mequon"]);
-        expect(q(el).getByRole("heading", { name: "Get new Ozaukee County listings first" })).toBeTruthy();
+        expect(q(el).getByRole("heading", { name: fillSlots(forms.listingAlert.heading, { town: "Ozaukee County" }) })).toBeTruthy();
       },
       Success: (el) => {
-        expect(q(el).getByRole("status").textContent).toContain("You're set. I'll set up your Cedarburg alert");
+        expect(q(el).getByRole("status").textContent).toBe(fillSlots(forms.listingAlert.done, { town: "Cedarburg" }));
         expect(markup(el.querySelector("form"))).toBeNull();
         expect(onlyLead()).toMatchObject({ source: "listing-alert", town: "Cedarburg", email: VISITOR.email });
       },
@@ -278,12 +300,12 @@ const SUITES: Suite[] = [
     stories: composeStories(homeValueStories),
     checks: {
       Default: (el) => {
-        expect((q(el).getByLabelText("Home address") as HTMLInputElement).value).toBe("");
+        expect((q(el).getByLabelText(homeValueForm.fields.address) as HTMLInputElement).value).toBe("");
         expect(markup(el.querySelector("iframe"))).toBeNull();
-        expect(q(el).getByRole("button", { name: "Ask for my home value" })).toBeTruthy();
+        expect(q(el).getByRole("button", { name: homeValueForm.buttons.ask })).toBeTruthy();
       },
       AddressPrefilled: (el) => {
-        expect((q(el).getByLabelText("Home address") as HTMLInputElement).value).toBe(VISITOR.address);
+        expect((q(el).getByLabelText(homeValueForm.fields.address) as HTMLInputElement).value).toBe(VISITOR.address);
       },
       ValidationErrors: (el) => {
         expect(q(el).getByText("Add the address so I can pull the right sales.")).toBeTruthy();
@@ -292,7 +314,7 @@ const SUITES: Suite[] = [
       },
       Submitted: (el) => {
         const status = q(el).getByRole("status");
-        expect(status.textContent).toContain("Check your inbox.");
+        for (const line of homeValueForm.done.heading) expect(status.textContent).toContain(line);
         expect(status.textContent).toContain(VISITOR.address);
         expect(onlyLead()).toMatchObject({
           source: "home-value",
@@ -308,9 +330,9 @@ const SUITES: Suite[] = [
     stories: composeStories(mobileBarStories),
     checks: {
       Default: (el) => {
-        const bar = q(el).getByRole("navigation", { name: "Call or text Anthony" });
-        expect(q(bar).getByRole("link", { name: `Call Anthony at ${CELL}` }).getAttribute("href")).toStartWith("tel:");
-        expect(q(bar).getByRole("link", { name: `Text Anthony at ${CELL}` }).getAttribute("href")).toStartWith("sms:");
+        const bar = q(el).getByRole("navigation", { name: chrome.contactBar.label });
+        expect(q(bar).getByRole("link", { name: chrome.contactBar.callLabel }).getAttribute("href")).toStartWith("tel:");
+        expect(q(bar).getByRole("link", { name: chrome.contactBar.textLabel }).getAttribute("href")).toStartWith("sms:");
       },
       HiddenOnAdmin: (el) => {
         expect(el.innerHTML).toBe("");
@@ -323,9 +345,9 @@ const SUITES: Suite[] = [
     checks: {
       Default: (el) => {
         const footer = el.querySelector("footer")!;
-        expect(footer.textContent).toContain("ANTHONY STOLP");
+        expect(footer.textContent).toContain(chrome.footer.wordmark);
         expect(footer.textContent).toContain(CELL);
-        expect(q(footer).getByRole("button", { name: "Sign up" })).toBeTruthy();
+        expect(q(footer).getByRole("button", { name: signup.compact.button })).toBeTruthy();
       },
     },
   },

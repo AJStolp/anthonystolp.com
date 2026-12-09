@@ -1,6 +1,13 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { VISITOR, fillAndSubmit, waitForText } from "@/storybook/fixtures";
 import { ListingAlertCard } from "./ListingAlertCard";
+import { fillSlots } from "@/content/slots";
+import raw from "@content/site/forms";
+import { load } from "@/content/load";
+import { schema } from "@/content/schema/site-forms";
+
+// The card's words, from content/site/forms.ts (T-212).
+const copy = load(schema, raw, "site/forms.ts").listingAlert;
 
 /**
  * "Get new [Town] listings first": an inline sign up, never a modal. On a
@@ -37,13 +44,13 @@ export const Success: Story = {
   play: async ({ canvasElement }) => {
     await fillAndSubmit(canvasElement, {
       fields: {
-        "First name": VISITOR.firstName,
-        "Last name": VISITOR.lastName,
-        Email: VISITOR.email,
+        [copy.firstName]: VISITOR.firstName,
+        [copy.lastName]: VISITOR.lastName,
+        [copy.email]: VISITOR.email,
       },
       consent: /Terms/,
-      submit: "Get Cedarburg listings",
+      submit: fillSlots(copy.submit, { town: "Cedarburg" }),
     });
-    await waitForText(canvasElement, /^You're set\. I'll set up your Cedarburg alert/);
+    await waitForText(canvasElement, fillSlots(copy.done, { town: "Cedarburg" }));
   },
 };

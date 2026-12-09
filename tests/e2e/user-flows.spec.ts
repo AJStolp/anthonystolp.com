@@ -1,6 +1,30 @@
 import { test, expect, type APIRequestContext } from "@playwright/test";
+import signup from "../../content/newsletter/signup";
 import { RUN_STAMP, testEmail } from "./test-email";
 import { isFactoryCheckout } from "../playwright-target";
+import { chrome, escapeRegExp, fillSlots, forms, home, navLabel, sections } from "./site-copy";
+import { about, asHtml, buy, homeValue } from "./copy/buy-home-value-about";
+import northwoods from "../../content/pages/northwoods";
+import searchTemplate from "../../content/templates/search";
+
+// The line under a listings link that offers alerts, as GetAlertsLine draws it.
+const alertsLine = (town?: string) =>
+  `${town ? fillSlots(sections.alertsLine.askTown, { town }) : sections.alertsLine.ask} ${sections.alertsLine.link}`;
+
+// /buy, /home-value and /about read their words from content/ (T-211), so the
+// tests of those pages take the words from there and hold the pages' shape.
+const form = homeValue.form;
+const CELL = "(262) 483-7932";
+
+// The River Report signup's words are marketing's, in content/newsletter/signup.ts
+// (T-210). Its consent box is found by its label's first sentence.
+const RIVER_CONSENT = new RegExp(
+  signup.card.consent
+    .map((p) => (typeof p === "string" ? p : p.text))
+    .join("")
+    .split(/[.?!]/)[0]
+    .replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
+);
 
 // Two groups reach production when .env.local holds the live keys: "Funnel
 // submissions" posts real leads (Supabase rows, Resend mail, saved people),
@@ -41,9 +65,11 @@ test.describe("Anonymous visitor — home page", () => {
   test("the hero shows Anthony's headshot with his name and brokerage", async ({ page }) => {
     await page.goto("/");
     const hero = page.locator("section").filter({ has: page.locator("h1") });
-    const photo = hero.getByRole("img", { name: "Anthony Stolp, Realtor" });
+    const photo = hero.getByRole("img", { name: home.hero.headshotAlt });
     await expect(photo).toBeVisible();
-    await expect(hero.locator("figcaption")).toHaveText(/Anthony Stolp, Realtor\s*ExSell Experts \| Epique Realty/);
+    await expect(hero.locator("figcaption")).toHaveText(
+      new RegExp(home.hero.caption.map(escapeRegExp).join("\\s*")),
+    );
   });
 
   test("hero featured card links to the newest result", async ({ page }) => {
@@ -78,7 +104,7 @@ test.describe("The header name stays on one line and nothing collides", () => {
       .locator("header")
       .filter({ has: page.locator('button[aria-controls="mobile-nav"]') });
     await expect(header).toHaveCount(1);
-    const name = header.getByRole("link", { name: "Anthony Stolp", exact: true });
+    const name = header.getByRole("link", { name: chrome.nav.home, exact: true });
     await expect(name).toBeVisible();
     return { header, name };
   }
@@ -102,8 +128,8 @@ test.describe("The header name stays on one line and nothing collides", () => {
     test(`at ${width} px the name is one line and the menu button sits inside the header`, async ({ page }) => {
       const { header, name } = await headerAt(page, width);
       expect(await nameLines(name)).toBe(1);
-      await expect(header.getByRole("link", { name: "Buy", exact: true })).toBeHidden();
-      const button = header.getByRole("button", { name: "Open menu" });
+      await expect(header.getByRole("link", { name: navLabel("/buy"), exact: true })).toBeHidden();
+      const button = header.getByRole("button", { name: chrome.nav.openMenu });
       await expect(button).toBeVisible();
       const h = await box(header);
       const n = await box(name);
@@ -116,11 +142,11 @@ test.describe("The header name stays on one line and nothing collides", () => {
   test("at 1024 px the name is one line, Contact ends inside the header and the name clears Buy", async ({ page }) => {
     const { header, name } = await headerAt(page, 1024);
     expect(await nameLines(name)).toBe(1);
-    await expect(header.getByRole("button", { name: "Open menu" })).toBeHidden();
+    await expect(header.getByRole("button", { name: chrome.nav.openMenu })).toBeHidden();
     const h = await box(header);
     const n = await box(name);
-    const buy = await box(header.getByRole("link", { name: "Buy", exact: true }));
-    const contact = await box(header.getByRole("link", { name: "Contact", exact: true }));
+    const buy = await box(header.getByRole("link", { name: navLabel("/buy"), exact: true }));
+    const contact = await box(header.getByRole("link", { name: navLabel("/#contact"), exact: true }));
     expect(n.x + n.width).toBeLessThan(buy.x);
     // The header spans the window, so "inside" means inside the row's padding.
     const padRight = await header
@@ -139,7 +165,10 @@ test.describe("Anonymous visitor — call or text Anthony", () => {
   test.use({ javaScriptEnabled: false });
 
   const CELL_HREF = "tel:+12624837932";
-  const CELL_TEXT = "Call or text Anthony: (262) 483-7932";
+  // The hero's and the footer's words are in content/ (T-212); the number is
+  // the agent profile's, so it is written out here.
+  const HERO_CELL_TEXT = home.hero.call;
+  const FOOTER_CELL_TEXT = `${chrome.footer.call.cell} (262) 483-7932`;
   const OFFICE_HREF = "tel:+12628853310";
 
   test("the hero links Anthony's cell in the server HTML", async ({ page }) => {
@@ -148,21 +177,22 @@ test.describe("Anonymous visitor — call or text Anthony", () => {
     await expect(hero).toHaveCount(1);
     const cell = hero.locator(`a[href="${CELL_HREF}"]`);
     await expect(cell).toHaveCount(1);
-    await expect(cell).toHaveText(CELL_TEXT);
+    await expect(cell).toHaveText(HERO_CELL_TEXT);
+    await expect(cell).toContainText("(262) 483-7932");
   });
 
   test("the footer links Anthony's cell in the server HTML", async ({ page }) => {
     await page.goto("/");
     const cell = page.locator(`footer a[href="${CELL_HREF}"]`);
     await expect(cell).toHaveCount(1);
-    await expect(cell).toHaveText(CELL_TEXT);
+    await expect(cell).toHaveText(FOOTER_CELL_TEXT);
   });
 
   test("the footer still links the office line", async ({ page }) => {
     await page.goto("/");
     const office = page.locator(`footer a[href="${OFFICE_HREF}"]`);
     await expect(office).toHaveCount(1);
-    await expect(office).toHaveText("Office: (262) 885-3310");
+    await expect(office).toHaveText(`${chrome.footer.call.office} (262) 885-3310`);
   });
 });
 
@@ -208,15 +238,17 @@ test.describe("Titles fit in a search result", () => {
 test.describe("Wording AJ chose", () => {
   test("About's one team line uses the brokerage with the pipe", async ({ page }) => {
     await page.goto("/about");
-    await expect(
-      page.getByText("I have the ExSell Experts | Epique Realty team behind me when I need backup, but you work with me."),
-    ).toBeVisible();
+    // The line is written with {brokerage}, which the profile fills.
+    const lines = about.body.filter((p) => p.includes("ExSell Experts | Epique Realty"));
+    expect(lines).toHaveLength(1);
+    await expect(page.getByText(lines[0])).toBeVisible();
   });
 
   test("Thiensville's snapshot names the zip it describes", async ({ page }) => {
     await page.goto("/search/thiensville-homes-for-sale");
-    const heading = page.getByRole("heading", { name: "Thiensville and Mequon (53092) market snapshot" });
-    test.skip((await heading.count()) === 0 && !(await page.getByText("market snapshot").count()), "no snapshot without market data");
+    const heading = page.getByRole("heading", { name: fillSlots(searchTemplate.snapshot.heading, { area: "Thiensville and Mequon (53092)" }) });
+    const anySnapshot = fillSlots(searchTemplate.snapshot.heading, { area: "" }).trim();
+    test.skip((await heading.count()) === 0 && !(await page.getByText(anySnapshot).count()), "no snapshot without market data");
     await expect(heading).toBeVisible();
     await expect(page.getByText(/covers Thiensville and much of Mequon, not the village alone/)).toBeVisible();
   });
@@ -241,12 +273,12 @@ test.describe("Funnel submissions (real DB writes)", () => {
     await page.goto("/");
     const section = page.locator("section#market-report");
     await section.scrollIntoViewIfNeeded();
-    await section.getByLabel("Email", { exact: true }).fill(testEmail("marketreport"));
-    await section.getByLabel("Your zip (optional)").selectOption("53012");
-    await section.getByLabel(/Send me The River Report once a month/).check();
-    await section.getByRole("button", { name: "Send me The River Report" }).click();
+    await section.getByLabel(signup.card.email, { exact: true }).fill(testEmail("marketreport"));
+    await section.getByLabel(signup.card.zip).selectOption("53012");
+    await section.getByLabel(RIVER_CONSENT).check();
+    await section.getByRole("button", { name: signup.card.button }).click();
     await expect(
-      section.getByRole("heading", { name: /check your email/i }),
+      section.getByRole("heading", { name: signup.card.sentHeading }),
     ).toBeVisible({ timeout: 15_000 });
   });
 
@@ -296,8 +328,8 @@ const LISTING_LINKS: {
   key: string;
   term: string;
 }[] = [
-  { path: "/", text: "Browse listings", pathname: "/properties/county-Ozaukee,%20WI/", listingType: "Residential", key: "ozaukee-county", term: "hero" },
-  { path: "/buy", text: "See Ozaukee County homes for sale", pathname: "/properties/county-Ozaukee,%20WI/", listingType: "Residential", key: "ozaukee-county", term: "buy" },
+  { path: "/", text: home.approach.search.cta, pathname: "/properties/county-Ozaukee,%20WI/", listingType: "Residential", key: "ozaukee-county", term: "hero" },
+  { path: "/buy", text: buy.search, pathname: "/properties/county-Ozaukee,%20WI/", listingType: "Residential", key: "ozaukee-county", term: "buy" },
   ...(
     [
       ["cedarburg", "Cedarburg", "city-Cedarburg"],
@@ -316,15 +348,15 @@ const LISTING_LINKS: {
     key,
     term: "town_page",
   })),
-  { path: "/northwoods", text: "Search Northwoods land", pathname: "/properties/county-Marinette,%20WI/", listingType: "Land", key: "marinette-land", term: "northwoods" },
-  { path: "/northwoods", text: "See Northwoods homes and cabins", pathname: "/properties/county-Marinette,%20WI/", listingType: "Residential", key: "marinette-homes", term: "northwoods" },
-  { path: "/northwoods", text: "See Northwoods land", pathname: "/properties/county-Marinette,%20WI/", listingType: "Land", key: "marinette-land", term: "northwoods" },
+  { path: "/northwoods", text: northwoods.hero.search, pathname: "/properties/county-Marinette,%20WI/", listingType: "Land", key: "marinette-land", term: "northwoods" },
+  { path: "/northwoods", text: northwoods.search.homes, pathname: "/properties/county-Marinette,%20WI/", listingType: "Residential", key: "marinette-homes", term: "northwoods" },
+  { path: "/northwoods", text: northwoods.search.land, pathname: "/properties/county-Marinette,%20WI/", listingType: "Land", key: "marinette-land", term: "northwoods" },
 ];
 
 // The homepage's "03 Search" card is one link around the whole card, so its
 // name is all of the card's text; it is found by its call to action instead.
 function listingLink(page: import("@playwright/test").Page, row: (typeof LISTING_LINKS)[number]) {
-  return row.text === "Browse listings"
+  return row.text === home.approach.search.cta
     ? page.locator("section#approach a").filter({ hasText: row.text })
     : page.getByRole("link", { name: row.text, exact: true });
 }
@@ -366,25 +398,25 @@ test.describe("Listings links work with JavaScript off", () => {
   test("the homepage hero button goes to the town tiles on the same page", async ({ page }) => {
     await page.goto("/");
     const hero = page.locator("section").filter({ has: page.locator("h1") });
-    const link = hero.getByRole("link", { name: "See homes for sale", exact: true });
+    const link = hero.getByRole("link", { name: home.hero.homes, exact: true });
     await expect(link).toHaveAttribute("href", "#homes");
     const target = page.locator("#homes");
     await expect(target).toHaveCount(1);
-    await expect(target.getByRole("heading", { name: "Homes for sale now", level: 2 })).toHaveCount(1);
+    await expect(target.getByRole("heading", { name: home.homes.heading, level: 2 })).toHaveCount(1);
     await expect(target.getByRole("heading", { name: "Cedarburg", level: 3 })).toHaveCount(1);
   });
 
   for (const [path, line] of [
-    ["/search/cedarburg-homes-for-sale", "Want new Cedarburg listings sent to you first? Get alerts"],
-    ["/search/thiensville-homes-for-sale", "Want new Thiensville listings sent to you first? Get alerts"],
-    ["/northwoods", "Want new listings sent to you first? Get alerts"],
-    ["/buy", "Want new listings sent to you first? Get alerts"],
+    ["/search/cedarburg-homes-for-sale", alertsLine("Cedarburg")],
+    ["/search/thiensville-homes-for-sale", alertsLine("Thiensville")],
+    ["/northwoods", alertsLine()],
+    ["/buy", alertsLine()],
   ] as const) {
     test(`${path} offers alerts under the button, pointing at its one alerts block`, async ({ page }) => {
       await page.goto(path);
       const lines = page.getByText(line, { exact: true });
       await expect(lines.first()).toBeVisible();
-      for (const get of await lines.getByRole("link", { name: "Get alerts" }).all()) {
+      for (const get of await lines.getByRole("link", { name: sections.alertsLine.link }).all()) {
         await expect(get).toHaveAttribute("href", "#alerts");
       }
       await expect(page.locator('[id="alerts"]')).toHaveCount(1);
@@ -394,16 +426,18 @@ test.describe("Listings links work with JavaScript off", () => {
   test("a town page's alerts target is its listing alert card", async ({ page }) => {
     await page.goto("/search/cedarburg-homes-for-sale");
     await expect(
-      page.locator("#alerts").getByRole("heading", { name: "Get new Cedarburg listings first" }),
+      page.locator("#alerts").getByRole("heading", { name: fillSlots(forms.listingAlert.heading, { town: "Cedarburg" }) }),
     ).toHaveCount(1);
     // The second card stays, without the id.
-    await expect(page.getByRole("heading", { name: "Get new Cedarburg listings first" })).toHaveCount(2);
+    await expect(page.getByRole("heading", { name: fillSlots(forms.listingAlert.heading, { town: "Cedarburg" }) })).toHaveCount(2);
   });
 
   test("/northwoods offers alerts under both sets of listing buttons", async ({ page }) => {
     await page.goto("/northwoods");
-    await expect(page.getByText("Want new listings sent to you first? Get alerts", { exact: true })).toHaveCount(2);
-    await expect(page.locator("#alerts").getByRole("heading", { name: /Find your place\s*up north\./ })).toHaveCount(1);
+    await expect(page.getByText(alertsLine(), { exact: true })).toHaveCount(2);
+    await expect(page.locator("#alerts").getByRole("heading", {
+      name: new RegExp(northwoods.form.heading.map(escapeRegExp).join("\\s*")),
+    })).toHaveCount(1);
   });
 });
 
@@ -427,15 +461,15 @@ test.describe("/buy's own alert card", () => {
 
   test("Get alerts scrolls to the card on /buy and the URL stays /buy#alerts", async ({ page }) => {
     await page.goto("/buy");
-    const line = page.getByText("Want new listings sent to you first? Get alerts", { exact: true });
+    const line = page.getByText(alertsLine(), { exact: true });
     await expect(line).toHaveCount(1);
-    await line.getByRole("link", { name: "Get alerts" }).click();
+    await line.getByRole("link", { name: sections.alertsLine.link }).click();
     await page.waitForURL(/\/buy#alerts$/);
     expect(new URL(page.url()).pathname).toBe("/buy");
     const target = page.locator("#alerts");
     await expect(target).toHaveCount(1);
     await expect(
-      target.getByRole("heading", { name: "Get new Ozaukee County listings first" }),
+      target.getByRole("heading", { name: fillSlots(forms.listingAlert.heading, { town: "Ozaukee County" }) }),
     ).toHaveCount(1);
     // scroll-mt-20 puts the card 80px under the top of the window.
     await expect
@@ -445,9 +479,9 @@ test.describe("/buy's own alert card", () => {
 
   test("the card's Town dropdown lists the homepage's ten towns in order", async ({ page }) => {
     await page.goto("/buy");
-    const select = page.locator("#alerts").getByLabel("Town", { exact: true });
+    const select = page.locator("#alerts").getByLabel(forms.listingAlert.town, { exact: true });
     await expect(select.locator("option")).toHaveText([
-      "Choose a town",
+      forms.listingAlert.chooseTown,
       "Cedarburg",
       "Mequon",
       "Thiensville",
@@ -468,11 +502,11 @@ test.describe("/buy's own alert card", () => {
     // reaches react-hook-form rather than a native form submit.
     await card.scrollIntoViewIfNeeded();
     await expect.poll(() => trackEvents).toContain("listing_alert_view");
-    await card.getByLabel("First name").fill("Jamie");
-    await card.getByLabel("Last name").fill("Rivera");
-    await card.getByLabel("Email", { exact: true }).fill(testEmail("buy-no-town"));
+    await card.getByLabel(forms.listingAlert.firstName).fill("Jamie");
+    await card.getByLabel(forms.listingAlert.lastName).fill("Rivera");
+    await card.getByLabel(forms.listingAlert.email, { exact: true }).fill(testEmail("buy-no-town"));
     await card.getByLabel(/I agree to the/).check();
-    await card.getByRole("button", { name: "Get Ozaukee County listings" }).click();
+    await card.getByRole("button", { name: fillSlots(forms.listingAlert.submit, { town: "Ozaukee County" }) }).click();
     await expect(card.getByRole("alert")).toHaveText("Choose a town");
     expect(leadPosts).toBe(0);
   });
@@ -580,14 +614,12 @@ test.describe("Listings links record the click and never gate it", () => {
 test.describe("Static pages", () => {
   test("/about renders", async ({ page }) => {
     await page.goto("/about");
-    await expect(page.getByRole("heading", { name: /local agent who works/i })).toBeVisible();
-    await expect(page.getByRole("link", { name: /ask for my home value/i })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: about.h1 })).toBeVisible();
+    await expect(page.getByRole("link", { name: about.buttons.homeValue.text })).toHaveAttribute("href", "/home-value");
+    const main = page.locator("main");
+    for (const p of about.body) await expect(main).toContainText(p);
     // The page promises only what is live: a value prepared by hand, not an
     // instant one, and no address-aware search.
-    const main = page.locator("main");
-    await expect(main).toContainText(
-      "A free home value, personally prepared within 24 hours",
-    );
     await expect(main).not.toContainText(/instant/i);
     await expect(main).not.toContainText(/address-aware/i);
   });
@@ -597,25 +629,25 @@ test.describe("Static pages", () => {
   test("/home-value asks for the address, with no bndryiq frame", async ({ page }) => {
     const res = await page.goto("/home-value");
     expect(res?.status()).toBe(200);
-    await expect(page.getByLabel(/home address/i)).toHaveValue("");
+    await expect(page.getByLabel(form.fields.address)).toHaveValue("");
     await expect(page.locator('iframe[src*="bndryiq"]')).toHaveCount(0);
     await expect(page.locator("main")).not.toContainText(/instant/i);
-    await expect(page.getByRole("button", { name: /ask for my home value/i })).toBeVisible();
+    await expect(page.getByRole("button", { name: form.buttons.ask })).toBeVisible();
   });
 
   test("/home-value starts the form with an address typed elsewhere", async ({ page }) => {
     await page.goto("/home-value?address=123%20Main%20St%20Cedarburg&utm_campaign=test");
-    await expect(page.getByLabel(/home address/i)).toHaveValue("123 Main St Cedarburg");
+    await expect(page.getByLabel(form.fields.address)).toHaveValue("123 Main St Cedarburg");
   });
 
   test("/home-value refuses a send without an address", async ({ page }) => {
     let posted = false;
     await page.route("**/api/lead", (r) => { posted = true; return r.abort(); });
     await page.goto("/home-value");
-    await page.getByLabel(/^name$/i).fill("No Address");
-    await page.getByLabel(/^email$/i).first().fill(testEmail("no-address"));
+    await page.getByLabel(form.fields.name, { exact: true }).fill("No Address");
+    await page.getByLabel(form.fields.email, { exact: true }).first().fill(testEmail("no-address"));
     await page.getByLabel(/i agree to the terms/i).first().check();
-    await page.getByRole("button", { name: /ask for my home value/i }).click();
+    await page.getByRole("button", { name: form.buttons.ask }).click();
     await expect(page.getByText("Add the address so I can pull the right sales.")).toBeVisible();
     expect(posted).toBe(false);
   });
@@ -627,15 +659,15 @@ test.describe("Static pages", () => {
     let posted = false;
     await page.route("**/api/lead", (r) => { posted = true; return r.abort(); });
     await page.goto("/home-value");
-    const timeframe = page.getByLabel("Thinking about selling");
+    const timeframe = page.getByLabel(form.fields.timeframe);
     await expect(timeframe).toHaveValue("");
-    await expect(timeframe.locator("option").first()).toHaveText("Pick one");
+    await expect(timeframe.locator("option").first()).toHaveText(form.fields.timeframePrompt);
     await expect(timeframe.locator("option").nth(1)).toHaveText("1 to 3 months");
-    await page.getByLabel(/home address/i).fill("123 Main St Cedarburg");
-    await page.getByLabel(/^name$/i).fill("No Timeframe");
-    await page.getByLabel(/^email$/i).first().fill(testEmail("no-timeframe"));
+    await page.getByLabel(form.fields.address).fill("123 Main St Cedarburg");
+    await page.getByLabel(form.fields.name, { exact: true }).fill("No Timeframe");
+    await page.getByLabel(form.fields.email, { exact: true }).first().fill(testEmail("no-timeframe"));
     await page.getByLabel(/i agree to the terms/i).first().check();
-    await page.getByRole("button", { name: /ask for my home value/i }).click();
+    await page.getByRole("button", { name: form.buttons.ask }).click();
     await expect(page.getByText("Pick a timeframe so I know how soon to reach out.")).toBeVisible();
     await expect(timeframe).toHaveAttribute("aria-invalid", "true");
     expect(posted).toBe(false);
@@ -648,13 +680,13 @@ test.describe("Static pages", () => {
       await r.fulfill({ status: 200, contentType: "application/json", body: '{"ok":true}' });
     });
     await page.goto("/home-value");
-    await page.getByLabel(/home address/i).fill("123 Main St Cedarburg");
-    await page.getByLabel(/^name$/i).fill("Picked Timeframe");
-    await page.getByLabel(/^email$/i).first().fill(testEmail("picked-timeframe"));
-    await page.getByLabel("Thinking about selling").selectOption("1-3mo");
+    await page.getByLabel(form.fields.address).fill("123 Main St Cedarburg");
+    await page.getByLabel(form.fields.name, { exact: true }).fill("Picked Timeframe");
+    await page.getByLabel(form.fields.email, { exact: true }).first().fill(testEmail("picked-timeframe"));
+    await page.getByLabel(form.fields.timeframe).selectOption("1-3mo");
     await page.getByLabel(/i agree to the terms/i).first().check();
-    await page.getByRole("button", { name: /ask for my home value/i }).click();
-    await expect(page.getByText(/I'll personally email you an honest range/)).toBeVisible();
+    await page.getByRole("button", { name: form.buttons.ask }).click();
+    await expect(page.getByText(new RegExp(escapeRegExp(form.done.withoutEstimate)))).toBeVisible();
     expect(body.timeframe).toBe("1-3mo");
     expect(body.source).toBe("home-value");
   });
@@ -663,33 +695,18 @@ test.describe("Static pages", () => {
   // and footer. The heading and intro now ship in that HTML.
   test("/home-value's heading, intro and area are in the server HTML", async ({ request }) => {
     const html = await (await request.get("/home-value")).text();
-    expect(html).toMatch(/<h1[^>]*>What&#x27;s your<br\/>home worth\?<\/h1>/);
-    expect(html).toContain("No algorithm guess, no pressure.");
-    expect(html).toContain("Free home value for Cedarburg, Ozaukee County, and nearby Washington County");
-    expect(html).toContain("Hartford, Germantown, Jackson, and Slinger");
-    expect(html).toContain(
-      '<meta name="description" content="Free home value for Cedarburg, Ozaukee County, and nearby Washington County. An honest range from Anthony Stolp, sent within 24 hours."/>',
-    );
+    expect(html).toMatch(new RegExp(`<h1[^>]*>${homeValue.h1.map((l) => escapeRegExp(asHtml(l))).join("<br/>")}</h1>`));
+    expect(html).toContain(asHtml(homeValue.intro.manual));
+    expect(html).toContain(asHtml(homeValue.eyebrow));
+    expect(html).toContain(asHtml(homeValue.coverage.slice(0, homeValue.coverage.indexOf(CELL))));
+    expect(html).toContain(`<meta name="description" content="${asHtml(homeValue.seo.description)}"/>`);
     expect(html).not.toMatch(/southeast Wisconsin/i);
     expect(html.match(/<h1[\s>]/g) ?? []).toHaveLength(1);
   });
 
   // T-104: Google only allows FAQ markup for questions shown on the page, so
-  // /home-value shows these three, word for word, and its JSON-LD says the same.
-  const HOME_VALUE_FAQS = [
-    {
-      q: "Is the home value really free?",
-      a: "Yes. No cost and no obligation. You get a price range and the nearby sales I based it on.",
-    },
-    {
-      q: "How is this different from an online estimate?",
-      a: "Online estimates are an algorithm guessing from public records. I look at what actually sold near you, plus the condition and updates you tell me about, and I send a range with the reasons behind it.",
-    },
-    {
-      q: "Do I have to list with you?",
-      a: "No. Use the number however you want. If you ever want to talk about selling, call or text me at (262) 483-7932.",
-    },
-  ];
+  // /home-value shows its questions, word for word, and its JSON-LD says the same.
+  const HOME_VALUE_FAQS = homeValue.faq.items;
 
   type GraphNode = {
     "@type": string;
@@ -720,7 +737,7 @@ test.describe("Static pages", () => {
     ).toEqual(HOME_VALUE_FAQS);
   });
 
-  test("/home-value shows the same three questions above the footer, with the cell linked", async ({
+  test("/home-value shows the same questions above the footer, with the cell linked", async ({
     page,
     request,
   }) => {
@@ -731,11 +748,11 @@ test.describe("Static pages", () => {
 
     await page.goto("/home-value");
     const section = page.locator("#faq");
-    await expect(section.getByRole("heading", { level: 2 })).toHaveText("Questions");
+    await expect(section.getByRole("heading", { level: 2 })).toHaveText(homeValue.faq.heading);
     const questions = section.getByRole("heading", { level: 3 });
     await expect(questions).toHaveText(HOME_VALUE_FAQS.map((f) => f.q));
     const answers = section.locator("h3 + p");
-    await expect(answers).toHaveCount(3);
+    await expect(answers).toHaveCount(HOME_VALUE_FAQS.length);
     for (const [i, f] of HOME_VALUE_FAQS.entries()) {
       // Each visible pair is exactly what the JSON-LD says.
       expect(await questions.nth(i).textContent()).toBe(faq?.mainEntity?.[i].name);
@@ -745,8 +762,11 @@ test.describe("Static pages", () => {
       );
     }
 
-    const cell = answers.nth(2).locator('a[href="tel:+12624837932"]');
-    await expect(cell).toHaveText("(262) 483-7932");
+    // Wherever an answer gives the cell, it is a call link.
+    for (const [i, f] of HOME_VALUE_FAQS.entries()) {
+      if (!f.a.includes(CELL)) continue;
+      await expect(answers.nth(i).locator('a[href="tel:+12624837932"]')).toHaveText(CELL);
+    }
 
     // One h1 for the page, and the questions come after it and before the footer.
     await expect(page.locator("h1")).toHaveCount(1);
@@ -889,12 +909,12 @@ test.describe("Paid-click attribution", () => {
     const body = await captureLeadPost(page, async () => {
       const section = page.locator("section#market-report");
       await section.scrollIntoViewIfNeeded();
-      await section.getByLabel("Email", { exact: true }).fill(testEmail("surface-mr"));
-      await section.getByLabel("Your zip (optional)").selectOption("53012");
-      await section.getByLabel(/Send me The River Report once a month/).check();
-      await section.getByRole("button", { name: "Send me The River Report" }).click();
+      await section.getByLabel(signup.card.email, { exact: true }).fill(testEmail("surface-mr"));
+      await section.getByLabel(signup.card.zip).selectOption("53012");
+      await section.getByLabel(RIVER_CONSENT).check();
+      await section.getByRole("button", { name: signup.card.button }).click();
       await expect(
-        section.getByRole("heading", { name: /check your email/i }),
+        section.getByRole("heading", { name: signup.card.sentHeading }),
       ).toBeVisible({ timeout: 15_000 });
     });
     expect(body.click).toMatchObject({ gclid: "pw-surface-mr" });
@@ -1003,12 +1023,12 @@ test.describe("Conversion events", () => {
       async () => {
         const section = page.locator("section#market-report");
         await section.scrollIntoViewIfNeeded();
-        await section.getByLabel("Email", { exact: true }).fill(testEmail("conv-mr"));
-        await section.getByLabel("Your zip (optional)").selectOption("53012");
-        await section.getByLabel(/Send me The River Report once a month/).check();
-        await section.getByRole("button", { name: "Send me The River Report" }).click();
+        await section.getByLabel(signup.card.email, { exact: true }).fill(testEmail("conv-mr"));
+        await section.getByLabel(signup.card.zip).selectOption("53012");
+        await section.getByLabel(RIVER_CONSENT).check();
+        await section.getByRole("button", { name: signup.card.button }).click();
         await expect(
-          section.getByRole("heading", { name: /check your email/i }),
+          section.getByRole("heading", { name: signup.card.sentHeading }),
         ).toBeVisible({ timeout: 15_000 });
       },
     );

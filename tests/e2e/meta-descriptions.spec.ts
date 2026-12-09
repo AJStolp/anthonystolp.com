@@ -1,4 +1,6 @@
 import { test, expect, type APIRequestContext } from "@playwright/test";
+import { buy } from "./copy/buy-home-value-about";
+import northwoods from "../../content/pages/northwoods";
 
 // T-091: /buy and /northwoods carry one description each, between 70 and 160
 // characters, and the same text in the meta, Open Graph and Twitter tags.
@@ -7,16 +9,16 @@ import { test, expect, type APIRequestContext } from "@playwright/test";
 const PAGES = [
   {
     path: "/buy",
-    description:
-      "Buying in Cedarburg, Mequon, Grafton or anywhere in Ozaukee County? Get local advice, new listings first, and a straight answer. Call or text (262) 483-7932.",
-    title: "Buy a Home in Cedarburg and Ozaukee County · Anthony Stolp",
+    // /buy's words are in content/pages/buy.ts (T-211); the site's title
+    // template adds the name.
+    description: buy.seo.description,
+    title: `${buy.seo.title} · Anthony Stolp`,
   },
   {
     path: "/northwoods",
-    // "We'll", not "I'll": this is Jay and Anthony's page.
-    description:
-      "Rural land with no address, just coordinates? We'll get out there, walk it, fly it, and market it right. Land, cabins, and lake homes in Marinette County, WI.",
-    title: "Marinette County Land and Cabins · Jay and Anthony Stolp",
+    // Marketing's words, in content/pages/northwoods.ts (T-213).
+    description: northwoods.seo.description,
+    title: northwoods.seo.title,
   },
 ];
 

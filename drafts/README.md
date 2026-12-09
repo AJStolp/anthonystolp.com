@@ -16,7 +16,7 @@ title: "Cedarburg Market Update, November 2026"
 slug: cedarburg-market-nov-2026
 keywords: [cedarburg real estate, ozaukee county homes, market update]
 summary: One or two sentences saying what the piece covers.
-target: a new blog post   # or the content file it changes, as content/pages/sell.ts
+target: content/blog/cedarburg-market-nov-2026.ts   # a new blog post; or the content file it changes, as content/pages/sell.ts
 ---
 ```
 
@@ -27,7 +27,9 @@ target: a new blog post   # or the content file it changes, as content/pages/sel
   `docs/agents/content-lane.md` says how. The lane never deletes a draft, and never changes this
   README.
 - **A lead publishes a draft** by turning it into a copy file under `content/` (or, for a page that
-  has not moved to `content/` yet, the page's code), and deletes the draft in the same change.
+  has not moved to `content/` yet, the page's code), and deletes the draft in the same change. A
+  blog post is content only, no page: its entry in `content/blog/posts.ts` and its words in
+  `content/blog/<slug>.ts` (`content/README.md`).
   Anything left in this folder on `dev` reaches `main` at the next release, so a published draft
   never stays here (AJ, 2026-11-26).
 

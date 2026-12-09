@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { STATUS_LABEL, type PropertyRow } from "@/lib/properties";
 import { PropertyPhoto } from "./PropertyPhoto";
+import type { HomeCopy } from "@/content/schema/home";
 
 function formatPrice(n: number | null): string | null {
   if (n == null) return null;
@@ -63,7 +64,14 @@ function Photo({
 
 // Presentational: the home page fetches once and hands the hero the newest
 // result, so this band renders only what the hero is not already showing.
-export function RecentResults({ results }: { results: PropertyRow[] }) {
+// Its heading and link label are in content/pages/home.ts (T-212).
+export function RecentResults({
+  results,
+  copy,
+}: {
+  results: PropertyRow[];
+  copy: HomeCopy["recent"];
+}) {
   if (results.length === 0) return null;
 
   const single = results.length === 1;
@@ -78,7 +86,7 @@ export function RecentResults({ results }: { results: PropertyRow[] }) {
           id="recent-results-heading"
           className="text-[10px] font-medium uppercase tracking-[0.32em] text-ink-soft/70"
         >
-          Recent results
+          {copy.heading}
         </h2>
 
         <div
@@ -153,7 +161,7 @@ export function RecentResults({ results }: { results: PropertyRow[] }) {
                   </div>
 
                   <span className="mt-5 inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.24em] text-ink/70 underline underline-offset-4 transition-colors group-hover:text-ink">
-                    See the listing
+                    {copy.cta}
                     <span
                       aria-hidden
                       className="transition-transform group-hover:translate-x-1"

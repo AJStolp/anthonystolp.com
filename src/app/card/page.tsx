@@ -1,18 +1,24 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Phone, MessageSquare, Mail, Download, ArrowUpRight } from "lucide-react";
+import raw from "@content/pages/card";
+import { load } from "@/content/load";
+import { schema } from "@/content/schema/card";
+import { fillSlots } from "@/content/slots";
 import { getAgentProfile } from "@/lib/agent-profile";
 import { OG_IMAGES } from "@/lib/og";
 
+// Every word on this card is in content/pages/card.ts (T-213); the name,
+// brokerage and license line are the agent profile's.
+const copy = load(schema, raw, "pages/card.ts");
+
 export const metadata: Metadata = {
-  title: "Save my contact",
-  description:
-    "Anthony Stolp, Realtor with ExSell Experts | Epique Realty, serving Ozaukee County, Wisconsin. Save my contact or reach me directly.",
+  title: copy.seo.title,
+  description: copy.seo.description,
   alternates: { canonical: "/card" },
   openGraph: {
-    title: "Anthony Stolp · Realtor",
-    description:
-      "ExSell Experts | Epique Realty. Serving Ozaukee County, Wisconsin. Save my contact or reach me directly.",
+    title: copy.seo.shareTitle,
+    description: copy.seo.shareDescription,
     type: "profile",
     images: OG_IMAGES,
   },
@@ -37,7 +43,7 @@ export default function CardPage() {
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src="/images/anthony-headshot.png"
-              alt="Anthony Stolp"
+              alt={copy.photoAlt}
               width={224}
               height={224}
               className="h-56 w-auto object-contain"
@@ -46,14 +52,14 @@ export default function CardPage() {
 
           <div className="px-7 pb-8 text-center">
             <p className="text-[11px] font-medium uppercase tracking-[0.38em] text-white/50">
-              Realtor · Greater Milwaukee
+              {copy.eyebrow}
             </p>
             <h1 className="mt-3 font-display text-[2rem] font-semibold leading-tight tracking-[-0.02em]">
               {p.name}
             </h1>
-            <p className="mt-2 text-sm text-white/70">Brokered by Epique Realty</p>
+            <p className="mt-2 text-sm text-white/70">{copy.brokeredBy}</p>
             <p className="mt-1 text-sm text-white/70">
-              Serving {p.serviceArea}
+              {fillSlots(copy.serving, { area: p.serviceArea })}
             </p>
 
             {/* Primary: save contact */}
@@ -62,22 +68,22 @@ export default function CardPage() {
               className="mt-7 flex w-full items-center justify-center gap-2 rounded-full bg-white px-6 py-4 text-[12px] font-semibold uppercase tracking-[0.2em] text-ink transition-colors hover:bg-white/85"
             >
               <Download className="h-4 w-4" aria-hidden />
-              Save my contact
+              {copy.save}
             </a>
 
             {/* Quick actions */}
             <div className="mt-3 grid grid-cols-3 gap-3">
               <a href={telHref} className={quickAction}>
                 <Phone className="h-5 w-5" aria-hidden />
-                Call
+                {copy.call}
               </a>
               <a href={smsHref} className={quickAction}>
                 <MessageSquare className="h-5 w-5" aria-hidden />
-                Text
+                {copy.text}
               </a>
               <a href={mailHref} className={quickAction}>
                 <Mail className="h-5 w-5" aria-hidden />
-                Email
+                {copy.email}
               </a>
             </div>
 
@@ -86,7 +92,7 @@ export default function CardPage() {
               href="/"
               className="mt-6 inline-flex items-center gap-1.5 text-[11px] uppercase tracking-[0.24em] text-white/60 transition-colors hover:text-white"
             >
-              Search homes on {p.websiteDomain}
+              {fillSlots(copy.site, { domain: p.websiteDomain })}
               <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
             </Link>
           </div>

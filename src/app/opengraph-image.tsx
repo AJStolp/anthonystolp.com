@@ -1,7 +1,12 @@
 import { ImageResponse } from "next/og";
+import raw from "@content/site/seo";
+import { load } from "@/content/load";
+import { schema } from "@/content/schema/site-seo";
 
-export const alt =
-  "Anthony Stolp · Cedarburg and Ozaukee County Realtor · Find where you belong.";
+// The words on the share image are in content/site/seo.ts (T-212).
+const copy = load(schema, raw, "site/seo.ts").shareImage;
+
+export const alt = copy.alt;
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -30,32 +35,24 @@ export default function Image() {
             color: "rgba(26, 28, 28, 0.55)",
           }}
         >
-          Anthony Stolp · Cedarburg and Ozaukee County Realtor
+          {copy.eyebrow}
         </div>
 
         <div style={{ display: "flex", flexDirection: "column" }}>
-          <div
-            style={{
-              fontSize: 124,
-              fontWeight: 700,
-              letterSpacing: -3,
-              lineHeight: 1.02,
-              color: "#1a1c1c",
-            }}
-          >
-            Find where
-          </div>
-          <div
-            style={{
-              fontSize: 124,
-              fontWeight: 700,
-              letterSpacing: -3,
-              lineHeight: 1.02,
-              color: "#1a1c1c",
-            }}
-          >
-            you belong.
-          </div>
+          {copy.headline.map((line) => (
+            <div
+              key={line}
+              style={{
+                fontSize: 124,
+                fontWeight: 700,
+                letterSpacing: -3,
+                lineHeight: 1.02,
+                color: "#1a1c1c",
+              }}
+            >
+              {line}
+            </div>
+          ))}
           <div
             style={{
               marginTop: 28,
@@ -65,8 +62,7 @@ export default function Image() {
               maxWidth: 760,
             }}
           >
-            Buying or selling across Ozaukee, Washington, Waukesha, Sheboygan
-            and the Greater Milwaukee area.
+            {copy.sub}
           </div>
         </div>
 
@@ -81,10 +77,8 @@ export default function Image() {
             color: "rgba(26, 28, 28, 0.55)",
           }}
         >
-          <div style={{ display: "flex" }}>anthonystolp.com</div>
-          <div style={{ display: "flex" }}>
-            ExSell Experts · Epique Realty
-          </div>
+          <div style={{ display: "flex" }}>{copy.domain}</div>
+          <div style={{ display: "flex" }}>{copy.brokerage}</div>
         </div>
       </div>
     ),

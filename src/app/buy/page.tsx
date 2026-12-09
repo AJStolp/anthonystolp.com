@@ -9,64 +9,34 @@ import { COMMUNITIES } from "@/lib/communities";
 import { getActiveDirectory } from "@/lib/niche-pages";
 import { OG_IMAGES } from "@/lib/og";
 import { PublicShell } from "@/components/PublicShell";
+import raw from "@content/pages/buy";
+import { load } from "@/content/load";
+import { schema } from "@/content/schema/buy";
 
 export const revalidate = 3600;
 
 const SITE_URL = "https://anthonystolp.com";
 
-const DESCRIPTION =
-  "Buying in Cedarburg, Mequon, Grafton or anywhere in Ozaukee County? Get local advice, new listings first, and a straight answer. Call or text (262) 483-7932.";
+// Every word on this page is in content/pages/buy.ts (T-211).
+const copy = load(schema, raw, "pages/buy.ts");
 
 export const metadata: Metadata = {
-  title: "Buy a Home in Cedarburg and Ozaukee County",
-  description: DESCRIPTION,
+  title: copy.seo.title,
+  description: copy.seo.description,
   alternates: { canonical: "/buy" },
   openGraph: {
-    title: "Buy a Home in Cedarburg and Ozaukee County · Anthony Stolp",
-    description: DESCRIPTION,
+    title: copy.seo.shareTitle,
+    description: copy.seo.description,
     url: "/buy",
     type: "website",
     images: OG_IMAGES,
   },
   twitter: {
     card: "summary_large_image",
-    title: "Buy a Home in Cedarburg and Ozaukee County · Anthony Stolp",
-    description: DESCRIPTION,
+    title: copy.seo.shareTitle,
+    description: copy.seo.description,
   },
 };
-
-const PILLARS = [
-  {
-    n: "01",
-    title: "New listings sent to you",
-    body: "New listings sent to you from the MLS as they come on, matched to what you told me you want. When the right one shows up, you hear about it fast and we can see it fast.",
-  },
-  {
-    n: "02",
-    title: "A real read on each block",
-    body: "I know these towns beyond the listing photos. I'll tell you about traffic, noise, flood maps, and what a home is really worth, and when to walk away.",
-  },
-  {
-    n: "03",
-    title: "Honest negotiation",
-    body: "No pressure and no games. I help you move fast when it counts and hold the line on price, so you buy well and feel good about it.",
-  },
-];
-
-const FAQS = [
-  {
-    q: "How do I start a home search with you?",
-    a: "Tell me your budget, your must-haves, and your timeframe. I set up a search tailored to you and send live listings as they hit the market. Then we tour the ones worth your time. No pressure and no spam.",
-  },
-  {
-    q: "Do I need to be preapproved before we look?",
-    a: "It helps, because it tells us your real budget and makes your offer stronger, but you don't need it to start. We can look first, and I'll point you to honest lenders when you're ready.",
-  },
-  {
-    q: "What areas do you cover?",
-    a: "Ozaukee County first: Cedarburg, Mequon, Thiensville, Grafton, Port Washington, and Saukville. I also help buyers in Washington County towns like West Bend, Hartford, and Germantown. If you're looking nearby, just ask.",
-  },
-];
 
 function shortGeo(geo: string | null): string {
   return (geo ?? "").replace(/,\s*WI$/i, "").trim() || "the area";
@@ -99,7 +69,7 @@ export default async function BuyPage() {
           {
             "@type": "ListItem",
             position: 2,
-            name: "Buy a Home",
+            name: copy.breadcrumb,
             item: `${SITE_URL}/buy`,
           },
         ],
@@ -108,7 +78,7 @@ export default async function BuyPage() {
       brokerageJsonLd,
       {
         "@type": "FAQPage",
-        mainEntity: FAQS.map((f) => ({
+        mainEntity: copy.faq.items.map((f) => ({
           "@type": "Question",
           name: f.q,
           acceptedAnswer: { "@type": "Answer", text: f.a },
@@ -128,15 +98,13 @@ export default async function BuyPage() {
 
       <section className="mx-auto flex max-w-3xl flex-col items-start px-6 pt-32 pb-16 md:pt-44 md:pb-24">
         <p className="text-[11px] font-medium uppercase tracking-[0.38em] text-ink-soft/70">
-          Buyers
+          {copy.eyebrow}
         </p>
         <h1 className="mt-6 font-display text-[clamp(2.5rem,6vw,5rem)] font-semibold leading-[1.02] tracking-[-0.025em] text-ink">
-          Buying a home in Cedarburg, Ozaukee County, or nearby?
+          {copy.h1}
         </h1>
         <p className="mt-8 max-w-xl text-[15px] leading-[1.7] text-ink-soft/80">
-          Tell me your budget and the two or three things you won&apos;t give
-          up. I&apos;ll send new listings that fit, tell you what&apos;s wrong
-          with each before you tour, and negotiate hard when it counts.
+          {copy.intro}
         </p>
         <div className="mt-10">
           <ListingSearchLink
@@ -144,7 +112,7 @@ export default async function BuyPage() {
             placement="buy"
             className="inline-flex items-center justify-center border border-ink bg-ink px-8 py-4 text-center text-[12px] uppercase tracking-[0.32em] text-white transition-all hover:bg-transparent hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/60 focus-visible:ring-offset-2 focus-visible:ring-offset-white"
           >
-            See Ozaukee County homes for sale
+            {copy.search}
           </ListingSearchLink>
           <GetAlertsLine />
         </div>
@@ -161,13 +129,13 @@ export default async function BuyPage() {
       {/* Why buy with me */}
       <section className="mx-auto max-w-3xl px-6 py-12">
         <h2 className="font-display text-2xl font-semibold tracking-[-0.01em] text-ink">
-          Why buy with me
+          {copy.pillars.heading}
         </h2>
         <div className="mt-8 space-y-8">
-          {PILLARS.map((p) => (
-            <div key={p.n} className="flex gap-5">
+          {copy.pillars.items.map((p, i) => (
+            <div key={p.title} className="flex gap-5">
               <span className="font-display text-sm font-semibold text-ink-soft/70">
-                {p.n}
+                {String(i + 1).padStart(2, "0")}
               </span>
               <div>
                 <h3 className="text-[15px] font-semibold text-ink">
@@ -186,7 +154,7 @@ export default async function BuyPage() {
       {areas.length > 0 ? (
         <section className="mx-auto max-w-3xl px-6 py-12">
           <h2 className="font-display text-2xl font-semibold tracking-[-0.01em] text-ink">
-            Explore by area
+            {copy.areas.heading}
           </h2>
           <ul className="mt-6 grid grid-cols-1 gap-2 sm:grid-cols-2">
             {areas.map((d) => (
@@ -195,7 +163,7 @@ export default async function BuyPage() {
                   href={`/search/${d.slug}`}
                   className="text-[14px] text-ink-soft/75 underline-offset-4 hover:text-ink hover:underline"
                 >
-                  Homes for sale in {shortGeo(d.geo)}
+                  {copy.areas.linkPrefix} {shortGeo(d.geo)}
                 </Link>
               </li>
             ))}
@@ -206,10 +174,10 @@ export default async function BuyPage() {
       {/* FAQ */}
       <section className="mx-auto max-w-3xl px-6 py-12 pb-24">
         <h2 className="font-display text-2xl font-semibold tracking-[-0.01em] text-ink">
-          Buyer questions, answered
+          {copy.faq.heading}
         </h2>
         <dl className="mt-6 divide-y divide-ink/10 border-t border-ink/10">
-          {FAQS.map((f) => (
+          {copy.faq.items.map((f) => (
             <div key={f.q} className="py-6">
               <dt className="text-[15px] font-semibold text-ink">{f.q}</dt>
               <dd className="mt-2 max-w-xl text-[14px] leading-[1.7] text-ink-soft/75">
@@ -220,14 +188,14 @@ export default async function BuyPage() {
         </dl>
         {/* Many buyers have a home to sell first (T-092). */}
         <p className="mt-10 max-w-xl text-[15px] leading-[1.7] text-ink-soft/80">
-          Need to sell first?{" "}
+          {copy.sellFirst.lead}{" "}
           <Link
-            href="/home-value"
+            href={copy.sellFirst.link.href}
             className="underline underline-offset-4 hover:text-ink"
           >
-            Find out what your home is worth
+            {copy.sellFirst.link.text}
           </Link>
-          .
+          {copy.sellFirst.tail}
         </p>
       </section>
     </PublicShell>

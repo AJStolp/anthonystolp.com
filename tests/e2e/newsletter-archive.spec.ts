@@ -1,10 +1,19 @@
 import { test, expect, type APIRequestContext } from "@playwright/test";
-import { CONTENT_DATE as ISSUE_DATE } from "../../src/app/newsletter/2026-12/content-date";
+import archive from "../../content/newsletter/archive";
+import rawIssue from "../../content/newsletter/2026-12";
+import issueList from "../../content/newsletter/issues";
+import signup from "../../content/newsletter/signup";
+import type { NewsletterIssueContent } from "../../src/content/schema/newsletter-issue";
 
 // T-132: Issue 1 of The River Report at /newsletter/2026-12, and the archive at
 // /newsletter. Every check reads the raw server HTML through the request
 // fixture, which is what a crawler reads. No browser runs and no JavaScript
 // executes, so nothing here can reach /api/lead or /api/track.
+//
+// The words are marketing's, in content/newsletter/ (T-210), so every expected
+// word is read from those files: a copy change must not fail this spec. What it
+// holds is the page's shape: every paragraph, figure, heading, table cell and
+// link of the issue's file is on the page, and nothing the email alone says is.
 
 const SITE_URL = "https://anthonystolp.com";
 const AGENT_ID = `${SITE_URL}/#agent`;
@@ -12,49 +21,42 @@ const ISSUE = "/newsletter/2026-12";
 const ISSUE_URL = `${SITE_URL}${ISSUE}`;
 const ARCHIVE = "/newsletter";
 const ARCHIVE_URL = `${SITE_URL}${ARCHIVE}`;
-const TITLE = "The River Report: December 2026";
-const DESCRIPTION =
-  "Ozaukee sold more homes in October while Washington County prices climbed. Plus the Firemen's Park vote. Anthony Stolp's monthly local market newsletter.";
+const issueFile: NewsletterIssueContent = rawIssue;
+const ENTRY = issueList.issues.find((i) => i.slug === "2026-12")!;
+const TITLE = ENTRY.title;
+const DESCRIPTION = ENTRY.description;
+const ISSUE_DATE = issueFile.updated;
 
-// The draft is deleted in the same change that publishes it, so its figures
-// are written out here. A figure mistyped or dropped while copying it into the
-// page fails the test.
-const FIGURES = [
-  "103 homes", "up 8.4% from 95", "fell 3.5%",
-  "$2 million", "about 16 acres", "39 acre site", "about another $3 million",
-  "$420,000", "up 10.5% from $380,000", "139 from 156", "3.6 months", "$419,500, up 8.1%",
-  "GMAR counted 103 Ozaukee sales and WRA counted 97",
-  "56 homes for sale", "up 26%", "$499,900", "about 15%", "31 days", "98% of asking",
-  "7.33%", "6.25%", "(98% of asking, not 102%)", "within 24 hours",
-];
-const TABLE_CELLS = [
-  "Homes sold", "103", "95", "up 8.4%",
-  "Listings", "150", "122", "up 23.0%",
-  "Median sale price", "$475,000", "$485,950", "down 2.3%",
-  "Months of inventory", "3.8", "no change",
-  "Median, year to date", "$505,000", "$479,900", "up 5.2%",
-];
-const HEADINGS = [
-  "Around the two counties",
-  "The numbers",
-  "One thing to do this month",
-  "Your street",
-  "Sources",
-];
-const SOURCE_LINKS = [
-  "https://gmar.com/wp-content/uploads/2026/11/10-31-2026-Housing-Statistics-PR.pdf",
-  "https://www.wra.org/media/afwd3hf0/wisconsin_housing_report_october_2026.pdf",
-  "https://www.ozaukeepress.com/content/officials-back-plan-buy-park-add-fairgrounds",
-  "https://www.realtor.com/realestateandhomes-search/Cedarburg_WI/overview",
-];
-const INTERNAL_LINKS = [
-  "/search/west-bend-homes-for-sale",
-  "/search/hartford-homes-for-sale",
-  "/search/germantown-homes-for-sale",
-  "/search/cedarburg-homes-for-sale",
-  "/blog/cedarburg-market-nov-2026",
-  "/home-value",
-];
+type Run = Extract<NewsletterIssueContent["blocks"][number], { kind: "p" }>["content"][number];
+// A paragraph as the page reads it. A paragraph with Anthony's number in it is
+// checked by the street link test instead.
+const paragraph = (content: Run[]): string | null =>
+  content.some((c) => typeof c !== "string" && "insert" in c)
+    ? null
+    : content.map((c) => (typeof c === "string" ? c : "strong" in c ? c.strong : "br" in c ? " " : "text" in c ? c.text : "")).join("");
+const BLOCK_TEXT = issueFile.blocks.flatMap((b) =>
+  b.kind === "figure" || b.kind === "h2" ? [b.text] : b.kind === "p" ? [paragraph(b.content)].filter((t) => t !== null) : [],
+);
+const TABLE = issueFile.blocks.find((b) => b.kind === "table")!;
+const TABLE_CELLS = TABLE.kind === "table" ? [...TABLE.columns.slice(1), ...TABLE.rows.flat()] : [];
+const HEADINGS = issueFile.blocks.flatMap((b) => (b.kind === "h2" ? [b.text] : []));
+// Every link the file puts in the issue, as the page writes it.
+const LINKS = issueFile.blocks.flatMap((b) =>
+  b.kind === "p"
+    ? b.content.flatMap((c) =>
+        typeof c !== "string" && "href" in c
+          ? [
+              c.utm
+                ? `${c.href}?utm_source=river-report&utm_medium=web&utm_campaign=${c.utm.campaign}&utm_content=${c.utm.content}`
+                : c.href,
+            ]
+          : [],
+      )
+    : b.kind === "sources"
+      ? b.items.map((s) => s.href)
+      : [],
+);
+const INTERNAL_LINKS = [...new Set(LINKS.filter((h) => h.startsWith("/")).map((h) => h.split("?")[0]))];
 
 async function html(request: APIRequestContext, path: string): Promise<string> {
   const res = await request.get(path, { maxRedirects: 0 });
@@ -80,6 +82,9 @@ function article(doc: string): string {
 function text(fragment: string): string {
   return decode(fragment.replace(/<!-- -->/g, "").replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ");
 }
+
+// A tag is a space in text(), so a link before a comma reads "Bend , Hartford".
+const tight = (s: string) => s.replace(/\s+/g, " ").replace(/ ([.,;:)])/g, "$1").trim();
 
 function anchors(fragment: string): { href: string; attrs: string }[] {
   return [...fragment.matchAll(/<a\b([^>]*)\shref="([^"]+)"([^>]*)>/g)].map((m) => ({
@@ -116,8 +121,8 @@ test.describe("/newsletter/2026-12", () => {
     const doc = await html(request, ISSUE);
     for (const leftover of [
       "Notes for Claude", "target_path", "EMAIL ONLY", "Subject:", "Preheader:",
-      "Ozaukee sold more homes in October. Washington County sold fewer.",
-      "Plus the county's $2 million Firemen's Park purchase, and what Cedarburg looks like heading into winter.",
+      ENTRY.subject,
+      ENTRY.preheader,
     ]) {
       expect(decode(doc), leftover).not.toContain(leftover);
     }
@@ -125,10 +130,9 @@ test.describe("/newsletter/2026-12", () => {
     // The signup card's "Your zip (optional)" field is not one.
     const h2Text = [...doc.matchAll(/<h2\b[^>]*>([\s\S]*?)<\/h2>/g)].map((m) => text(m[1]).trim());
     expect(h2Text.filter((h) => h.startsWith("Your zip"))).toEqual([]);
-    const body = text(article(doc));
-    expect(body).toContain("Hi, I'm Anthony Stolp. Welcome to the first issue of The River Report.");
-    expect(body).toContain("Talk soon, Anthony");
-    for (const f of FIGURES) expect(body, f).toContain(f);
+    const body = tight(text(article(doc)));
+    expect(BLOCK_TEXT.length).toBeGreaterThan(10);
+    for (const t of BLOCK_TEXT) expect(body, t).toContain(tight(t));
     const h2s = [...doc.matchAll(/<h2\b[^>]*>([^<]*)<\/h2>/g)].map((m) => decode(m[1]));
     expect(h2s.filter((h) => HEADINGS.includes(h))).toEqual(HEADINGS);
   });
@@ -156,7 +160,7 @@ test.describe("/newsletter/2026-12", () => {
     expect(m, "the page has a <table>").not.toBeNull();
     const table = m![1];
     expect(text(/<caption\b[^>]*>([\s\S]*?)<\/caption>/.exec(table)?.[1] ?? "").trim()).toBe(
-      "Ozaukee County, October 2026",
+      TABLE.kind === "table" ? TABLE.caption : "",
     );
     const cells = [...table.matchAll(/<t[hd]\b[^>]*>([\s\S]*?)<\/t[hd]>/g)].map((c) => text(c[1]).trim());
     for (const c of TABLE_CELLS) expect(cells, c).toContain(c);
@@ -165,7 +169,7 @@ test.describe("/newsletter/2026-12", () => {
   test("sources are visible links, and the internal links resolve", async ({ request }) => {
     const doc = article(await html(request, ISSUE));
     const hrefs = anchors(doc).map((a) => a.href);
-    expect(hrefs).toEqual(expect.arrayContaining([...SOURCE_LINKS, ...INTERNAL_LINKS, ARCHIVE]));
+    expect(hrefs).toEqual(expect.arrayContaining([...LINKS, ARCHIVE]));
     for (const path of INTERNAL_LINKS) await html(request, path);
   });
 
@@ -188,13 +192,13 @@ test.describe("/newsletter/2026-12", () => {
     expect(a.dateModified).toBe(ISSUE_DATE);
     expect(a.mainEntityOfPage).toBe(ISSUE_URL);
     expect(a.author).toEqual({ "@type": "RealEstateAgent", "@id": AGENT_ID });
-    expect((a.about as Node[]).map((p) => p.name)).toEqual(["Ozaukee County, WI", "Washington County, WI"]);
+    expect((a.about as Node[]).map((p) => p.name)).toEqual(issueFile.about);
 
     const crumbs = nodes.find((n) => n["@type"] === "BreadcrumbList");
     expect((crumbs?.itemListElement as Node[]).map((i) => [i.name, i.item])).toEqual([
       ["Home", SITE_URL],
-      ["Newsletter", ARCHIVE_URL],
-      ["December 2026", ISSUE_URL],
+      [archive.breadcrumb, ARCHIVE_URL],
+      [issueFile.breadcrumb, ISSUE_URL],
     ]);
     const all = JSON.stringify(nodes);
     expect(all).not.toContain('"Review"');
@@ -207,13 +211,13 @@ test.describe("/newsletter", () => {
     request,
   }) => {
     const doc = await html(request, ARCHIVE);
-    expect(h1s(doc)).toEqual(["The River Report"]);
+    expect(h1s(doc)).toEqual([archive.h1]);
     expect(canonicals(doc)).toEqual([ARCHIVE_URL]);
     expect(doc).not.toMatch(/[–—]/);
-    const signup = doc.indexOf("Send me The River Report");
+    const card = doc.indexOf(signup.card.button);
     const issueLink = doc.indexOf(`href="${ISSUE}"`);
-    expect(signup, "the signup card").toBeGreaterThan(-1);
-    expect(issueLink, "a link to the December issue").toBeGreaterThan(signup);
+    expect(card, "the signup card").toBeGreaterThan(-1);
+    expect(issueLink, "a link to the December issue").toBeGreaterThan(card);
     expect(decode(doc)).toContain(TITLE);
   });
 });
