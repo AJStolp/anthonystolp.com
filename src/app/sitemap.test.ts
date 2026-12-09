@@ -42,6 +42,12 @@ const postUpdatedIn = (file: string, slug: string) => async () =>
   ((await import(file)) as { default: { posts: { slug: string; updated: string }[] } }).default.posts.find(
     (p) => p.slug === slug,
   )!.updated;
+// /reviews' copy and its reviews each carry a date, and the page changes when
+// either does, so its lastmod is the later of the two (T-213).
+const reviewsUpdated = async () => {
+  const [page, locked] = [await updatedIn("@content/pages/reviews")(), await updatedIn("@/content/locked/reviews")()];
+  return page > locked ? page : locked;
+};
 
 const CORE: [path: string, date: () => Promise<string>][] = [
   ["/", dateIn("./content-date")],
@@ -49,11 +55,11 @@ const CORE: [path: string, date: () => Promise<string>][] = [
   ["/sell", updatedIn("@content/pages/sell")],
   ["/home-value", dateIn("./home-value/content-date")],
   ["/about", dateIn("./about/content-date")],
-  ["/reviews", dateIn("./reviews/content-date")],
-  ["/northwoods", dateIn("./northwoods/content-date")],
-  ["/privacy", dateIn("./privacy/content-date")],
-  ["/terms", dateIn("./terms/content-date")],
-  ["/fair-housing", dateIn("./fair-housing/content-date")],
+  ["/reviews", reviewsUpdated],
+  ["/northwoods", updatedIn("@content/pages/northwoods")],
+  ["/privacy", updatedIn("@/content/locked/privacy")],
+  ["/terms", updatedIn("@/content/locked/terms")],
+  ["/fair-housing", updatedIn("@/content/locked/fair-housing")],
   ["/blog/cedarburg-market-nov-2026", postUpdatedIn("@content/blog/posts", "cedarburg-market-nov-2026")],
   ["/newsletter/2026-12", dateIn("./newsletter/2026-12/content-date")],
 ];
