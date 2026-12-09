@@ -40,10 +40,10 @@ const updatedIn = (file: string) => async () => ((await import(file)) as { defau
 
 const CORE: [path: string, date: () => Promise<string>][] = [
   ["/", dateIn("./content-date")],
-  ["/buy", dateIn("./buy/content-date")],
+  ["/buy", updatedIn("@content/pages/buy")],
   ["/sell", updatedIn("@content/pages/sell")],
-  ["/home-value", dateIn("./home-value/content-date")],
-  ["/about", dateIn("./about/content-date")],
+  ["/home-value", updatedIn("@content/pages/home-value")],
+  ["/about", updatedIn("@content/pages/about")],
   ["/reviews", dateIn("./reviews/content-date")],
   ["/northwoods", dateIn("./northwoods/content-date")],
   ["/privacy", dateIn("./privacy/content-date")],

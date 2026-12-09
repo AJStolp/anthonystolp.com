@@ -1,9 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { expect, test, type APIRequestContext } from "@playwright/test";
 import { CONTENT_DATE as HOME } from "../../src/app/content-date";
-import { CONTENT_DATE as BUY } from "../../src/app/buy/content-date";
-import { CONTENT_DATE as HOME_VALUE } from "../../src/app/home-value/content-date";
-import { CONTENT_DATE as ABOUT } from "../../src/app/about/content-date";
+import { about, asHtml, buy, homeValue, literal } from "./copy/buy-home-value-about";
 import { CONTENT_DATE as NORTHWOODS } from "../../src/app/northwoods/content-date";
 import { CONTENT_DATE as PRIVACY } from "../../src/app/privacy/content-date";
 import { CONTENT_DATE as TERMS } from "../../src/app/terms/content-date";
@@ -40,8 +38,11 @@ const GUIDES = [
 const TOWN_LINK = '<a class="[^"]*" href="/home-value">See what your home is worth</a>.';
 const GUIDE =
   'Want a straight number before you decide anything\\? <a class="[^"]*" href="/home-value">Get my free home value</a>, personally prepared within 24 hours.';
-const BUY_LINE =
-  'Need to sell first\\? <a class="[^"]*" href="/home-value">Find out what your home is worth</a>.';
+// /buy's words are in content/pages/buy.ts (T-211); its link must still go
+// to /home-value.
+const BUY_LINE = `${literal(asHtml(buy.sellFirst.lead))} <a class="[^"]*" href="/home-value">${literal(
+  asHtml(buy.sellFirst.link.text),
+)}</a>${literal(asHtml(buy.sellFirst.tail))}`;
 
 async function copy(request: APIRequestContext, path: string): Promise<string> {
   const res = await request.get(path, { maxRedirects: 0 });
@@ -104,15 +105,18 @@ test.describe("The home value sentence, in the server HTML", () => {
     const html = await copy(request, "/buy");
     expect(count(html, BUY_LINE)).toBe(1);
     const at = html.search(new RegExp(BUY_LINE));
-    expect(html.indexOf("Buyer questions, answered")).toBeLessThan(at);
+    expect(html.indexOf(asHtml(buy.faq.heading))).toBeGreaterThan(-1);
+    expect(html.indexOf(asHtml(buy.faq.heading))).toBeLessThan(at);
     expect(html.indexOf("<footer")).toBeGreaterThan(at);
   });
 
-  test("/about's Ask for my home value button points at /home-value", async ({
+  test("/about's home value button points at /home-value", async ({
     request,
   }) => {
     const html = await copy(request, "/about");
-    expect(html).toMatch(/<a [^>]*href="\/home-value"[^>]*><span>Ask for my home value<\/span>/);
+    expect(html).toMatch(
+      new RegExp(`<a [^>]*href="/home-value"[^>]*><span>${literal(asHtml(about.buttons.homeValue.text))}</span>`),
+    );
   });
 });
 
@@ -145,9 +149,9 @@ test.describe("The home value sentence, on fixture pages", () => {
 test.describe("Sitemap lastmod", () => {
   const CORE: [path: string, date: string][] = [
     ["/", HOME],
-    ["/buy", BUY],
-    ["/home-value", HOME_VALUE],
-    ["/about", ABOUT],
+    ["/buy", buy.updated],
+    ["/home-value", homeValue.updated],
+    ["/about", about.updated],
     ["/northwoods", NORTHWOODS],
     ["/privacy", PRIVACY],
     ["/terms", TERMS],
