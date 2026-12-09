@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
+import { getBlogPost } from "../../src/lib/blog-posts";
 
 // Google finds pages by following links in the HTML it fetches, and on
 // 2026-11-19 nothing it fetched linked to a city page or a seller guide, so
@@ -125,8 +126,10 @@ test("a city page links to every other city page, the guides, /buy and /about, w
 });
 
 // The market post is not a niche_pages row, so only the sitemap found it until
-// the footer linked it (T-109). Written out, like the slugs above.
+// the footer linked it (T-109). Its URL is written out, like the slugs above;
+// its link text is copy, read from content/blog/posts.ts (T-209).
 const MARKET_POST = "/blog/cedarburg-market-nov-2026";
+const MARKET_POST_LABEL = getBlogPost("cedarburg-market-nov-2026").footerLabel;
 
 test("the footer links the Cedarburg market post from the home page and a city page, and it returns 200", async ({
   request,
@@ -134,9 +137,11 @@ test("the footer links the Cedarburg market post from the home page and a city p
   for (const path of ["/", CEDARBURG]) {
     const html = await serverHtml(request, path);
     expect(hrefs(html), `${path} links to ${MARKET_POST}`).toContain(MARKET_POST);
-    expect(html.replace(/<!-- -->/g, "")).toMatch(
-      new RegExp(`<a\\b[^>]*href="${MARKET_POST}"[^>]*>Cedarburg market, November 2026</a>`),
-    );
+    const links = [...html.replace(/<!-- -->/g, "").matchAll(/<a\b[^>]*href="([^"]+)"[^>]*>([^<]*)<\/a>/g)];
+    expect(links.map((m) => [m[1], m[2].replace(/&#x27;/g, "'").replace(/&amp;/g, "&")])).toContainEqual([
+      MARKET_POST,
+      MARKET_POST_LABEL,
+    ]);
   }
   await serverHtml(request, MARKET_POST);
 });

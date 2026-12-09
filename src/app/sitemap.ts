@@ -11,7 +11,7 @@ import { CONTENT_DATE as NORTHWOODS_DATE } from "./northwoods/content-date";
 import { CONTENT_DATE as PRIVACY_DATE } from "./privacy/content-date";
 import { CONTENT_DATE as TERMS_DATE } from "./terms/content-date";
 import { CONTENT_DATE as FAIR_HOUSING_DATE } from "./fair-housing/content-date";
-import { CONTENT_DATE as BLOG_DATE } from "./blog/content-date";
+import blogIndex from "@content/pages/blog-index";
 import { CONTENT_DATE as NEWSLETTER_DATE } from "./newsletter/content-date";
 import { BLOG_POSTS, blogPostPath } from "@/lib/blog-posts";
 import { NEWSLETTER_ISSUES, newsletterIssuePath } from "@/lib/newsletter-issues";
@@ -30,10 +30,10 @@ function listingModified(updatedAt: string | null | undefined): Date | undefined
 }
 
 // /blog changes when its own copy does or when a post is added to it, so its
-// lastmod is the later of its content date and its newest post's publish date.
-// Calendar dates in YYYY-MM-DD order the same as strings.
+// lastmod is the later of its copy's updated date and its newest post's
+// publish date. Calendar dates in YYYY-MM-DD order the same as strings.
 function blogIndexModified(): string {
-  return laterOf(BLOG_DATE, BLOG_POSTS[0]?.datePublished);
+  return laterOf(blogIndex.updated, BLOG_POSTS[0]?.datePublished);
 }
 
 // /newsletter the same way, from its newest issue.
