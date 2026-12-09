@@ -5,20 +5,19 @@ import { flushSync } from "react-dom";
 import Link from "next/link";
 import { Menu, X } from "lucide-react";
 import { lockPageScroll } from "@/components/LenisProvider";
+import type { SiteChromeCopy } from "@/content/schema/site-chrome";
 
 const SCROLL_THRESHOLD = 80;
 const MOBILE_NAV_ID = "mobile-nav";
 
-const LINKS: { href: string; label: string }[] = [
-  { href: "/buy", label: "Buy" },
-  { href: "/sell", label: "Sell" },
-  { href: "/northwoods", label: "Northwoods" },
-  { href: "/newsletter", label: "Newsletter" },
-  { href: "/about", label: "About" },
-  { href: "/#contact", label: "Contact" },
-];
+type Props = {
+  // The header's words, from content/site/chrome.ts (T-212). PublicShell, a
+  // server component, loads them and passes them in, so this client component
+  // does not carry its own copy of the file.
+  copy: SiteChromeCopy["nav"];
+};
 
-export function Nav() {
+export function Nav({ copy }: Props) {
   const lastY = useRef(0);
   const ticking = useRef(false);
   const button = useRef<HTMLButtonElement>(null);
@@ -109,17 +108,17 @@ export function Nav() {
           className="font-display text-[14px] font-semibold uppercase tracking-[0.28em] text-ink"
           onClick={() => setMobileOpen(false)}
         >
-          Anthony Stolp
+          {copy.home}
         </Link>
 
         <nav className="hidden items-center gap-8 lg:flex">
-          {LINKS.map((l) => (
+          {copy.links.map((l) => (
             <Link
               key={l.href}
               href={l.href}
               className="text-[11px] uppercase tracking-[0.28em] text-ink-soft/75 underline-offset-4 transition-colors hover:text-ink hover:underline"
             >
-              {l.label}
+              {l.text}
             </Link>
           ))}
         </nav>
@@ -128,7 +127,7 @@ export function Nav() {
           ref={button}
           type="button"
           onClick={() => setMobileOpen((v) => !v)}
-          aria-label={mobileOpen ? "Close menu" : "Open menu"}
+          aria-label={mobileOpen ? copy.closeMenu : copy.openMenu}
           aria-expanded={mobileOpen}
           aria-controls={MOBILE_NAV_ID}
           className="flex h-9 w-9 items-center justify-center text-ink lg:hidden"
@@ -149,7 +148,7 @@ export function Nav() {
         className="border-t border-ink/10 bg-white lg:hidden"
       >
         <ul className="flex flex-col">
-          {LINKS.map((l, i) => (
+          {copy.links.map((l, i) => (
             <li key={l.href} className="border-b border-ink/5 last:border-b-0">
               <Link
                 ref={i === 0 ? firstLink : undefined}
@@ -157,7 +156,7 @@ export function Nav() {
                 onClick={close}
                 className="block px-6 py-4 text-[12px] uppercase tracking-[0.28em] text-ink"
               >
-                {l.label}
+                {l.text}
               </Link>
             </li>
           ))}

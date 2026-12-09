@@ -1,7 +1,8 @@
 import { createClient } from "@supabase/supabase-js";
 import { expect, test, type APIRequestContext } from "@playwright/test";
-import { CONTENT_DATE as HOME } from "../../src/app/content-date";
-import { about, asHtml, buy, homeValue, literal } from "./copy/buy-home-value-about";
+import home from "../../content/pages/home";
+import { about, asHtml, buy, homeValue } from "./copy/buy-home-value-about";
+import { escapeRegExp } from "./site-copy";
 import northwoods from "../../content/pages/northwoods";
 import searchTemplate from "../../content/templates/search";
 import { fillSlots } from "../../src/content/slots";
@@ -42,20 +43,18 @@ const GUIDES = [
   "/search/downsizing-in-wisconsin",
 ];
 
-// Copy as it reads in a regular expression.
-const re = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const linkLine = (line: { lead: string; link: { text: string; href: string }; tail: string }) =>
-  `${re(line.lead)} <a class="[^"]*" href="${re(line.link.href)}">${re(line.link.text)}</a>${re(line.tail)}`;
+  `${escapeRegExp(line.lead)} <a class="[^"]*" href="${escapeRegExp(line.link.href)}">${escapeRegExp(line.link.text)}</a>${escapeRegExp(line.tail)}`;
 
-const TOWN_LINK = `<a class="[^"]*" href="${re(T.townHomeValue.link.href)}">${re(T.townHomeValue.link.text)}</a>${re(T.townHomeValue.tail)}`;
+const TOWN_LINK = `<a class="[^"]*" href="${escapeRegExp(T.townHomeValue.link.href)}">${escapeRegExp(T.townHomeValue.link.text)}</a>${escapeRegExp(T.townHomeValue.tail)}`;
 const GUIDE = linkLine(T.guideHomeValue);
 // The town FAQ heading's own words, after the town's name.
 const QUESTIONS = fillSlots(T.faq.heading, { geo: "" }).trim();
 // /buy's words are in content/pages/buy.ts (T-211); its link must still go
 // to /home-value.
-const BUY_LINE = `${literal(asHtml(buy.sellFirst.lead))} <a class="[^"]*" href="/home-value">${literal(
+const BUY_LINE = `${escapeRegExp(asHtml(buy.sellFirst.lead))} <a class="[^"]*" href="/home-value">${escapeRegExp(
   asHtml(buy.sellFirst.link.text),
-)}</a>${literal(asHtml(buy.sellFirst.tail))}`;
+)}</a>${escapeRegExp(asHtml(buy.sellFirst.tail))}`;
 
 async function copy(request: APIRequestContext, path: string): Promise<string> {
   const res = await request.get(path, { maxRedirects: 0 });
@@ -68,10 +67,10 @@ async function copy(request: APIRequestContext, path: string): Promise<string> {
 const count = (html: string, pattern: string) =>
   (html.match(new RegExp(pattern, "g")) ?? []).length;
 
-const townLine = (sentence: string) => `${re(sentence)} ${TOWN_LINK}`;
-const ANY_TOWN_LINE = `${re(T.townHomeValue.lead)
-  .replace(re("{article}"), "an?")
-  .replace(re("{town}"), "[A-Z][A-Za-z ]+")} ${TOWN_LINK}`;
+const townLine = (sentence: string) => `${escapeRegExp(sentence)} ${TOWN_LINK}`;
+const ANY_TOWN_LINE = `${escapeRegExp(T.townHomeValue.lead)
+  .replace(escapeRegExp("{article}"), "an?")
+  .replace(escapeRegExp("{town}"), "[A-Z][A-Za-z ]+")} ${TOWN_LINK}`;
 
 test.describe("The home value sentence, in the server HTML", () => {
   for (const [town, sentence] of TOWNS) {
@@ -131,7 +130,7 @@ test.describe("The home value sentence, in the server HTML", () => {
   }) => {
     const html = await copy(request, "/about");
     expect(html).toMatch(
-      new RegExp(`<a [^>]*href="/home-value"[^>]*><span>${literal(asHtml(about.buttons.homeValue.text))}</span>`),
+      new RegExp(`<a [^>]*href="/home-value"[^>]*><span>${escapeRegExp(asHtml(about.buttons.homeValue.text))}</span>`),
     );
   });
 });
@@ -164,7 +163,7 @@ test.describe("The home value sentence, on fixture pages", () => {
 
 test.describe("Sitemap lastmod", () => {
   const CORE: [path: string, date: string][] = [
-    ["/", HOME],
+    ["/", home.updated],
     ["/buy", buy.updated],
     ["/home-value", homeValue.updated],
     ["/about", about.updated],

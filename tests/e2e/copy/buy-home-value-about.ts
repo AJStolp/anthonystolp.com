@@ -23,8 +23,3 @@ export function asHtml(text: string): string {
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#x27;");
 }
-
-/** Text as a regular expression source that matches it and nothing else. */
-export function literal(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}

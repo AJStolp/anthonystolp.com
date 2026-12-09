@@ -3,6 +3,7 @@ import raw from "../../content/pages/blog-index";
 import { load } from "../../src/content/load";
 import { schema } from "../../src/content/schema/blog-index";
 import { BLOG_POSTS, blogPostPath, formatPostDate } from "../../src/lib/blog-posts";
+import { chrome, escapeRegExp } from "./site-copy";
 
 // T-111: /blog was a 404 above the one market post. Every check reads the raw
 // server HTML through the request fixture, which is what a crawler and the
@@ -206,12 +207,18 @@ test.describe("/blog index", () => {
   }) => {
     for (const path of ["/", PATH, POST.path]) {
       const doc = (await html(request, path)).replace(/<!-- -->/g, "");
-      const nav = /<nav aria-label="Market updates">([\s\S]*?)<\/nav>/.exec(doc);
+      // The footer's words are in content/site/chrome.ts (T-212).
+      const nav = new RegExp(
+        `<nav aria-label="${escapeRegExp(chrome.footer.marketUpdates.heading)}">([\\s\\S]*?)<\\/nav>`,
+      ).exec(doc);
       expect(nav, `${path} has the Market updates list`).not.toBeNull();
       const links = [...nav![1].matchAll(/<a\b[^>]*href="([^"]+)"[^>]*>([^<]*)<\/a>/g)].map(
         (m) => [m[1], decode(m[2])],
       );
-      expect(links, path).toEqual([...POSTS.map((p) => [p.path, p.footerLabel]), ["/blog", "All posts"]]);
+      expect(links, path).toEqual([
+        ...POSTS.map((p) => [p.path, p.footerLabel]),
+        [chrome.footer.marketUpdates.all.href, chrome.footer.marketUpdates.all.text],
+      ]);
     }
   });
 });

@@ -1,6 +1,14 @@
 import { describe, expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { TownPageTiles, TownTiles } from "@/components/TownTiles";
+import raw from "@content/site/sections";
+import { load } from "@/content/load";
+import { schema } from "@/content/schema/site-sections";
+import { fillSlots } from "@/content/slots";
+
+// The tiles' words are marketing's, in content/site/sections.ts (T-212), so
+// they are read from there; the classes and URLs stay written out below.
+const copy = load(schema, raw, "site/sections.ts").townTiles;
 
 // T-189: a town tile is a plain warm card. No color block, no accent line, the
 // same thin border and background as the Northwoods card, on the homepage and
@@ -67,7 +75,7 @@ const tile = (key: string, placement: string, wide: boolean) =>
   `<a href="${href(key, placement).replaceAll("&", "&amp;")}" class="${LINK}">` +
   `<div class="${INNER}">` +
   `<h3 class="${wide ? WIDE_HEADING : SMALL_HEADING}">${NAME[key]}</h3>` +
-  `<span class="${LABEL}">See homes</span>` +
+  `<span class="${LABEL}">${copy.seeHomes}</span>` +
   `</div></a>`;
 
 // Every link whose markup holds an h3, in page order: the town tiles.
@@ -124,8 +132,11 @@ describe("the homepage town tiles", () => {
     const guides = [...html.matchAll(/<\/a><a\b[^>]*\shref="([^"]+)"[^>]*>([^<]*)<\/a><\/li>/g)].map(
       (m) => [m[1], m[2]],
     );
-    expect(guides.filter(([, text]) => text.endsWith("buyer guide"))).toEqual(
-      HOME_TOWNS.map((key) => [`/search/${key}-homes-for-sale`, `${NAME[key]} buyer guide`]),
+    expect(guides.filter(([href]) => href.startsWith("/search/"))).toEqual(
+      HOME_TOWNS.map((key) => [
+        `/search/${key}-homes-for-sale`,
+        fillSlots(copy.buyerGuide, { town: NAME[key] }),
+      ]),
     );
   });
 });

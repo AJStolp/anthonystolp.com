@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import T from "../../content/templates/search";
-import { fillSlots } from "../../src/content/slots";
 import { testEmail } from "./test-email";
+import { fillSlots, forms } from "./site-copy";
 
 // T-106: the six Washington County pages (West Bend, Hartford, Germantown,
 // homes for sale and home value) went live as niche_pages rows on 2026-11-26.
@@ -96,8 +96,8 @@ test.describe("Washington County buy pages, in the server HTML", () => {
       expect(url.searchParams.get("utm_content")).toBe(slug);
       expect(html).not.toContain("county-Ozaukee");
       // The town page's card is fixed to the town: no dropdown.
-      expect(count(html, `Get new ${name} listings first`)).toBeGreaterThanOrEqual(1);
-      expect(html).not.toContain("Choose a town");
+      expect(count(html, fillSlots(forms.listingAlert.heading, { town: name }))).toBeGreaterThanOrEqual(1);
+      expect(html).not.toContain(forms.listingAlert.chooseTown);
     });
   }
 });
@@ -110,13 +110,13 @@ test.describe("Washington County alert cards", () => {
     await gotoHydrated(page, "/search/west-bend-homes-for-sale");
     const card = page
       .locator("#alerts")
-      .getByRole("region", { name: "Get new West Bend listings first" });
+      .getByRole("region", { name: fillSlots(forms.listingAlert.heading, { town: "West Bend" }) });
     await card.scrollIntoViewIfNeeded();
-    await card.getByLabel("First name").fill("Jamie");
-    await card.getByLabel("Last name").fill("Rivera");
-    await card.getByLabel("Email", { exact: true }).fill(testEmail("west-bend"));
+    await card.getByLabel(forms.listingAlert.firstName).fill("Jamie");
+    await card.getByLabel(forms.listingAlert.lastName).fill("Rivera");
+    await card.getByLabel(forms.listingAlert.email, { exact: true }).fill(testEmail("west-bend"));
     await card.getByLabel(/I agree to the/).check();
-    await card.getByRole("button", { name: /Get West Bend listings/ }).click();
+    await card.getByRole("button", { name: fillSlots(forms.listingAlert.submit, { town: "West Bend" }) }).click();
 
     await expect(card.getByRole("status")).toContainText("West Bend");
     expect(leads).toHaveLength(1);
@@ -130,17 +130,17 @@ test.describe("Washington County alert cards", () => {
     await gotoHydrated(page, "/");
     const card = page
       .locator("section#homes")
-      .getByRole("region", { name: "Get new Ozaukee County listings first" });
+      .getByRole("region", { name: fillSlots(forms.listingAlert.heading, { town: "Ozaukee County" }) });
     await card.scrollIntoViewIfNeeded();
-    await card.getByLabel("Town", { exact: true }).selectOption("Germantown");
-    await card.getByLabel("First name").fill("Jamie");
-    await card.getByLabel("Last name").fill("Rivera");
-    await card.getByLabel("Email", { exact: true }).fill(testEmail("home-germantown"));
+    await card.getByLabel(forms.listingAlert.town, { exact: true }).selectOption("Germantown");
+    await card.getByLabel(forms.listingAlert.firstName).fill("Jamie");
+    await card.getByLabel(forms.listingAlert.lastName).fill("Rivera");
+    await card.getByLabel(forms.listingAlert.email, { exact: true }).fill(testEmail("home-germantown"));
     await card.getByLabel(/I agree to the/).check();
-    await card.getByRole("button", { name: "Get Ozaukee County listings" }).click();
+    await card.getByRole("button", { name: fillSlots(forms.listingAlert.submit, { town: "Ozaukee County" }) }).click();
 
-    await expect(card.getByRole("status")).toContainText(
-      "You're set. I'll set up your Germantown alert myself",
+    await expect(card.getByRole("status")).toHaveText(
+      fillSlots(forms.listingAlert.done, { town: "Germantown" }),
     );
     expect(leads).toHaveLength(1);
     expect(leads[0]).toMatchObject({ source: "listing-alert", town: "Germantown" });

@@ -5,10 +5,12 @@ import { ListingAlertCard } from "@/components/ListingAlertCard";
 import { TownTiles } from "@/components/TownTiles";
 import { ALERT_TOWNS } from "@/lib/alert-towns";
 import { track } from "@/lib/track";
+import type { HomeCopy } from "@/content/schema/home";
 
 // "Homes for sale now", right under the homepage hero (T-089). The hero's
 // "See homes for sale" button is a plain href="#homes" that lands here.
-export function HomesForSale() {
+// Its words are in content/pages/home.ts (T-212), passed in by the page.
+export function HomesForSale({ copy }: { copy: HomeCopy["homes"] }) {
   const rootRef = useRef<HTMLElement | null>(null);
   // Once a page view. The ref survives React's dev double run of effects, and
   // a new visit to the page mounts a new component, so it counts again.
@@ -42,16 +44,16 @@ export function HomesForSale() {
           id="homes-heading"
           className="font-display text-[clamp(1.75rem,3vw,2.5rem)] font-semibold leading-[1.15] tracking-[-0.02em] text-ink"
         >
-          Homes for sale now
+          {copy.heading}
         </h2>
         <p className="mt-4 max-w-xl text-[15px] leading-[1.7] text-ink/70">
-          Every active home on the MLS, no sign up needed. Pick a town.
+          {copy.intro}
         </p>
 
         <TownTiles placement="home_tiles" />
 
         <p className="mt-14 font-display text-xl font-semibold tracking-[-0.01em] text-ink">
-          Want new listings in your town sent to you first?
+          {copy.alerts}
         </p>
         {/* The alert card with a town dropdown (T-095). Its own top margin
             is pulled in so it sits under the line above. */}

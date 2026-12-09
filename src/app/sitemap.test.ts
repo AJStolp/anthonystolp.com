@@ -50,7 +50,7 @@ const reviewsUpdated = async () => {
 };
 
 const CORE: [path: string, date: () => Promise<string>][] = [
-  ["/", dateIn("./content-date")],
+  ["/", updatedIn("@content/pages/home")],
   ["/buy", updatedIn("@content/pages/buy")],
   ["/sell", updatedIn("@content/pages/sell")],
   ["/home-value", updatedIn("@content/pages/home-value")],

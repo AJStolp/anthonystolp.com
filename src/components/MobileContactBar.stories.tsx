@@ -1,6 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { CELL } from "@/storybook/fixtures";
 import { MobileContactBar } from "./MobileContactBar";
+import raw from "@content/site/chrome";
+import { load } from "@/content/load";
+import { schema } from "@/content/schema/site-chrome";
+
+// The bar's words, from content/site/chrome.ts (T-212), as the root layout passes them.
+const copy = load(schema, raw, "site/chrome.ts").contactBar;
 
 /**
  * The call and text bar fixed to the bottom of every public page on phones,
@@ -11,7 +17,7 @@ import { MobileContactBar } from "./MobileContactBar";
 const meta = {
   title: "Public/MobileContactBar",
   component: MobileContactBar,
-  args: { cell: CELL },
+  args: { cell: CELL, copy },
   globals: { viewport: { value: "mobile1", isRotated: false } },
 } satisfies Meta<typeof MobileContactBar>;
 

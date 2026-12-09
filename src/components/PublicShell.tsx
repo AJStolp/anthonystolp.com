@@ -1,6 +1,12 @@
 import type { ReactNode } from "react";
 import { Nav } from "@/components/Nav";
 import { Footer } from "@/components/Footer";
+import raw from "@content/site/chrome";
+import { load } from "@/content/load";
+import { schema } from "@/content/schema/site-chrome";
+
+// The skip link's and the header's words are in content/site/chrome.ts (T-212).
+const chrome = load(schema, raw, "site/chrome.ts");
 
 type Props = {
   children: ReactNode;
@@ -30,9 +36,9 @@ export function PublicShell({
   return (
     <>
       <a href="#main" className="skip-link">
-        Skip to content
+        {chrome.skipLink}
       </a>
-      <Nav />
+      <Nav copy={chrome.nav} />
       <main
         id="main"
         tabIndex={-1}

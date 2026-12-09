@@ -1,0 +1,56 @@
+import type { SiteForms } from "@/content/schema/site-forms";
+
+export default {
+  contact: {
+    eyebrow: "Let's talk",
+    heading: ["Tell me what", "you're planning."],
+    intro: {
+      lead: "Call or text me at",
+      tail: ". You'll get me, not a call center. Or send a quick note below. No pressure, no scripts, and I reply within the day.",
+    },
+    email: "anthony@exsellexperts.com",
+    name: "Name",
+    emailLabel: "Email",
+    phone: "Phone (optional)",
+    phoneHint: "Only if you'd like a text follow-up",
+    intent: "I'm looking to",
+    intents: {
+      buy: "Buy a home",
+      sell: "Sell my home",
+      both: "Buy and sell",
+      exploring: "Just exploring",
+    },
+    message: "Anything else?",
+    messagePlaceholder: "Neighborhoods, timing, anything on your mind.",
+    riverReport: "Also send me The River Report, Anthony's monthly market email.",
+    send: "Send",
+    sending: "Sending…",
+    failed: "That didn't go through on my end. Try again, or call or text me at {cell}.",
+    sent: {
+      eyebrow: "Sent",
+      heading: "Got it.",
+      lead: "I'll reply within the day, usually sooner. If it's urgent, call or text me at",
+      tail: ".",
+      again: "Send another →",
+    },
+  },
+  listingAlert: {
+    heading: "Get new {town} listings first",
+    intro:
+      "Tell me what you're after and I'll send new {town} listings that fit as soon as they hit the MLS. No spam, unsubscribe any time.",
+    done: "You're set. I'll set up your {town} alert myself and you'll see the first matches soon. Questions? Call or text me at {cell}.",
+    town: "Town",
+    chooseTown: "Choose a town",
+    firstName: "First name",
+    lastName: "Last name",
+    email: "Email",
+    price: "Price range (optional)",
+    anyPrice: "Any price",
+    beds: "Beds (optional)",
+    anyBeds: "Any",
+    riverReport: "Also send me The River Report, Anthony's monthly market email.",
+    submit: "Get {town} listings",
+    sending: "Sending…",
+    failed: "Something went wrong. Try again?",
+  },
+} satisfies SiteForms;

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { Seo, Text, Updated } from "./shared";
-import { SlotText } from "./slots";
+import { SlotText } from "../slots";
 
 /** The content files this schema reads (`content:check` holds every file to exactly one). */
 export const files = /^pages\/northwoods\.ts$/;
