@@ -1,24 +1,26 @@
 import { BadgeCheck, Building2, MapPin, Clock } from "lucide-react";
+import type { HomeCopy } from "@/content/schema/home";
 
-export function TrustStrip() {
+// The four items' words are in content/pages/home.ts (T-212); the icons are
+// the code's.
+export function TrustStrip({ copy }: { copy: HomeCopy["trust"] }) {
   return (
     <section
-      aria-label="Credibility"
+      aria-label={copy.label}
       className="border-y border-ink/10 bg-white"
     >
       <div className="mx-auto grid max-w-6xl grid-cols-1 gap-x-8 gap-y-7 px-6 py-10 sm:grid-cols-2 md:px-12 lg:grid-cols-4">
-        <Item icon={BadgeCheck} label="Licensed">
-          WI Real Estate License #114204-94
+        <Item icon={BadgeCheck} label={copy.license.label}>
+          {copy.license.text}
         </Item>
-        <Item icon={Building2} label="Brokerage">
-          ExSell Experts | Epique Realty
+        <Item icon={Building2} label={copy.brokerage.label}>
+          {copy.brokerage.text}
         </Item>
-        <Item icon={MapPin} label="Service area">
-          Ozaukee and Washington counties first, plus Waukesha, Sheboygan,
-          and the Northwoods
+        <Item icon={MapPin} label={copy.area.label}>
+          {copy.area.text}
         </Item>
-        <Item icon={Clock} label="Response">
-          I reply the same day
+        <Item icon={Clock} label={copy.response.label}>
+          {copy.response.text}
         </Item>
       </div>
     </section>

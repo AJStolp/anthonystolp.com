@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 import { listAll } from "@/lib/niche-pages";
 import { getPublicPages } from "@/lib/properties";
-import { CONTENT_DATE as HOME_DATE } from "./content-date";
+import home from "@content/pages/home";
 import { CONTENT_DATE as BUY_DATE } from "./buy/content-date";
 import sell from "@content/pages/sell";
 import { CONTENT_DATE as HOME_VALUE_DATE } from "./home-value/content-date";
@@ -77,7 +77,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   return [
     {
       url: `${SITE_URL}/`,
-      lastModified: HOME_DATE,
+      lastModified: home.updated,
       changeFrequency: "monthly",
       priority: 1,
     },

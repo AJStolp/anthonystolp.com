@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
+import { escapeRegExp, home } from "./site-copy";
 
 // Google finds pages by following links in the HTML it fetches, and on
 // 2026-11-19 nothing it fetched linked to a city page or a seller guide, so
@@ -77,7 +78,7 @@ test("the home page server HTML links to every city page and guide, and each ret
   // The three Washington County towns are links now, not a sentence; only
   // Jackson and Slinger, which have no pages, stay as text.
   expect(anchors).not.toContain("Also serving Washington County");
-  expect(anchors).toContain("Also serving Jackson and Slinger.");
+  expect(anchors).toContain(home.communities.alsoServing.lead);
   expect(anchors).not.toMatch(/href="\/search\/(jackson|slinger)-/);
   // The guides are in the body too, not only the footer (T-160).
   for (const path of GUIDES) {
@@ -85,10 +86,10 @@ test("the home page server HTML links to every city page and guide, and each ret
   }
   for (const [slug, name] of TOWNS) {
     for (const [suffix, text] of [
-      ["homes-for-sale", `${name} homes for sale`],
-      ["home-value", `${name} home values`],
+      ["homes-for-sale", `${name} ${home.communities.homes}`],
+      ["home-value", `${name} ${home.communities.values}`],
     ]) {
-      const anchor = new RegExp(`<a\\b[^>]*href="/search/${slug}-${suffix}"[^>]*>${text}</a>`);
+      const anchor = new RegExp(`<a\\b[^>]*href="/search/${slug}-${suffix}"[^>]*>${escapeRegExp(text)}</a>`);
       expect(anchors, `"${text}" links to /search/${slug}-${suffix}`).toMatch(anchor);
     }
   }

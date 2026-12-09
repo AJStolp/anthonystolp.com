@@ -1,5 +1,12 @@
 import Link from "next/link";
 import { reviewDate, type Review } from "@/lib/reviews";
+import raw from "@content/site/sections";
+import { load } from "@/content/load";
+import { schema } from "@/content/schema/site-sections";
+
+// The quote is the client's, word for word; the link under it is in
+// content/site/sections.ts (T-212).
+const copy = load(schema, raw, "site/sections.ts").reviewQuote;
 
 // A client's own words, cut to the review's excerpt, with who said it and a
 // link to the whole review on /reviews. Used on the homepage, /about, /sell and
@@ -20,7 +27,7 @@ export function ReviewQuote({ review }: { review: Review }) {
         href={`/reviews#${review.id}`}
         className="mt-5 inline-block text-[14px] text-ink underline underline-offset-4"
       >
-        Read the full review
+        {copy.fullReview}
       </Link>
     </div>
   );

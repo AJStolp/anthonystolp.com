@@ -39,7 +39,7 @@ const dateIn = (file: string) => async () => ((await import(file)) as { CONTENT_
 const updatedIn = (file: string) => async () => ((await import(file)) as { default: { updated: string } }).default.updated;
 
 const CORE: [path: string, date: () => Promise<string>][] = [
-  ["/", dateIn("./content-date")],
+  ["/", updatedIn("@content/pages/home")],
   ["/buy", dateIn("./buy/content-date")],
   ["/sell", updatedIn("@content/pages/sell")],
   ["/home-value", dateIn("./home-value/content-date")],

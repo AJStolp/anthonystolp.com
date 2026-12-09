@@ -1,6 +1,7 @@
 import { test, expect, type APIRequestContext } from "@playwright/test";
 import { CONTENT_DATE as INDEX_DATE } from "../../src/app/blog/content-date";
 import { CONTENT_DATE as POST_DATE } from "../../src/app/blog/cedarburg-market-nov-2026/content-date";
+import { chrome, escapeRegExp } from "./site-copy";
 
 // T-111: /blog was a 404 above the one market post. Every check reads the raw
 // server HTML through the request fixture, which is what a crawler and the
@@ -197,14 +198,17 @@ test.describe("/blog index", () => {
   }) => {
     for (const path of ["/", PATH, POST.path]) {
       const doc = (await html(request, path)).replace(/<!-- -->/g, "");
-      const nav = /<nav aria-label="Market updates">([\s\S]*?)<\/nav>/.exec(doc);
+      // The footer's words are in content/site/chrome.ts (T-212).
+      const nav = new RegExp(
+        `<nav aria-label="${escapeRegExp(chrome.footer.marketUpdates.heading)}">([\\s\\S]*?)<\\/nav>`,
+      ).exec(doc);
       expect(nav, `${path} has the Market updates list`).not.toBeNull();
       const links = [...nav![1].matchAll(/<a\b[^>]*href="([^"]+)"[^>]*>([^<]*)<\/a>/g)].map(
         (m) => [m[1], m[2]],
       );
       expect(links, path).toEqual([
         [POST.path, "Cedarburg market, November 2026"],
-        ["/blog", "All posts"],
+        [chrome.footer.marketUpdates.all.href, chrome.footer.marketUpdates.all.text],
       ]);
     }
   });

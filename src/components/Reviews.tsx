@@ -1,9 +1,18 @@
 import { GOOGLE_REVIEWS_URL, REVIEWS, type Review } from "@/lib/reviews";
 import { ReviewQuote } from "./ReviewQuote";
+import type { HomeCopy } from "@/content/schema/home";
 
 // Up to three real client quotes, under the trust row on the homepage, each
 // linking to the whole review on /reviews. Renders nothing when there are none.
-export function Reviews({ reviews = REVIEWS }: { reviews?: Review[] }) {
+// The quotes are the clients' own; the heading and link are in
+// content/pages/home.ts (T-212).
+export function Reviews({
+  reviews = REVIEWS,
+  copy,
+}: {
+  reviews?: Review[];
+  copy: HomeCopy["reviews"];
+}) {
   if (reviews.length === 0) return null;
 
   return (
@@ -13,7 +22,7 @@ export function Reviews({ reviews = REVIEWS }: { reviews?: Review[] }) {
           id="reviews-heading"
           className="font-display text-[clamp(1.75rem,3vw,2.5rem)] font-semibold tracking-[-0.02em] text-ink"
         >
-          What clients say
+          {copy.heading}
         </h2>
         <ul className="mt-10 space-y-12">
           {reviews.slice(0, 3).map((r) => (
@@ -27,7 +36,7 @@ export function Reviews({ reviews = REVIEWS }: { reviews?: Review[] }) {
             href={GOOGLE_REVIEWS_URL}
             className="mt-10 inline-block text-[14px] text-ink underline underline-offset-4"
           >
-            Read more reviews on Google
+            {copy.google}
           </a>
         ) : null}
       </div>

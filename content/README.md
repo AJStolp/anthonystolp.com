@@ -74,11 +74,23 @@ in the code; ask engineering to move it before changing it.
 ### Site wide
 
 The header, the footer, the sections more than one page shares, and the site's default title,
-description and structured data. Not moved yet (T-212).
+description and share image.
+
+| File | What it holds | Page |
+|---|---|---|
+| `site/seo.ts` | The site's name and tagline, which make the home page's title and the " · Anthony Stolp" after every other page's; the default description and share description; the publisher, keywords and category; and the words drawn on the share image | every page, and `/opengraph-image` |
+| `site/chrome.ts` | The skip link; the header's name and links and the menu button's labels; the call and text bar on phones, with the text message's opening line; and the footer: office, email and call blocks, site links, the headings over the town, guide and post lists, the wordmark, the two credits, the copyright line (`{year}` is this year) and the legal links. The town, guide and post lists themselves are built from the town pages and the blog | every page |
+| `site/sections.ts` | The town tiles (`{town}` is each tile's town), the "Get alerts" line under a listings link, and the link under a client's quote | `/`, `/buy`, `/northwoods`, `/about`, `/sell`, the town pages and the property pages |
+| `site/forms.ts` | The contact form (its default heading and intro, labels, the four choices, the button and the "Got it" message) and the listing alert card (`{town}` is the card's town). What a field says when it is filled in wrong, and the text and terms consent wording, stay in the code | `/`, `/northwoods`, `/buy` and the town pages |
+| `site/seasonal.ts` | The home page hero's time limited line, and `until`, the moment it stops showing (with its offset, `-06:00` for Central). After that the hero shows no line until a new one and a new `until` are written | `/` |
+
+`{town}`, `{year}` and `{first}` are filled by the page, and only in the fields that say so.
 
 ### Home page
 
-Not moved yet (T-212).
+| File | What it holds | Page |
+|---|---|---|
+| `pages/home.ts` | The structured data's site name and description; the hero (eyebrow, heading, intro, two buttons, call line, photo descriptions, caption and the featured listing's labels); the "Homes for sale now" heading, intro and alerts line; the four trust items; the reviews heading; the recent results heading; the three "How I work" cards; and the communities section. Its title and description are the site's own, in `site/seo.ts`. The featured listing, recent results, reviews and town lists come from their sources, the newsletter card is the newsletter's, and the contact form is `site/forms.ts` | `/` |
 
 ### Selling, buying, home value and about
 

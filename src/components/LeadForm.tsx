@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { Fragment, useEffect, useId, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -14,6 +14,15 @@ import {
 import { Field, FIELD_TONES, Select } from "@/components/Field";
 import { Honeypot } from "@/components/Honeypot";
 import { telHref } from "@/lib/phone";
+import raw from "@content/site/forms";
+import { load } from "@/content/load";
+import { schema as formsSchema } from "@/content/schema/site-forms";
+
+// The form's words are in content/site/forms.ts (T-212), read here rather than
+// passed in, because /northwoods renders it with only its own heading and
+// intro. What a field says when it is filled in wrong, and the consent
+// wording, stay below.
+const copy = load(formsSchema, raw, "site/forms.ts").contact;
 
 const INTENTS = ["buy", "sell", "both", "exploring"] as const;
 type Intent = (typeof INTENTS)[number];
@@ -83,18 +92,22 @@ export function animateLeadEntrance(section: HTMLElement): () => void {
 
 export function LeadForm({
   source = "contact-form",
-  heading = (
-    <>
-      Tell me what{" "}
-      <br />
-      you&apos;re planning.
-    </>
-  ),
+  heading = copy.heading.map((line, i) => (
+    <Fragment key={i}>
+      {i > 0 ? (
+        <>
+          {" "}
+          <br />
+        </>
+      ) : null}
+      {line}
+    </Fragment>
+  )),
   intro,
   cell,
-  messagePlaceholder = "Neighborhoods, timing, anything on your mind.",
+  messagePlaceholder = copy.messagePlaceholder,
 }: Props) {
-  const failed = `That didn't go through on my end. Try again, or call or text me at ${cell}.`;
+  const failed = copy.failed;
   const sectionRef = useRef<HTMLElement | null>(null);
   const [submitted, setSubmitted] = useState(false);
   const [honeypot, setHoneypot] = useState("");
@@ -185,7 +198,7 @@ export function LeadForm({
       <div className="mx-auto grid max-w-[1400px] grid-cols-1 gap-16 px-6 md:grid-cols-12 md:px-12">
         <div className="md:order-2 md:col-span-6">
           <p className="lead-fade text-[11px] font-medium uppercase tracking-[0.38em] text-white/60">
-            Let&apos;s talk
+            {copy.eyebrow}
           </p>
           <h2 className="lead-fade mt-6 font-display text-[clamp(2.5rem,5vw,4.5rem)] font-semibold leading-[1.02] tracking-[-0.025em]">
             {heading}
@@ -193,7 +206,7 @@ export function LeadForm({
           <p className="lead-fade mt-8 max-w-md text-[15px] leading-[1.7] text-white/70">
             {intro ?? (
               <>
-                Call or text me at{" "}
+                {copy.intro.lead}{" "}
                 <a
                   href={telHref(cell)}
                   data-placement="contact_form"
@@ -201,18 +214,17 @@ export function LeadForm({
                 >
                   {cell}
                 </a>
-                . You&apos;ll get me, not a call center. Or send a quick note
-                below. No pressure, no scripts, and I reply within the day.
+                {copy.intro.tail}
               </>
             )}
           </p>
 
           <div className="lead-fade mt-12">
             <a
-              href="mailto:anthony@exsellexperts.com"
+              href={`mailto:${copy.email}`}
               className="text-[13px] lowercase tracking-[0.12em] text-white/70 transition-colors hover:text-white"
             >
-              anthony@exsellexperts.com
+              {copy.email}
             </a>
           </div>
         </div>
@@ -225,14 +237,13 @@ export function LeadForm({
               className="lead-fade flex h-full min-h-[400px] flex-col items-start justify-center border border-white/15 p-10"
             >
               <p className="text-[11px] font-medium uppercase tracking-[0.38em] text-accent-soft">
-                Sent
+                {copy.sent.eyebrow}
               </p>
               <h3 className="mt-4 font-display text-4xl font-semibold tracking-[-0.02em]">
-                Got it.
+                {copy.sent.heading}
               </h3>
               <p className="mt-3 max-w-sm text-[15px] leading-[1.6] text-white/75">
-                I&apos;ll reply within the day, usually sooner. If it&apos;s
-                urgent, call or text me at{" "}
+                {copy.sent.lead}{" "}
                 <a
                   href={telHref(cell)}
                   data-placement="contact_form"
@@ -240,13 +251,13 @@ export function LeadForm({
                 >
                   {cell}
                 </a>
-                .
+                {copy.sent.tail}
               </p>
               <button
                 onClick={() => setSubmitted(false)}
                 className="mt-8 text-[11px] uppercase tracking-[0.32em] text-white/60 underline-offset-4 hover:underline"
               >
-                Send another →
+                {copy.sent.again}
               </button>
             </div>
           ) : (
@@ -258,7 +269,7 @@ export function LeadForm({
               <Honeypot value={honeypot} onChange={setHoneypot} />
               <Field
                 tone="dark"
-                label="Name"
+                label={copy.name}
                 autoComplete="name"
                 required
                 error={errors.name?.message}
@@ -266,7 +277,7 @@ export function LeadForm({
               />
               <Field
                 tone="dark"
-                label="Email"
+                label={copy.emailLabel}
                 type="email"
                 autoComplete="email"
                 inputMode="email"
@@ -276,11 +287,11 @@ export function LeadForm({
               />
               <Field
                 tone="dark"
-                label="Phone (optional)"
+                label={copy.phone}
                 type="tel"
                 autoComplete="tel"
                 inputMode="tel"
-                hint="Only if you'd like a text follow-up"
+                hint={copy.phoneHint}
                 error={errors.phone?.message}
                 {...register("phone")}
               />
@@ -290,7 +301,7 @@ export function LeadForm({
                   htmlFor={intentId}
                   className="mb-3 block text-[11px] uppercase tracking-[0.32em] text-white/60"
                 >
-                  I&apos;m looking to
+                  {copy.intent}
                 </label>
                 <Select
                   tone="dark"
@@ -298,18 +309,11 @@ export function LeadForm({
                   {...register("intent")}
                   className="border-0 border-b border-white/20 bg-transparent py-3 text-lg text-white outline-none focus-visible:border-accent-soft focus-visible:ring-2 focus-visible:ring-accent-soft/50 focus-visible:ring-offset-0"
                 >
-                  <option value="buy" className="bg-ink">
-                    Buy a home
-                  </option>
-                  <option value="sell" className="bg-ink">
-                    Sell my home
-                  </option>
-                  <option value="both" className="bg-ink">
-                    Buy and sell
-                  </option>
-                  <option value="exploring" className="bg-ink">
-                    Just exploring
-                  </option>
+                  {INTENTS.map((intent) => (
+                    <option key={intent} value={intent} className="bg-ink">
+                      {copy.intents[intent]}
+                    </option>
+                  ))}
                 </Select>
               </div>
 
@@ -318,7 +322,7 @@ export function LeadForm({
                   htmlFor={messageId}
                   className="block text-[11px] uppercase tracking-[0.32em] text-white/60"
                 >
-                  Anything else?
+                  {copy.message}
                 </label>
                 <textarea
                   id={messageId}
@@ -403,7 +407,7 @@ export function LeadForm({
                     {...register("riverReport")}
                     className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-white"
                   />
-                  <span>Also send me The River Report, Anthony&apos;s monthly market email.</span>
+                  <span>{copy.riverReport}</span>
                 </label>
               </div>
 
@@ -414,7 +418,7 @@ export function LeadForm({
                   aria-describedby={submitError ? formErrorId : undefined}
                   className="group inline-flex items-center gap-3 self-start border border-white/40 px-7 py-4 text-[11px] uppercase tracking-[0.32em] text-white transition-all hover:border-white hover:bg-white hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:ring-offset-2 focus-visible:ring-offset-ink disabled:opacity-50"
                 >
-                  {isSubmitting ? "Sending…" : "Send"}
+                  {isSubmitting ? copy.sending : copy.send}
                   <span
                     aria-hidden
                     className="transition-transform group-hover:translate-x-1"

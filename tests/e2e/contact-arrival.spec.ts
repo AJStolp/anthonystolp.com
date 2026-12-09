@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { chrome, navLabel } from "./site-copy";
 
 // T-168: the homepage #contact section is ink, and its heading, intro, phone
 // and form are all .lead-fade. However a visitor arrives there (Contact in
@@ -52,10 +53,10 @@ async function expectContactShowing(page: Page) {
 async function clickNavContact(page: Page) {
   const header = page.getByRole("banner");
   if (isMobile()) {
-    await header.getByRole("button", { name: "Open menu" }).click();
-    await page.locator("#mobile-nav").getByRole("link", { name: "Contact", exact: true }).click();
+    await header.getByRole("button", { name: chrome.nav.openMenu }).click();
+    await page.locator("#mobile-nav").getByRole("link", { name: navLabel("/#contact"), exact: true }).click();
   } else {
-    await header.getByRole("link", { name: "Contact", exact: true }).click();
+    await header.getByRole("link", { name: navLabel("/#contact"), exact: true }).click();
   }
   await expect(page).toHaveURL(/#contact$/);
 }

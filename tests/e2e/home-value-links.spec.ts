@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { expect, test, type APIRequestContext } from "@playwright/test";
-import { CONTENT_DATE as HOME } from "../../src/app/content-date";
+import home from "../../content/pages/home";
 import { CONTENT_DATE as BUY } from "../../src/app/buy/content-date";
 import { CONTENT_DATE as HOME_VALUE } from "../../src/app/home-value/content-date";
 import { CONTENT_DATE as ABOUT } from "../../src/app/about/content-date";
@@ -144,7 +144,7 @@ test.describe("The home value sentence, on fixture pages", () => {
 
 test.describe("Sitemap lastmod", () => {
   const CORE: [path: string, date: string][] = [
-    ["/", HOME],
+    ["/", home.updated],
     ["/buy", BUY],
     ["/home-value", HOME_VALUE],
     ["/about", ABOUT],

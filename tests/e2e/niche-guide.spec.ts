@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { fillSlots, forms } from "./site-copy";
 
 // A city page with body copy keeps its city treatment; only a page marked
 // is_guide gets the guide treatment (Article schema, "Common questions", the
@@ -49,7 +50,7 @@ test.describe("Niche pages: city page with body vs guide", () => {
       "Fixture city body heading",
       "Fixture city second heading",
       "Cedarburg market snapshot",
-      "Get new Cedarburg listings first",
+      fillSlots(forms.listingAlert.heading, { town: "Cedarburg" }),
       "Cedarburg questions, answered",
     ]);
     const buttonBeforeBody = await main

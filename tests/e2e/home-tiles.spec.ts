@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import { testEmail } from "./test-email";
+import { escapeRegExp, fillSlots, forms, home, sections } from "./site-copy";
 
 // T-089: "Homes for sale now", the town tiles right under the homepage hero.
 // Every tile is a plain link to the town's live search on exsellexperts.com,
@@ -98,8 +99,8 @@ test.describe("Homes for sale now, in the server HTML", () => {
   test("has the one #homes, every tile link, and no count", async ({ request }) => {
     const html = await (await request.get("/")).text();
     expect(html.match(/id="homes"/g)).toHaveLength(1);
-    expect(html).toContain("Homes for sale now");
-    expect(html).toContain("Every active home on the MLS, no sign up needed. Pick a town.");
+    expect(html).toContain(home.homes.heading);
+    expect(html).toContain(home.homes.intro);
     expect(html.match(/utm_term=home_tiles/g)?.length).toBeGreaterThanOrEqual(9);
     expect(html).not.toMatch(COUNT_COPY);
     expect(html).toContain('href="#homes"');
@@ -115,17 +116,17 @@ test.describe("Homes for sale now, with JavaScript off", () => {
     // The first section after the hero, and the hero's h1 is the only one.
     await expect(page.locator("main > section").nth(1)).toHaveAttribute("id", "homes");
     await expect(page.locator("h1")).toHaveCount(1);
-    await expect(homes.getByRole("heading", { level: 2 }).first()).toHaveText("Homes for sale now");
+    await expect(homes.getByRole("heading", { level: 2 }).first()).toHaveText(home.homes.heading);
     await expect(homes.getByRole("heading", { level: 3 })).toHaveText([
       ...TOWNS.map(([, name]) => name),
-      "Northwoods",
+      sections.townTiles.northwoods.name,
     ]);
 
     for (const [key, name] of TOWNS) {
       const link = tile(homes, name);
       await expect(link).toHaveCount(1);
       expectSearch(await link.getAttribute("href"), key);
-      await expect(link).toHaveText(new RegExp(`^${name}\\s*See homes$`));
+      await expect(link).toHaveText(new RegExp(`^${name}\\s*${escapeRegExp(sections.townTiles.seeHomes)}$`));
       // A plain card, with no image.
       await expect(link.locator("img")).toHaveCount(0);
     }
@@ -145,7 +146,7 @@ test.describe("Homes for sale now, with JavaScript off", () => {
     await page.goto("/");
     const homes = page.locator("section#homes");
     for (const [key, name] of TOWNS) {
-      const guide = homes.getByRole("link", { name: `${name} buyer guide`, exact: true });
+      const guide = homes.getByRole("link", { name: fillSlots(sections.townTiles.buyerGuide, { town: name }), exact: true });
       await expect(guide).toHaveAttribute("href", `/search/${key}-homes-for-sale`);
       await expect(guide.locator("xpath=ancestor::a")).toHaveCount(0);
       const below = (await guide.boundingBox())!;
@@ -157,16 +158,16 @@ test.describe("Homes for sale now, with JavaScript off", () => {
   test("the Northwoods tile has homes and cabins, land, and the guide", async ({ page }) => {
     await page.goto("/");
     const homes = page.locator("section#homes");
-    await expect(homes.getByText("Homes, cabins and land in Marinette County", { exact: true })).toHaveCount(1);
+    await expect(homes.getByText(sections.townTiles.northwoods.blurb, { exact: true })).toHaveCount(1);
     expectSearch(
-      await homes.getByRole("link", { name: "See homes and cabins", exact: true }).getAttribute("href"),
+      await homes.getByRole("link", { name: sections.townTiles.northwoods.homes, exact: true }).getAttribute("href"),
       "marinette-homes",
     );
     expectSearch(
-      await homes.getByRole("link", { name: "See land", exact: true }).getAttribute("href"),
+      await homes.getByRole("link", { name: sections.townTiles.northwoods.land, exact: true }).getAttribute("href"),
       "marinette-land",
     );
-    await expect(homes.getByRole("link", { name: "Northwoods guide", exact: true })).toHaveAttribute(
+    await expect(homes.getByRole("link", { name: sections.townTiles.northwoods.guide.text, exact: true })).toHaveAttribute(
       "href",
       "/northwoods",
     );
@@ -176,10 +177,10 @@ test.describe("Homes for sale now, with JavaScript off", () => {
     await page.goto("/");
     const homes = page.locator("section#homes");
     await expect(
-      homes.getByText("Want new listings in your town sent to you first?", { exact: true }),
+      homes.getByText(home.homes.alerts, { exact: true }),
     ).toHaveCount(1);
     await expect(
-      homes.getByRole("heading", { name: "Get new Ozaukee County listings first", level: 2 }),
+      homes.getByRole("heading", { name: fillSlots(forms.listingAlert.heading, { town: "Ozaukee County" }), level: 2 }),
     ).toHaveCount(1);
   });
 });
@@ -243,7 +244,7 @@ test.describe("Homes for sale now, with JavaScript on", () => {
   test("a click on See land sends search_outbound and opens the land search", async ({ page }) => {
     const sent = await stubWrites(page);
     await gotoHydrated(page, "/");
-    const link = page.locator("section#homes").getByRole("link", { name: "See land", exact: true });
+    const link = page.locator("section#homes").getByRole("link", { name: sections.townTiles.northwoods.land, exact: true });
     await link.scrollIntoViewIfNeeded();
     await link.click();
     await page.waitForURL((u) => u.origin === "https://exsellexperts.com");
@@ -305,7 +306,7 @@ test.describe("The hero's See homes for sale button", () => {
     await page
       .locator("section")
       .filter({ has: page.locator("h1") })
-      .getByRole("link", { name: "See homes for sale", exact: true })
+      .getByRole("link", { name: home.hero.homes, exact: true })
       .click();
     await expect
       .poll(() => page.evaluate(() => (window as unknown as { __done: boolean }).__done))
@@ -337,11 +338,11 @@ test.describe("The hero's See homes for sale button", () => {
 // T-095: the homepage alert card asks which town; a town page's card does not.
 test.describe("The homepage listing alert", () => {
   test("has a Town dropdown on the homepage, and none on a town page", async ({ request }) => {
-    const home = await (await request.get("/")).text();
-    expect(home).toContain(">Choose a town</option>");
+    const homePage = await (await request.get("/")).text();
+    expect(homePage).toContain(`>${forms.listingAlert.chooseTown}</option>`);
     const town = await (await request.get("/search/cedarburg-homes-for-sale")).text();
-    expect(town).toContain("Get new Cedarburg listings first");
-    expect(town).not.toContain("Choose a town");
+    expect(town).toContain(fillSlots(forms.listingAlert.heading, { town: "Cedarburg" }));
+    expect(town).not.toContain(forms.listingAlert.chooseTown);
   });
 
   test.describe("with JavaScript off", () => {
@@ -349,10 +350,10 @@ test.describe("The homepage listing alert", () => {
 
     test("the dropdown is labelled Town and lists the ten towns in order", async ({ page }) => {
       await page.goto("/");
-      const select = page.locator("section#homes").getByLabel("Town", { exact: true });
+      const select = page.locator("section#homes").getByLabel(forms.listingAlert.town, { exact: true });
       await expect(select).toHaveCount(1);
       await expect(select.locator("option")).toHaveText([
-        "Choose a town",
+        forms.listingAlert.chooseTown,
         ...ALERT_TOWNS,
       ]);
     });
@@ -363,17 +364,17 @@ test.describe("The homepage listing alert", () => {
     await gotoHydrated(page, "/");
     const card = page
       .locator("section#homes")
-      .getByRole("region", { name: "Get new Ozaukee County listings first" });
+      .getByRole("region", { name: fillSlots(forms.listingAlert.heading, { town: "Ozaukee County" }) });
     await card.scrollIntoViewIfNeeded();
-    await card.getByLabel("Town", { exact: true }).selectOption("Grafton");
-    await card.getByLabel("First name").fill("Jamie");
-    await card.getByLabel("Last name").fill("Rivera");
-    await card.getByLabel("Email", { exact: true }).fill(testEmail("home-grafton"));
+    await card.getByLabel(forms.listingAlert.town, { exact: true }).selectOption("Grafton");
+    await card.getByLabel(forms.listingAlert.firstName).fill("Jamie");
+    await card.getByLabel(forms.listingAlert.lastName).fill("Rivera");
+    await card.getByLabel(forms.listingAlert.email, { exact: true }).fill(testEmail("home-grafton"));
     await card.getByLabel(/I agree to the/).check();
-    await card.getByRole("button", { name: "Get Ozaukee County listings" }).click();
+    await card.getByRole("button", { name: fillSlots(forms.listingAlert.submit, { town: "Ozaukee County" }) }).click();
 
-    await expect(card.getByRole("status")).toContainText(
-      "You're set. I'll set up your Grafton alert myself",
+    await expect(card.getByRole("status")).toHaveText(
+      fillSlots(forms.listingAlert.done, { town: "Grafton" }),
     );
     expect(sent.leads).toHaveLength(1);
     expect(sent.leads[0]).toMatchObject({
@@ -392,15 +393,15 @@ test.describe("The homepage listing alert", () => {
     await gotoHydrated(page, "/");
     const card = page
       .locator("section#homes")
-      .getByRole("region", { name: "Get new Ozaukee County listings first" });
+      .getByRole("region", { name: fillSlots(forms.listingAlert.heading, { town: "Ozaukee County" }) });
     await card.scrollIntoViewIfNeeded();
-    await card.getByLabel("First name").fill("Jamie");
-    await card.getByLabel("Last name").fill("Rivera");
-    await card.getByLabel("Email", { exact: true }).fill(testEmail("home-no-town"));
+    await card.getByLabel(forms.listingAlert.firstName).fill("Jamie");
+    await card.getByLabel(forms.listingAlert.lastName).fill("Rivera");
+    await card.getByLabel(forms.listingAlert.email, { exact: true }).fill(testEmail("home-no-town"));
     await card.getByLabel(/I agree to the/).check();
-    await card.getByRole("button", { name: "Get Ozaukee County listings" }).click();
+    await card.getByRole("button", { name: fillSlots(forms.listingAlert.submit, { town: "Ozaukee County" }) }).click();
 
-    const select = card.getByLabel("Town", { exact: true });
+    const select = card.getByLabel(forms.listingAlert.town, { exact: true });
     await expect(card.getByRole("alert")).toHaveText("Choose a town");
     await expect(select).toHaveAttribute("aria-invalid", "true");
     const errorId = await card.getByRole("alert").getAttribute("id");

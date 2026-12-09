@@ -1,7 +1,12 @@
 import Link from "next/link";
+import { Fragment } from "react";
 
 import { BackToTop } from "./BackToTop";
 import { NewsletterSignup } from "./NewsletterSignup";
+import raw from "@content/site/chrome";
+import { load } from "@/content/load";
+import { schema } from "@/content/schema/site-chrome";
+import { fillSlots } from "@/content/slots";
 import { getAgentProfile } from "@/lib/agent-profile";
 import { telHref } from "@/lib/phone";
 import { BLOG_POSTS, blogPostPath } from "@/lib/blog-posts";
@@ -13,16 +18,9 @@ import {
   valueHref,
 } from "@/lib/communities";
 
-const SITE_LINKS: { href: string; label: string }[] = [
-  { href: "/", label: "Home" },
-  { href: "/buy", label: "Buy" },
-  { href: "/sell", label: "Sell" },
-  { href: "/newsletter", label: "Newsletter" },
-  { href: "/about", label: "About" },
-  { href: "/reviews", label: "Reviews" },
-  { href: "/#approach", label: "How I work" },
-  { href: "/#contact", label: "Contact" },
-];
+// The footer's words are in content/site/chrome.ts (T-212). The town, guide and
+// post lists are built from the town pages and the blog.
+const copy = load(schema, raw, "site/chrome.ts").footer;
 
 type Props = {
   // The large name across the bottom. The Northwoods page passes its own.
@@ -34,7 +32,7 @@ type Props = {
   contacts?: { name: string; email: string; phone: string }[];
 };
 
-export function Footer({ wordmark = "ANTHONY STOLP", tagline, contacts }: Props = {}) {
+export function Footer({ wordmark = copy.wordmark, tagline, contacts }: Props = {}) {
   const year = new Date().getFullYear();
   const { mobilePhone: cell, phone: office } = getAgentProfile();
 
@@ -50,19 +48,21 @@ export function Footer({ wordmark = "ANTHONY STOLP", tagline, contacts }: Props 
             <div className="grid max-w-2xl grid-cols-1 gap-10 sm:grid-cols-3 sm:gap-8">
               <div>
                 <p className="text-[11px] uppercase tracking-[0.32em] text-ink/65">
-                  Head Office
+                  {copy.office.heading}
                 </p>
                 <p className="mt-4 text-sm leading-[1.7] text-ink/75">
-                  ExSell Experts | Epique Realty
-                  <br />
-                  Germantown, WI
-                  <br />
-                  <span className="text-ink/65">WI License #114204-94</span>
+                  {copy.office.lines.map((line, i) => (
+                    <Fragment key={i}>
+                      {line}
+                      <br />
+                    </Fragment>
+                  ))}
+                  <span className="text-ink/65">{copy.office.license}</span>
                 </p>
               </div>
               <div>
                 <p className="text-[11px] uppercase tracking-[0.32em] text-ink/65">
-                  {contacts ? "Email Us" : "Email Me"}
+                  {contacts ? copy.email.teamHeading : copy.email.heading}
                 </p>
                 {contacts ? (
                   <ul className="mt-4 space-y-2">
@@ -79,16 +79,16 @@ export function Footer({ wordmark = "ANTHONY STOLP", tagline, contacts }: Props 
                   </ul>
                 ) : (
                   <a
-                    href="mailto:anthony@exsellexperts.com"
+                    href={`mailto:${copy.email.address}`}
                     className="mt-4 block text-sm text-ink/75 transition-colors hover:text-ink"
                   >
-                    anthony@exsellexperts.com
+                    {copy.email.address}
                   </a>
                 )}
               </div>
               <div>
                 <p className="text-[11px] uppercase tracking-[0.32em] text-ink/65">
-                  {contacts ? "Call Us" : "Call Me"}
+                  {contacts ? copy.call.teamHeading : copy.call.heading}
                 </p>
                 {contacts ? (
                   <ul className="mt-4 space-y-2">
@@ -99,7 +99,7 @@ export function Footer({ wordmark = "ANTHONY STOLP", tagline, contacts }: Props 
                           data-placement="footer"
                           className="block text-sm text-ink/75 transition-colors hover:text-ink"
                         >
-                          Call or text {c.name.split(" ")[0]}:{" "}
+                          {fillSlots(copy.call.teamMember, { first: c.name.split(" ")[0] })}{" "}
                           <span className="whitespace-nowrap">{c.phone}</span>
                         </a>
                       </li>
@@ -112,14 +112,14 @@ export function Footer({ wordmark = "ANTHONY STOLP", tagline, contacts }: Props 
                       data-placement="footer"
                       className="mt-4 block text-sm text-ink/75 transition-colors hover:text-ink"
                     >
-                      Call or text Anthony:{" "}
+                      {copy.call.cell}{" "}
                       <span className="whitespace-nowrap">{cell}</span>
                     </a>
                     <a
                       href={telHref(office)}
                       className="mt-2 block text-sm text-ink/75 transition-colors hover:text-ink"
                     >
-                      Office:{" "}
+                      {copy.call.office}{" "}
                       <span className="whitespace-nowrap">{office}</span>
                     </a>
                   </>
@@ -130,12 +130,12 @@ export function Footer({ wordmark = "ANTHONY STOLP", tagline, contacts }: Props 
 
           {/* RIGHT: site nav */}
           <div className="md:col-span-5 lg:col-span-4 md:text-right">
-            <h3 className="sr-only">Site</h3>
+            <h3 className="sr-only">{copy.siteHeading}</h3>
             <ul className="space-y-3 text-sm text-ink/75">
-              {SITE_LINKS.map((l) => (
-                <li key={l.label}>
+              {copy.siteLinks.map((l) => (
+                <li key={l.text}>
                   <Link href={l.href} className="transition-colors hover:text-ink">
-                    {l.label}
+                    {l.text}
                   </Link>
                 </li>
               ))}
@@ -145,20 +145,20 @@ export function Footer({ wordmark = "ANTHONY STOLP", tagline, contacts }: Props 
 
         {/* Every city page and seller guide, so a crawler starting on any page reaches them all */}
         <div className="mt-16 grid grid-cols-1 gap-10 md:grid-cols-3 md:gap-12">
-          <nav aria-label="Communities" className="md:col-span-2">
+          <nav aria-label={copy.communities.heading} className="md:col-span-2">
             <p className="text-[11px] uppercase tracking-[0.32em] text-ink/65">
-              Communities
+              {copy.communities.heading}
             </p>
             <ul className="mt-4 grid grid-cols-1 gap-x-8 gap-y-2 text-sm text-ink/75 sm:grid-cols-2">
               {[...COMMUNITIES, ...WASHINGTON_COMMUNITIES].flatMap((c) => [
                 <li key={homesHref(c.slug)}>
                   <Link href={homesHref(c.slug)} className="transition-colors hover:text-ink">
-                    {c.name} homes for sale
+                    {c.name} {copy.communities.homes}
                   </Link>
                 </li>,
                 <li key={valueHref(c.slug)}>
                   <Link href={valueHref(c.slug)} className="transition-colors hover:text-ink">
-                    {c.name} home values
+                    {c.name} {copy.communities.values}
                   </Link>
                 </li>,
               ])}
@@ -166,9 +166,9 @@ export function Footer({ wordmark = "ANTHONY STOLP", tagline, contacts }: Props 
           </nav>
           {/* One column, so the grid keeps its three */}
           <div className="space-y-10">
-            <nav aria-label="Seller guides">
+            <nav aria-label={copy.guidesHeading}>
               <p className="text-[11px] uppercase tracking-[0.32em] text-ink/65">
-                Seller guides
+                {copy.guidesHeading}
               </p>
               <ul className="mt-4 space-y-2 text-sm text-ink/75">
                 {GUIDES.map((g) => (
@@ -180,9 +180,9 @@ export function Footer({ wordmark = "ANTHONY STOLP", tagline, contacts }: Props 
                 ))}
               </ul>
             </nav>
-            <nav aria-label="Market updates">
+            <nav aria-label={copy.marketUpdates.heading}>
               <p className="text-[11px] uppercase tracking-[0.32em] text-ink/65">
-                Market updates
+                {copy.marketUpdates.heading}
               </p>
               <ul className="mt-4 space-y-2 text-sm text-ink/75">
                 {/* Every post, so a crawler reaches each one from every page
@@ -195,8 +195,8 @@ export function Footer({ wordmark = "ANTHONY STOLP", tagline, contacts }: Props 
                   </li>
                 ))}
                 <li>
-                  <Link href="/blog" className="transition-colors hover:text-ink">
-                    All posts
+                  <Link href={copy.marketUpdates.all.href} className="transition-colors hover:text-ink">
+                    {copy.marketUpdates.all.text}
                   </Link>
                 </li>
               </ul>
@@ -222,31 +222,23 @@ export function Footer({ wordmark = "ANTHONY STOLP", tagline, contacts }: Props 
 
         {/* Small credits — AJ's other projects + partner shoutouts */}
         <div className="mt-12 flex flex-col gap-3 text-[10px] uppercase tracking-[0.28em] text-ink/65">
-          <div className="flex flex-col gap-2 md:flex-row md:items-center md:gap-6">
-            <span>Also by me</span>
-            <a
-              href="https://unchonk.com"
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1.5 transition-colors hover:text-ink/80"
+          {copy.credits.map((credit) => (
+            <div
+              key={credit.label}
+              className="flex flex-col gap-2 md:flex-row md:items-center md:gap-6"
             >
-              unChonk
-              <span aria-hidden>→</span>
-            </a>
-            {/* BndryIQ — drop in once it's live */}
-          </div>
-          <div className="flex flex-col gap-2 md:flex-row md:items-center md:gap-6">
-            <span>Drone + 3D + photo</span>
-            <a
-              href="https://polarlightsimaging.com"
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1.5 transition-colors hover:text-ink/80"
-            >
-              Polar Lights Imaging
-              <span aria-hidden>→</span>
-            </a>
-          </div>
+              <span>{credit.label}</span>
+              <a
+                href={credit.link.href}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 transition-colors hover:text-ink/80"
+              >
+                {credit.link.text}
+                <span aria-hidden>→</span>
+              </a>
+            </div>
+          ))}
         </div>
 
         {/* The River Report, site wide, above the legal links */}
@@ -257,20 +249,16 @@ export function Footer({ wordmark = "ANTHONY STOLP", tagline, contacts }: Props 
         {/* Legal row */}
         <div className="mt-6 flex flex-col gap-4 border-t border-ink/10 pt-6 md:flex-row md:items-center md:justify-between">
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[10px] uppercase tracking-[0.28em] text-ink/65">
-            <span>© {year} Anthony Stolp</span>
-            <a href="/privacy" className="hover:text-ink">
-              Privacy
-            </a>
-            <a href="/terms" className="hover:text-ink">
-              Terms
-            </a>
-            <a href="/fair-housing" className="hover:text-ink">
-              Fair Housing Notice
-            </a>
-            <span>Equal Housing Opportunity</span>
+            <span>{fillSlots(copy.copyright, { year })}</span>
+            {copy.legalLinks.map((l) => (
+              <a key={l.href} href={l.href} className="hover:text-ink">
+                {l.text}
+              </a>
+            ))}
+            <span>{copy.equalHousing}</span>
           </div>
 
-          <BackToTop />
+          <BackToTop label={copy.backToTop} />
         </div>
       </div>
       </div>

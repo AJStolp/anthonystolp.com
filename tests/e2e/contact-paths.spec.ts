@@ -1,10 +1,12 @@
 import { test, expect, type Page } from "@playwright/test";
+import { chrome, fillSlots, forms, home, seasonal, sections } from "./site-copy";
 
 // v4 handoff (2026-11-20): every page reaches Anthony in one tap on a phone,
 // city pages show his number near the top, and each tap is counted.
 
 const CELL_TEL = "tel:+12624837932";
-const CELL_SMS = "sms:+12624837932?&body=Hi%20Anthony%2C%20I%20found%20you%20on%20your%20website.";
+// The text's opening line is in content/site/chrome.ts (T-212).
+const CELL_SMS = `sms:+12624837932?&body=${encodeURIComponent(chrome.contactBar.textMessage)}`;
 const TOWNS = ["cedarburg", "mequon", "thiensville", "grafton", "port-washington", "saukville", "ozaukee-county"];
 
 const isMobile = () => test.info().project.name.includes("mobile");
@@ -50,29 +52,29 @@ test.describe("Sticky Call and Text bar", () => {
   for (const path of ["/", "/search/cedarburg-homes-for-sale", "/home-value", "/about", "/northwoods", "/buy"]) {
     test(`${path} shows it on phones only`, async ({ page }) => {
       await page.goto(path);
-      const bar = page.getByRole("navigation", { name: "Call or text Anthony" });
+      const bar = page.getByRole("navigation", { name: chrome.contactBar.label });
       if (!isMobile()) {
         await expect(bar).toBeHidden();
         return;
       }
       await expect(bar).toBeVisible();
-      await expect(bar.getByRole("link", { name: "Call Anthony at (262) 483-7932" })).toHaveAttribute("href", CELL_TEL);
-      await expect(bar.getByRole("link", { name: "Text Anthony at (262) 483-7932" })).toHaveAttribute("href", CELL_SMS);
+      await expect(bar.getByRole("link", { name: chrome.contactBar.callLabel })).toHaveAttribute("href", CELL_TEL);
+      await expect(bar.getByRole("link", { name: chrome.contactBar.textLabel })).toHaveAttribute("href", CELL_SMS);
     });
   }
 
   test("is not on the business card page, which has its own buttons", async ({ page }) => {
     await page.goto("/card");
-    await expect(page.getByRole("navigation", { name: "Call or text Anthony" })).toHaveCount(0);
+    await expect(page.getByRole("navigation", { name: chrome.contactBar.label })).toHaveCount(0);
   });
 
   test("taps are counted as call_click and text_click", async ({ page }) => {
     test.skip(!isMobile(), "the bar is phone only");
     const events = await watchContactEvents(page);
     await page.goto("/search/cedarburg-homes-for-sale");
-    const bar = page.getByRole("navigation", { name: "Call or text Anthony" });
-    await bar.getByRole("link", { name: /^Call Anthony/ }).click();
-    await bar.getByRole("link", { name: /^Text Anthony/ }).click();
+    const bar = page.getByRole("navigation", { name: chrome.contactBar.label });
+    await bar.getByRole("link", { name: chrome.contactBar.callLabel }).click();
+    await bar.getByRole("link", { name: chrome.contactBar.textLabel }).click();
     await expect.poll(events).toEqual([
       "call_click:sticky_bar:/search/cedarburg-homes-for-sale",
       "text_click:sticky_bar:/search/cedarburg-homes-for-sale",
@@ -83,7 +85,7 @@ test.describe("Sticky Call and Text bar", () => {
     test.skip(!isMobile(), "the bar is phone only");
     await page.goto("/");
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-    const bar = await page.getByRole("navigation", { name: "Call or text Anthony" }).boundingBox();
+    const bar = await page.getByRole("navigation", { name: chrome.contactBar.label }).boundingBox();
     const footerBottom = await page.locator("footer").evaluate((f) => f.getBoundingClientRect().bottom);
     expect(bar).not.toBeNull();
     expect(footerBottom).toBeLessThanOrEqual(bar!.y + 1);
@@ -123,12 +125,13 @@ test.describe("Phone line near the top of the city pages", () => {
 test.describe("Homepage", () => {
   test("hero has the year end line under the buttons, above the phone line", async ({ page }) => {
     await page.goto("/");
-    const line = page.getByText(
-      "Want to buy or sell before the new year? Call or text me this week and I'll let you know if the timing works for you.",
-    );
+    // The line shows until content/site/seasonal.ts says it ends.
+    test.skip(new Date() >= new Date(seasonal.until), "the seasonal line has ended");
+    const line = page.getByText(seasonal.line);
     await expect(line).toBeVisible();
     const phone = page.locator("a[data-placement=hero]");
-    await expect(phone).toHaveText("Call or text Anthony: (262) 483-7932");
+    await expect(phone).toHaveText(home.hero.call);
+    await expect(phone).toContainText("(262) 483-7932");
     expect((await line.boundingBox())!.y).toBeLessThan((await phone.boundingBox())!.y);
   });
 
@@ -143,14 +146,14 @@ test.describe("Homepage", () => {
   // the 521 Alta Loma sale is one. Written out, so a change to its words fails here.
   test("shows the RealSatisfied review, linked to the whole review on /reviews", async ({ page }) => {
     await page.goto("/");
-    const strip = page.getByRole("region", { name: "What clients say" });
+    const strip = page.getByRole("region", { name: home.reviews.heading });
     await expect(strip).toBeVisible();
     await expect(strip.locator("blockquote")).toHaveText(
       "“I would highly recommend Anthony to anyone looking for a professional, knowledgeable, and reliable real estate agent. He made the entire experience smooth and stress-free.”",
     );
     await expect(strip.locator("figcaption")).toContainText("Mark Mrozinski, Seller");
     await expect(strip.locator("figcaption")).toContainText("521 Alta Loma Dr, Thiensville, WI 53092");
-    const full = strip.getByRole("link", { name: "Read the full review" });
+    const full = strip.getByRole("link", { name: sections.reviewQuote.fullReview });
     await expect(full).toHaveAttribute("href", "/reviews#521-alta-loma");
     expect(await page.content()).not.toMatch(/\[REAL QUOTE|\[FIRST NAME|\[GOOGLE REVIEW/);
 
@@ -179,12 +182,12 @@ test.describe("Northwoods lists Jay and Anthony", () => {
     await expect(team.getByRole("link", { name: "(262) 483-7932" })).toHaveAttribute("href", CELL_TEL);
 
     const footer = page.locator("footer");
-    await expect(footer.getByText("Email Us", { exact: true })).toBeVisible();
-    await expect(footer.getByText("Call Us", { exact: true })).toBeVisible();
+    await expect(footer.getByText(chrome.footer.email.teamHeading, { exact: true })).toBeVisible();
+    await expect(footer.getByText(chrome.footer.call.teamHeading, { exact: true })).toBeVisible();
     await expect(footer.getByRole("link", { name: JAY_EMAIL })).toHaveAttribute("href", `mailto:${JAY_EMAIL}`);
-    await expect(footer.getByRole("link", { name: "anthony@exsellexperts.com" })).toBeVisible();
-    await expect(footer.getByRole("link", { name: "Call or text Jay: (414) 807-2478" })).toHaveAttribute("href", JAY_TEL);
-    await expect(footer.getByRole("link", { name: "Call or text Anthony: (262) 483-7932" })).toHaveAttribute("href", CELL_TEL);
+    await expect(footer.getByRole("link", { name: chrome.footer.email.address })).toBeVisible();
+    await expect(footer.getByRole("link", { name: `${fillSlots(chrome.footer.call.teamMember, { first: "Jay" })} (414) 807-2478` })).toHaveAttribute("href", JAY_TEL);
+    await expect(footer.getByRole("link", { name: `${fillSlots(chrome.footer.call.teamMember, { first: "Anthony" })} (262) 483-7932` })).toHaveAttribute("href", CELL_TEL);
 
     await expect(page.getByRole("link", { name: /Call or Text Us/ })).toBeVisible();
     await expect(page.getByRole("link", { name: /Tell us about your land/ })).toBeVisible();
@@ -203,9 +206,12 @@ test.describe("Northwoods lists Jay and Anthony", () => {
     expect(tels).toContain(JAY_TEL);
     expect(tels).toContain(CELL_TEL);
     const mails = await hrefs("a[href^='mailto:']");
-    for (const href of mails) expect(["mailto:anthony@exsellexperts.com", `mailto:${JAY_EMAIL}`]).toContain(href);
+    // Anthony's address on the page is the one content/site/ gives the footer
+    // and the contact form, and the agent profile gives the structured data.
+    const anthony = [chrome.footer.email.address, forms.contact.email].map((a) => `mailto:${a}`);
+    for (const href of mails) expect([...anthony, `mailto:${JAY_EMAIL}`]).toContain(href);
     expect(mails).toContain(`mailto:${JAY_EMAIL}`);
-    expect(mails).toContain("mailto:anthony@exsellexperts.com");
+    expect(mails).toContain(anthony[0]);
   });
 
   test("the structured data names both, with Anthony on the home page's id", async ({ page }) => {
@@ -235,9 +241,9 @@ test.describe("Every other page has one contact, Anthony", () => {
 
       await page.goto(path);
       const footer = page.locator("footer");
-      await expect(footer.getByText("Email Me", { exact: true })).toBeVisible();
-      await expect(footer.getByText("Call Me", { exact: true })).toBeVisible();
-      await expect(footer.getByText("Email Us", { exact: true })).toHaveCount(0);
+      await expect(footer.getByText(chrome.footer.email.heading, { exact: true })).toBeVisible();
+      await expect(footer.getByText(chrome.footer.call.heading, { exact: true })).toBeVisible();
+      await expect(footer.getByText(chrome.footer.email.teamHeading, { exact: true })).toHaveCount(0);
     });
   }
 });
