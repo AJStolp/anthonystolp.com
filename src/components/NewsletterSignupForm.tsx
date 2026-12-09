@@ -21,8 +21,12 @@ import { Honeypot } from "@/components/Honeypot";
 // words from content/newsletter/signup.ts on the server and hands them to this
 // form (T-210).
 
-// The words, as NewsletterSignup reads them from content/newsletter/signup.ts.
-type NewsletterSignupCopy = z.output<typeof copySchema>;
+// The words, as NewsletterSignup reads them from content/newsletter/signup.ts:
+// the ones both variants share, and only the drawn variant's own. The footer's
+// row is on every page, so the card's words never ride in its props (T-220).
+type Words = z.output<typeof copySchema>;
+export type NewsletterSignupCopy = Pick<Words, "errors" | "sending"> &
+  ({ variant: "card"; card: Words["card"] } | { variant: "compact"; compact: Words["compact"] });
 
 const zipValues = NEWSLETTER_ZIPS.map((z) => z.value) as [string, ...string[]];
 
@@ -61,13 +65,12 @@ export type NewsletterSignupProps = {
 };
 
 export function NewsletterSignupForm({
-  variant,
   placement,
   cell,
   id,
   streetCta = false,
   copy,
-}: NewsletterSignupProps & { copy: NewsletterSignupCopy }) {
+}: Omit<NewsletterSignupProps, "variant"> & { copy: NewsletterSignupCopy }) {
   const rootRef = useRef<HTMLElement | null>(null);
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [honeypot, setHoneypot] = useState("");
@@ -151,7 +154,7 @@ export function NewsletterSignupForm({
       type="email"
       autoComplete="email"
       inputMode="email"
-      placeholder={variant === "compact" ? copy.compact.placeholder : undefined}
+      placeholder={copy.variant === "compact" ? copy.compact.placeholder : undefined}
       aria-required="true"
       aria-invalid={errors.email ? "true" : undefined}
       aria-describedby={errors.email ? ids.emailError : undefined}
@@ -194,7 +197,7 @@ export function NewsletterSignupForm({
     </p>
   ) : null;
 
-  if (variant === "compact") {
+  if (copy.variant === "compact") {
     return (
       <section ref={rootRef} aria-labelledby={ids.heading} className="relative w-full">
         <p id={ids.heading} className="text-sm leading-[1.6] text-ink/75">
@@ -356,7 +359,7 @@ export function NewsletterSignupForm({
 
 // A sentence from the copy with its links drawn as plain links, as the consent
 // line and the home value line always were.
-function Line({ parts }: { parts: NewsletterSignupCopy["card"]["consent"] }) {
+function Line({ parts }: { parts: Words["card"]["consent"] }) {
   return parts.map((part, i) =>
     typeof part === "string" ? (
       <Fragment key={i}>{part}</Fragment>

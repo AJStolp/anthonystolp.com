@@ -372,6 +372,8 @@ test.describe("/newsletter/confirmed", () => {
   test("is noindex with its own canonical, one h1, its copy and no signup", async ({ request }) => {
     const res = await request.get("/newsletter/confirmed");
     expect(res.status()).toBe(200);
+    // The whole page, its serialized props included: the footer's row is
+    // handed its own words only, never the card's (T-220).
     const html = (await res.text()).replace(/<!-- -->/g, "");
     expect(html).toMatch(/<meta name="robots" content="noindex, nofollow"\/?>/);
     expect([...html.matchAll(/<link rel="canonical" href="([^"]*)"/g)].map((m) => m[1])).toEqual([
