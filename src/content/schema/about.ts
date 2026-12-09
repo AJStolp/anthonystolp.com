@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { Link, Seo, Text, Updated } from "./shared";
+import { Link, Runs, Seo, Text, Updated } from "./shared";
 
 /** The content files this schema reads (`content:check` holds every file to exactly one). */
 export const files = /^pages\/about\.ts$/;
@@ -11,8 +11,8 @@ export const schema = z.strictObject({
   eyebrow: Text,
   h1: Text,
   photo: z.strictObject({ alt: Text, caption: Text }),
-  /** The paragraphs beside the photo. Wherever one says {cell}, the number is a call link. */
-  body: z.array(Text).min(1),
+  /** The paragraphs beside the photo, each a list of runs, so one can hold a call link. */
+  body: z.array(Runs).min(1),
   /** What a screen reader calls the client review under the text; the review itself is locked. */
   reviewLabel: Text,
   buttons: z.strictObject({ homeValue: Link, note: Link }),

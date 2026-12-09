@@ -58,12 +58,18 @@ export async function checkContent({
 
   const routes = await appRoutes(appDir);
   for (const [name, data] of parsed) {
-    problems.push(...dashes(name, data), ...unknownRoutes(name, data, routes));
-    const description = (data as { seo?: { description?: string } }).seo?.description;
-    if (description && description.length > HARD_LIMIT) {
-      problems.push(`content/${name}: the description is ${description.length} characters; the limit is ${HARD_LIMIT}`);
-    } else if (description && description.length > CUT_OFF) {
-      warn(`content/${name}: the description is ${description.length} characters; search results cut it off past about ${CUT_OFF}`);
+    problems.push(...dashes(name, data), ...unknownRoutes(name, data, routes, parsed), ...bannedWords(name, data));
+    for (const { where, text } of descriptionsIn(name, data)) {
+      const the = where === "seo.description" ? "the description" : `the description of ${where}`;
+      const range = DESCRIPTION_RANGES.find((r) => r.files.test(name));
+      if (text.length > HARD_LIMIT) {
+        problems.push(`content/${name}: ${the} is ${text.length} characters; the limit is ${HARD_LIMIT}`);
+      } else if (range && (text.length < (range.min ?? 0) || text.length > range.max)) {
+        const bounds = range.min ? `${range.min} to ${range.max}` : `at most ${range.max}`;
+        problems.push(`content/${name}: ${the} is ${text.length} characters; it must be ${bounds}: ${range.why}`);
+      } else if (text.length > CUT_OFF) {
+        warn(`content/${name}: ${the} is ${text.length} characters; search results cut it off past about ${CUT_OFF}`);
+      }
     }
   }
   return problems;
@@ -72,6 +78,89 @@ export async function checkContent({
 /** Where a search result cuts a description off, and the length past which the check fails. */
 const CUT_OFF = 160;
 const HARD_LIMIT = 230;
+
+/**
+ * Descriptions held to a tighter range than every other, each for its reason (T-221). They were
+ * held by tests that only ran at the promotion's gate, after a bot's change had merged; here they
+ * fail the bot's pull request instead.
+ */
+const DESCRIPTION_RANGES: { files: RegExp; min?: number; max: number; why: string }[] = [
+  {
+    files: /^pages\/(buy|northwoods)\.ts$/,
+    min: 70,
+    max: 160,
+    why: "long enough to say what the page is, short enough that a search result shows all of it (T-091)",
+  },
+  { files: /^site\/seo\.ts$/, max: 159, why: "the home page's description stays under 160 characters" },
+  { files: /^newsletter\/issues\.ts$/, max: 160, why: "an issue's description fits a search result" },
+];
+
+/** The list files whose entries each carry a meta description, and the key of the list. */
+const LISTS: Record<string, string> = { "blog/posts.ts": "posts", "newsletter/issues.ts": "issues" };
+
+/**
+ * Every meta description in a file, with its tokens filled: a page's `seo.description`, the
+ * site's default in `site/seo.ts`, and each post's and issue's in its list.
+ */
+function descriptionsIn(name: string, data: unknown): { where: string; text: string }[] {
+  const file = data as { seo?: { description?: unknown }; description?: unknown } & Record<string, unknown>;
+  const out: { where: string; text: string }[] = [];
+  if (typeof file.seo?.description === "string") out.push({ where: "seo.description", text: file.seo.description });
+  if (name === "site/seo.ts" && typeof file.description === "string") out.push({ where: "the site", text: file.description });
+  const list = LISTS[name] ? file[LISTS[name]] : undefined;
+  if (Array.isArray(list)) {
+    for (const entry of list as { slug?: string; description?: unknown }[]) {
+      if (typeof entry.description === "string") out.push({ where: entry.slug ?? "an entry", text: entry.description });
+    }
+  }
+  return out;
+}
+
+/**
+ * Words a page must not say, each for its reason (T-221). Held by end to end tests until then,
+ * which ran only after a bot's change had merged. `except` names the fields the rule skips, by
+ * their path in the file, with what is under them.
+ */
+const BANNED_WORDS: { files: RegExp; words: RegExp; except?: string[]; why: string }[] = [
+  {
+    files: /^pages\/about\.ts$/,
+    words: /instant|address-aware/i,
+    why: "/about promises only what is live: a home value prepared by hand, and no address-aware search",
+  },
+  {
+    files: /^pages\/home-value\.ts$/,
+    words: /instant/i,
+    // What shows only while the instant estimate is live (BNDRYIQ_LIVE in src/lib/home-value.ts).
+    except: [
+      "intro.live",
+      "form.frameTitle",
+      "form.poweredBy",
+      "form.analysis",
+      "form.done.withEstimate",
+      "form.done.range",
+      "form.done.rangeJoin",
+      "form.done.comps",
+    ],
+    why: "/home-value promises no instant estimate while Anthony prepares each value by hand",
+  },
+  {
+    files: /^pages\/home-value\.ts$/,
+    words: /southeast Wisconsin/i,
+    why: "/home-value names the counties it serves, not southeast Wisconsin",
+  },
+];
+
+function bannedWords(name: string, data: unknown): string[] {
+  const problems: string[] = [];
+  for (const rule of BANNED_WORDS.filter((r) => r.files.test(name))) {
+    const skipped = (at: string) => (rule.except ?? []).some((e) => at === e || at.startsWith(`${e}.`));
+    for (const [at, text] of wordsAt(data)) {
+      const found = text.match(rule.words);
+      if (found && !skipped(at)) problems.push(`content/${name}: "${found[0]}" in ${at}; ${rule.why}`);
+    }
+  }
+  return problems;
+}
 
 /** Every schema module under `src/content/schema/` that names the files it reads. */
 async function readSchemas(schemaDir: string, problems: string[]): Promise<ContentSchema[]> {
@@ -99,21 +188,45 @@ async function filesUnder(dir: string): Promise<string[]> {
 
 /** The copy rule in AGENTS.md: no em or en dashes. */
 function dashes(name: string, data: unknown): string[] {
-  return wordsIn(data)
+  return wordsAt(data)
+    .map(([, w]) => w)
     .filter((w) => /[–—]/.test(w))
     .map((w) => `content/${name}: an em or en dash in copy; use a period or a comma: "${w}"`);
 }
 
-/** Every href to a page of ours ("/...") names a route the app has. */
-function unknownRoutes(name: string, data: unknown, routes: string[][]): string[] {
+/**
+ * The pages drawn from content's own lists: a post or an issue is a page only once its list names
+ * it, so a link to one is checked against the list rather than taken on the route's word (T-221).
+ */
+const LISTED_ROUTES: Record<string, { file: string; what: string }> = {
+  "blog/[slug]": { file: "blog/posts.ts", what: "a post in content/blog/posts.ts" },
+  "newsletter/[slug]": { file: "newsletter/issues.ts", what: "an issue in content/newsletter/issues.ts" },
+};
+
+/**
+ * Every href to a page of ours ("/...") names a route the app has, and a post's or an issue's
+ * names one its list has.
+ */
+function unknownRoutes(name: string, data: unknown, routes: string[][], parsed: Map<string, unknown>): string[] {
   const problems: string[] = [];
   for (const href of hrefsIn(data)) {
     if (!href.startsWith("/")) continue;
     const segments = href.split(/[?#]/)[0].split("/").filter(Boolean);
-    const known = routes.some(
+    const matches = routes.filter(
       (r) => r.length === segments.length && r.every((part, i) => part === segments[i] || /^\[[^.]+\]$/.test(part)),
     );
-    if (!known) problems.push(`content/${name}: "${href}" is not a page on the site`);
+    if (matches.length === 0) {
+      problems.push(`content/${name}: "${href}" is not a page on the site`);
+      continue;
+    }
+    if (matches.some((r) => r.every((part, i) => part === segments[i]))) continue;
+    const listed = matches.map((r) => LISTED_ROUTES[r.join("/")]).find(Boolean);
+    if (!listed) continue;
+    const list = parsed.get(listed.file) as Record<string, { slug: string }[]> | undefined;
+    const slugs = list ? (list[LISTS[listed.file]] ?? []).map((e) => e.slug) : [];
+    if (!slugs.includes(segments[segments.length - 1])) {
+      problems.push(`content/${name}: "${href}" is not ${listed.what}`);
+    }
   }
   return problems;
 }
@@ -133,10 +246,14 @@ function hrefsIn(value: unknown): string[] {
   return [];
 }
 
-/** Every piece of copy in `data`: every string but an href. */
-function wordsIn(value: unknown, key?: string): string[] {
-  if (typeof value === "string") return key === "href" ? [] : [value];
-  if (Array.isArray(value)) return value.flatMap((v) => wordsIn(v));
-  if (value && typeof value === "object") return Object.entries(value).flatMap(([k, v]) => wordsIn(v, k));
+/** Every piece of copy in `data` with its path in the file, as "faq.items.2.a": every string but an href. */
+function wordsAt(value: unknown, at = ""): [string, string][] {
+  const key = at.split(".").pop();
+  if (typeof value === "string") return key === "href" ? [] : [[at, value]];
+  if (Array.isArray(value)) return value.flatMap((v, i) => wordsAt(v, at ? `${at}.${i}` : String(i)));
+  if (value && typeof value === "object") {
+    return Object.entries(value).flatMap(([k, v]) => wordsAt(v, at ? `${at}.${k}` : k));
+  }
   return [];
 }
+

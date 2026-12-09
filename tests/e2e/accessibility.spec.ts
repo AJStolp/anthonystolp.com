@@ -311,7 +311,7 @@ test.describe("The desktop header hides on scroll down, unless it should not", (
     const header = page.locator("header").first();
     await expect(header).not.toBeInViewport();
 
-    await header.getByRole("link", { name: "Buy", exact: true }).focus();
+    await header.getByRole("link", { name: navLabel("/buy"), exact: true }).focus();
     await expect(header).toBeInViewport({ ratio: 1 });
     await page.evaluate(() => window.scrollTo(0, 2400));
     await page.waitForTimeout(600);

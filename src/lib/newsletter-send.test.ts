@@ -1,5 +1,15 @@
 import { afterEach, beforeEach, describe, expect, mock, spyOn, test } from "bun:test";
 import { fakeSupabase, type FakeOptions, type Row } from "@/test/fake-supabase";
+import issueBody from "@content/newsletter/2026-12";
+
+// The issue's heading after the place its zip section goes, from content/newsletter/2026-12.ts:
+// what an email with no zip section shows instead of one (T-221).
+const AFTER_ZIP = (() => {
+  const blocks = issueBody.blocks;
+  const heading = blocks.slice(blocks.findIndex((b) => b.kind === "zip")).find((b) => b.kind === "h2");
+  if (!heading || heading.kind !== "h2") throw new Error("content/newsletter/2026-12.ts has no heading after its zip section");
+  return heading.text;
+})();
 
 // T-115: who an issue goes to, and that it reaches each of them once. Resend
 // is replaced before anything imports it (bun loads live keys from .env.local)
@@ -162,7 +172,7 @@ describe("zip sections", () => {
     expect(html["approved@example.com"]).toContain("$111,111");
     expect(html["approved@example.com"]).not.toContain("$222,222");
     for (const other of ["waiting@example.com", "elsewhere@example.com", "nozip@example.com"]) {
-      expect(html[other]).toContain("Around the two counties");
+      expect(html[other]).toContain(AFTER_ZIP);
       expect(html[other]).not.toContain("Your zip");
       expect(html[other]).not.toContain("Old report.");
       expect(html[other]).not.toContain("Metro MLS for the period");

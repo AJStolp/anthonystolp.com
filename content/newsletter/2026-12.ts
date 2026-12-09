@@ -159,7 +159,7 @@ export default {
         "Curious what your neighbors' homes actually sold for? ",
         { strong: "Text me your street" },
         " at ",
-        { insert: "cellSms" },
+        { text: "{cell}", href: "sms:{cell}?body=Hi Anthony, my street is " },
         " and I'll send what nearby homes sold for. No forms, no spam, just the numbers.",
       ],
     },
@@ -167,7 +167,7 @@ export default {
       kind: "p",
       content: [
         "Rather call? ",
-        { insert: "cell" },
+        { text: "{cell}", href: "tel:{cell}" },
         ". Or get a ",
         { text: "free home value", href: "/home-value" },
         ".",

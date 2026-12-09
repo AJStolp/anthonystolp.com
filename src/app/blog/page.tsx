@@ -6,7 +6,7 @@ import { Runs } from "@/content/runs";
 import { schema } from "@/content/schema/blog-index";
 import { NewsletterSignup } from "@/components/NewsletterSignup";
 import { getAgentProfile } from "@/lib/agent-profile";
-import { BLOG_POSTS, blogPostPath, formatPostDate, withPhoneLinks } from "@/lib/blog-posts";
+import { BLOG_POSTS, blogPostPath, formatPostDate } from "@/lib/blog-posts";
 import { AGENT_ID, SITE_URL } from "@/lib/json-ld";
 import { OG_IMAGES } from "@/lib/og";
 import { PublicShell } from "@/components/PublicShell";
@@ -117,7 +117,7 @@ export default function BlogIndexPage() {
 
         <h2 className={h2}>{copy.question.heading}</h2>
         <p className="mt-5 text-[15px] leading-[1.75] text-ink-soft md:text-[16px]">
-          <Runs runs={withPhoneLinks(copy.question.body)} linkClassName={link} />
+          <Runs runs={copy.question.body} linkClassName={link} />
         </p>
       </div>
     </PublicShell>

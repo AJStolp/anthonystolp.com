@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { Faq, Seo, Text, Updated } from "./shared";
+import { Runs, Seo, Text, Updated } from "./shared";
 
 /** The content files this schema reads (`content:check` holds every file to exactly one). */
 export const files = /^pages\/home-value\.ts$/;
@@ -65,10 +65,10 @@ export const schema = z.strictObject({
   h1: Lines,
   /** Which one shows follows BNDRYIQ_LIVE in `src/lib/home-value.ts`, so the copy matches the form. */
   intro: z.strictObject({ live: Text, manual: Text }),
-  /** Where {cell} is, the number is a call link. */
-  coverage: Text,
-  /** Where an answer says {cell}, the number is a call link. */
-  faq: z.strictObject({ heading: Text, items: z.array(Faq).min(1) }),
+  /** A list of runs, so it can hold a call link. */
+  coverage: Runs,
+  /** Each answer a list of runs, so it can hold a call link; the structured data reads its words. */
+  faq: z.strictObject({ heading: Text, items: z.array(z.strictObject({ q: Text, a: Runs })).min(1) }),
   /** The town links, each the town's name and `townLink`; the towns are computed. */
   areas: z.strictObject({
     heading: Text,

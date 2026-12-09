@@ -2,9 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Fragment, Suspense } from "react";
 import raw from "@content/pages/home-value";
-import { WithCellLink } from "@/content/cell-link";
+import { Runs } from "@/content/runs";
 import { load } from "@/content/load";
 import { schema } from "@/content/schema/home-value";
+import { runsText } from "@/content/schema/shared";
 import { HomeValueFunnel } from "@/components/HomeValueFunnel";
 import { NewsletterSignup } from "@/components/NewsletterSignup";
 import { getAgentProfile } from "@/lib/agent-profile";
@@ -28,6 +29,8 @@ import { PublicShell } from "@/components/PublicShell";
 // Every word on this page and in its form is in content/pages/home-value.ts
 // (T-211).
 const copy = load(schema, raw, "pages/home-value.ts");
+// A call link in the copy, drawn in the page's link style (T-221).
+const CALL_LINK = "text-ink underline underline-offset-4";
 
 export const metadata: Metadata = {
   title: copy.seo.title,
@@ -99,7 +102,7 @@ const jsonLd = {
       mainEntity: copy.faq.items.map((f) => ({
         "@type": "Question",
         name: f.q,
-        acceptedAnswer: { "@type": "Answer", text: f.a },
+        acceptedAnswer: { "@type": "Answer", text: runsText(f.a) },
       })),
     },
   ],
@@ -135,7 +138,7 @@ export default function HomeValuePage() {
             {BNDRYIQ_LIVE ? copy.intro.live : copy.intro.manual}
           </p>
           <p className="mt-4 max-w-md text-[15px] leading-[1.7] text-ink-soft/80">
-            <WithCellLink text={copy.coverage} placement="home_value" />
+            <Runs runs={copy.coverage} linkClassName={CALL_LINK} placement="home_value" />
           </p>
           <Suspense fallback={<div className="min-h-[60vh]" aria-hidden />}>
             <HomeValueFunnel cell={cell} copy={copy.form} />
@@ -159,7 +162,7 @@ export default function HomeValuePage() {
               <div key={f.q} className="py-6">
                 <h3 className="text-[15px] font-semibold text-ink">{f.q}</h3>
                 <p className="mt-2 max-w-xl text-[14px] leading-[1.7] text-ink-soft/75">
-                  <WithCellLink text={f.a} placement="home_value" />
+                  <Runs runs={f.a} linkClassName={CALL_LINK} placement="home_value" />
                 </p>
               </div>
             ))}

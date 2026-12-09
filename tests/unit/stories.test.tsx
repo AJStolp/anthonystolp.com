@@ -130,7 +130,8 @@ const SUITES: Suite[] = [
       MobileOpen: (el) => {
         expect(q(el).getByRole("button", { name: chrome.nav.closeMenu }).getAttribute("aria-expanded")).toBe("true");
         expect(el.querySelector("#mobile-nav")!.hasAttribute("hidden")).toBe(false);
-        expect(doc().activeElement?.textContent).toBe("Buy");
+        // Focus moves to the menu's first link.
+        expect(doc().activeElement?.textContent).toBe(chrome.nav.links[0].text);
       },
     },
   },

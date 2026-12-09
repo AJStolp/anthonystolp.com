@@ -2,9 +2,10 @@ import { test, expect, type APIRequestContext } from "@playwright/test";
 import { buy } from "./copy/buy-home-value-about";
 import northwoods from "../../content/pages/northwoods";
 
-// T-091: /buy and /northwoods carry one description each, between 70 and 160
-// characters, and the same text in the meta, Open Graph and Twitter tags.
-// Reads the raw server HTML, which is what a crawler and a share preview see.
+// T-091: /buy and /northwoods carry one description each, and the same text in
+// the meta, Open Graph and Twitter tags. Reads the raw server HTML, which is
+// what a crawler and a share preview see. That each is 70 to 160 characters is
+// content:check's to hold, before a change merges (T-221).
 
 const PAGES = [
   {
@@ -50,13 +51,6 @@ for (const page of PAGES) {
       expect(meta(doc, "name", "description")).toEqual([page.description]);
       expect(meta(doc, "property", "og:description")).toEqual([page.description]);
       expect(meta(doc, "name", "twitter:description")).toEqual([page.description]);
-    });
-
-    test("description is between 70 and 160 characters", async ({ request }) => {
-      const doc = await html(request, page.path);
-      const [description] = meta(doc, "name", "description");
-      expect(description.length).toBeGreaterThanOrEqual(70);
-      expect(description.length).toBeLessThanOrEqual(160);
     });
 
     test("title is unchanged", async ({ request }) => {

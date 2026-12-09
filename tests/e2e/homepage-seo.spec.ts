@@ -53,12 +53,10 @@ test.describe("Homepage targets Cedarburg and Ozaukee County", () => {
     expect(titles).toEqual([`${seo.tagline} · ${seo.siteName}`]);
   });
 
-  test("meta description is the new copy and under 160 characters", async ({ request }) => {
+  // That it stays under 160 characters is content:check's to hold (T-221).
+  test("meta description is the site's description, once", async ({ request }) => {
     const doc = await html(request, "/");
-    const [description, ...extra] = meta(doc, "name", "description");
-    expect(extra).toEqual([]);
-    expect(description).toBe(seo.description);
-    expect(description.length).toBeLessThan(160);
+    expect(meta(doc, "name", "description")).toEqual([seo.description]);
   });
 
   test("social title, description and image alt name Cedarburg and Ozaukee County", async ({ request }) => {

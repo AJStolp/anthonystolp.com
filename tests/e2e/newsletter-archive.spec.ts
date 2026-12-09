@@ -31,7 +31,7 @@ type Run = Extract<NewsletterIssueContent["blocks"][number], { kind: "p" }>["con
 // A paragraph as the page reads it. A paragraph with Anthony's number in it is
 // checked by the street link test instead.
 const paragraph = (content: Run[]): string | null =>
-  content.some((c) => typeof c !== "string" && "insert" in c)
+  content.some((c) => typeof c !== "string" && "href" in c && /^(tel|sms):/.test(c.href))
     ? null
     : content.map((c) => (typeof c === "string" ? c : "strong" in c ? c.strong : "br" in c ? " " : "text" in c ? c.text : "")).join("");
 const BLOCK_TEXT = issueFile.blocks.flatMap((b) =>

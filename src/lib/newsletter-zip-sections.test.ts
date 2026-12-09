@@ -1,5 +1,15 @@
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import { fakeSupabase, type FakeSupabase } from "@/test/fake-supabase";
+import issueBody from "@content/newsletter/2026-12";
+
+// The issue's heading after the place its zip section goes, from content/newsletter/2026-12.ts:
+// what an email with no zip section shows instead of one (T-221).
+const AFTER_ZIP = (() => {
+  const blocks = issueBody.blocks;
+  const heading = blocks.slice(blocks.findIndex((b) => b.kind === "zip")).find((b) => b.kind === "h2");
+  if (!heading || heading.kind !== "h2") throw new Error("content/newsletter/2026-12.ts has no heading after its zip section");
+  return heading.text;
+})();
 
 // T-186: a zip's numbers are saved, approved and found by issue, and what the
 // email says about them. Every number here is made up. Resend is replaced
@@ -120,7 +130,7 @@ describe("from saving to sending", () => {
     // Grafton has no section: no heading, and no line in its place.
     const grafton = by["grafton@example.com"];
     for (const copy of [grafton.html, grafton.text]) {
-      expect(copy).toContain("Around the two counties");
+      expect(copy).toContain(AFTER_ZIP);
       expect(copy).not.toMatch(/Your zip|for the period|November 2025|53024/);
     }
   });
