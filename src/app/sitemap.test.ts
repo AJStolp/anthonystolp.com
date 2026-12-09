@@ -50,7 +50,7 @@ const CORE: [path: string, date: () => Promise<string>][] = [
   ["/terms", dateIn("./terms/content-date")],
   ["/fair-housing", dateIn("./fair-housing/content-date")],
   ["/blog/cedarburg-market-nov-2026", dateIn("./blog/cedarburg-market-nov-2026/content-date")],
-  ["/newsletter/2026-12", dateIn("./newsletter/2026-12/content-date")],
+  ["/newsletter/2026-12", updatedIn("@content/newsletter/2026-12")],
 ];
 
 const SITE = "https://anthonystolp.com";
@@ -221,10 +221,10 @@ describe("sitemap newsletter entries", () => {
   });
 
   test("/newsletter keeps its own content date when every issue is older", async () => {
-    const { CONTENT_DATE } = await import("./newsletter/content-date");
+    const { updated } = (await import("@content/newsletter/archive")).default;
     serve([issue("2000-01", "2000-01-01")]);
     try {
-      expect(entry(await sitemap(), NEWSLETTER_INDEX).lastModified).toBe(CONTENT_DATE);
+      expect(entry(await sitemap(), NEWSLETTER_INDEX).lastModified).toBe(updated);
     } finally {
       restore();
     }

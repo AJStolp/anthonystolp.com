@@ -1,7 +1,21 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { userEvent, within } from "storybook/test";
 import { CELL, VISITOR, fillAndSubmit, waitForText } from "@/storybook/fixtures";
+import raw from "@content/newsletter/signup";
+import { load } from "@/content/load";
+import { schema } from "@/content/schema/newsletter-signup";
 import { NewsletterSignup } from "./NewsletterSignup";
+
+// The words the plays look for are marketing's, in content/newsletter/signup.ts
+// (T-210), so they are read from there.
+const copy = load(schema, raw, "newsletter/signup.ts");
+// A consent box is found by the words its label starts with.
+const startsWith = (parts: typeof copy.card.consent) => {
+  const first = parts.map((p) => (typeof p === "string" ? p : p.text)).join("").split(/[.?!]/)[0];
+  return new RegExp(`^${first.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`);
+};
+const CARD_CONSENT = startsWith(copy.card.consent);
+const COMPACT_CONSENT = startsWith(copy.compact.consent);
 
 /**
  * The River Report signup. `card` is the full signup on the homepage and
@@ -38,11 +52,11 @@ export const Compact: Story = { args: { variant: "compact" } };
 export const CardSuccess: Story = {
   play: async ({ canvasElement }) => {
     await fillAndSubmit(canvasElement, {
-      fields: { Email: VISITOR.email },
-      consent: /Terms/,
-      submit: /Send me The River Report/,
+      fields: { [copy.card.email]: VISITOR.email },
+      consent: CARD_CONSENT,
+      submit: copy.card.button,
     });
-    await waitForText(canvasElement, "Almost done. Check your email.");
+    await waitForText(canvasElement, copy.card.sentHeading);
   },
 };
 
@@ -50,15 +64,15 @@ export const CardSuccess: Story = {
 export const CardSuccessWithZip: Story = {
   play: async ({ canvasElement }) => {
     await userEvent.selectOptions(
-      within(canvasElement).getByLabelText("Your zip (optional)"),
+      within(canvasElement).getByLabelText(copy.card.zip),
       "Grafton (53024)",
     );
     await fillAndSubmit(canvasElement, {
-      fields: { Email: VISITOR.email },
-      consent: /Terms/,
-      submit: /Send me The River Report/,
+      fields: { [copy.card.email]: VISITOR.email },
+      consent: CARD_CONSENT,
+      submit: copy.card.button,
     });
-    await waitForText(canvasElement, "Almost done. Check your email.");
+    await waitForText(canvasElement, copy.card.sentHeading);
   },
 };
 
@@ -67,18 +81,18 @@ export const CompactSuccess: Story = {
   args: { variant: "compact" },
   play: async ({ canvasElement }) => {
     await fillAndSubmit(canvasElement, {
-      fields: { Email: VISITOR.email },
-      consent: /Terms/,
-      submit: "Sign up",
+      fields: { [copy.compact.email]: VISITOR.email },
+      consent: COMPACT_CONSENT,
+      submit: copy.compact.button,
     });
-    await waitForText(canvasElement, "Check your email for a confirm link.");
+    await waitForText(canvasElement, copy.compact.sent);
   },
 };
 
 /** Sign up pressed with nothing filled in: the email and consent errors. */
 export const ValidationErrors: Story = {
   play: async ({ canvasElement }) => {
-    await fillAndSubmit(canvasElement, { submit: /Send me The River Report/ });
-    await waitForText(canvasElement, "Check the box so I know it's OK to email you.");
+    await fillAndSubmit(canvasElement, { submit: copy.card.button });
+    await waitForText(canvasElement, copy.errors.consent);
   },
 };

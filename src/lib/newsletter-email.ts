@@ -1,20 +1,16 @@
 // Turns a River Report issue into its email (T-115). The words come from the
-// issue's content.ts, the same file its archive page reads. Tables and inline
-// styles only, since inboxes drop stylesheets.
+// issue's file in content/newsletter/, the same one its archive page reads
+// (T-210). Tables and inline styles only, since inboxes drop stylesheets.
 
-import { ISSUE_BODY as ISSUE_2026_12 } from "@/app/newsletter/2026-12/content";
 import type { AgentProfile } from "./agent-profile";
 import { applyComplianceFooter } from "./email-compliance";
 import { SITE_URL } from "./json-ld";
-import { NEWSLETTER_NAME } from "./newsletter";
-import { issueLinkHref, type Inline, type IssueBlock, type IssueBody } from "./newsletter-content";
-import type { NewsletterIssue } from "./newsletter-issues";
+import { issueLinkHref, type Inline, type IssueBlock } from "./newsletter-content";
+import { NEWSLETTER_MASTHEAD, getNewsletterIssueBody, type NewsletterIssue } from "./newsletter-issues";
 import { preheader } from "./newsletter-mail";
 import type { ZipSection } from "./newsletter-zip-sections";
 import { escapeHtml } from "./utils";
 import { zipLabel } from "./zip-labels";
-
-const ISSUE_BODIES: Record<string, IssueBody> = { "2026-12": ISSUE_2026_12 };
 
 export type IssueEmail = {
   subject: string;
@@ -34,20 +30,21 @@ export function renderIssueEmail(args: {
   zipSection?: ZipSection | null;
 }): IssueEmail {
   const { issue, agent, leadId, zipSection = null } = args;
-  const body = ISSUE_BODIES[issue.slug];
-  if (!body) throw new Error(`No email body for issue ${issue.slug} in src/lib/newsletter-email.ts`);
-  const blocks = body.blocks(agent.mobilePhone);
-  const issueLine = `, Issue ${body.number}`;
+  const body = getNewsletterIssueBody(issue.slug);
+  if (!body) throw new Error(`No email body for issue ${issue.slug} in content/newsletter/`);
+  const { blocks } = body;
+  const { name, issue: issueWord } = NEWSLETTER_MASTHEAD;
+  const issueLine = `, ${issueWord} ${body.number}`;
 
   const html = `${preheader(issue.preheader)}
 <div lang="en" style="${BODY}">
-<p style="margin:0 0 8px;font-size:13px;color:#555555;"><a href="${SITE_URL}/newsletter" style="color:#555555;">${escapeHtml(NEWSLETTER_NAME)}</a>${issueLine}</p>
+<p style="margin:0 0 8px;font-size:13px;color:#555555;"><a href="${SITE_URL}/newsletter" style="color:#555555;">${escapeHtml(name)}</a>${issueLine}</p>
 <h1 style="margin:0 0 24px;font-size:28px;line-height:1.2;">${escapeHtml(issue.title)}</h1>
 ${blocks.map((b) => blockHtml(b, zipSection)).join("\n")}
 </div>`;
 
   const text = [
-    `${NEWSLETTER_NAME}${issueLine}`,
+    `${name}${issueLine}`,
     issue.title,
     ...blocks.map((b) => blockText(b, zipSection)).filter((t) => t !== ""),
   ].join("\n\n");

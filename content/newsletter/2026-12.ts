@@ -1,17 +1,16 @@
-import { STREET_SMS_BODY } from "@/lib/newsletter";
-import type { IssueBody } from "@/lib/newsletter-content";
-import { smsHref, telHref } from "@/lib/phone";
+import type { NewsletterIssueContent } from "@/content/schema/newsletter-issue";
 
-// Issue 1 of The River Report: the one copy of its words, as published in
-// T-132 and updated in T-179 and T-133. The archive page and the email both
-// read this file. The subject, preheader and dates are this issue's entry in
-// src/lib/newsletter-issues.ts.
+// Issue 1 of The River Report, as published in T-132 and updated in T-179 and T-133. Its archive
+// page, /newsletter/2026-12, and its email both read this file. Its title, description, dates,
+// subject and preheader are its entry in issues.ts. This issue has been sent: its words are a
+// record of what subscribers received.
 
-const CAMPAIGN = "river-report-launch";
-
-export const ISSUE_BODY: IssueBody = {
+export default {
+  updated: "2026-12-02",
   number: 1,
-  blocks: (cell) => [
+  breadcrumb: "December 2026",
+  about: ["Ozaukee County, WI", "Washington County, WI"],
+  blocks: [
     { kind: "figure", text: "103 homes" },
     {
       kind: "p",
@@ -125,7 +124,7 @@ export const ISSUE_BODY: IssueBody = {
         {
           text: "anthonystolp.com/reviews",
           href: "/reviews",
-          utm: { campaign: CAMPAIGN, content: "review" },
+          utm: { campaign: "river-report-launch", content: "review" },
         },
       ],
     },
@@ -142,12 +141,12 @@ export const ISSUE_BODY: IssueBody = {
       kind: "p",
       content: [
         "If you're thinking about selling in the spring, December is the easy month to get your number. There are no showings to schedule and no rush. I'll walk through your home, tell you what buyers will care about, and what's worth fixing (and what isn't) before the spring market starts. If you want to see how a sale with me actually runs, I put that on one page: ",
-        { text: "selling with me", href: "/sell", utm: { campaign: CAMPAIGN, content: "sell" } },
+        { text: "selling with me", href: "/sell", utm: { campaign: "river-report-launch", content: "sell" } },
         ". Start with a ",
         {
           text: "free home value",
           href: "/home-value",
-          utm: { campaign: CAMPAIGN, content: "home-value" },
+          utm: { campaign: "river-report-launch", content: "home-value" },
         },
         ", personally prepared within 24 hours.",
       ],
@@ -160,11 +159,7 @@ export const ISSUE_BODY: IssueBody = {
         "Curious what your neighbors' homes actually sold for? ",
         { strong: "Text me your street" },
         " at ",
-        {
-          text: cell,
-          href: smsHref(cell, STREET_SMS_BODY),
-          placement: "newsletter_street_sms",
-        },
+        { insert: "cellSms" },
         " and I'll send what nearby homes sold for. No forms, no spam, just the numbers.",
       ],
     },
@@ -172,7 +167,7 @@ export const ISSUE_BODY: IssueBody = {
       kind: "p",
       content: [
         "Rather call? ",
-        { text: cell, href: telHref(cell), placement: "newsletter_street_call" },
+        { insert: "cell" },
         ". Or get a ",
         { text: "free home value", href: "/home-value" },
         ".",
@@ -181,7 +176,7 @@ export const ISSUE_BODY: IssueBody = {
     { kind: "p", content: ["Talk soon,", { br: true }, "Anthony"] },
     {
       kind: "about",
-      text: `The River Report is written by Anthony Stolp, a Realtor with ExSell Experts | Epique Realty, serving Ozaukee and Washington County. I'm a local agent backed by a strong team, and you always work with me. Call or text ${cell}.`,
+      text: "The River Report is written by Anthony Stolp, a Realtor with ExSell Experts | Epique Realty, serving Ozaukee and Washington County. I'm a local agent backed by a strong team, and you always work with me. Call or text {cell}.",
     },
 
     { kind: "h2", text: "Sources" },
@@ -217,4 +212,4 @@ export const ISSUE_BODY: IssueBody = {
       ],
     },
   ],
-};
+} satisfies NewsletterIssueContent;

@@ -12,7 +12,7 @@ import { CONTENT_DATE as PRIVACY_DATE } from "./privacy/content-date";
 import { CONTENT_DATE as TERMS_DATE } from "./terms/content-date";
 import { CONTENT_DATE as FAIR_HOUSING_DATE } from "./fair-housing/content-date";
 import { CONTENT_DATE as BLOG_DATE } from "./blog/content-date";
-import { CONTENT_DATE as NEWSLETTER_DATE } from "./newsletter/content-date";
+import newsletterArchive from "@content/newsletter/archive";
 import { BLOG_POSTS, blogPostPath } from "@/lib/blog-posts";
 import { NEWSLETTER_ISSUES, newsletterIssuePath } from "@/lib/newsletter-issues";
 
@@ -38,7 +38,7 @@ function blogIndexModified(): string {
 
 // /newsletter the same way, from its newest issue.
 function newsletterIndexModified(): string {
-  return laterOf(NEWSLETTER_DATE, NEWSLETTER_ISSUES[0]?.datePublished);
+  return laterOf(newsletterArchive.updated, NEWSLETTER_ISSUES[0]?.datePublished);
 }
 
 function laterOf(own: string, newest: string | undefined): string {

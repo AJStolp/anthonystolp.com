@@ -94,7 +94,19 @@ Not moved yet (T-209).
 
 ### Newsletter (The River Report)
 
-Not moved yet (T-210).
+| File | What it holds | Page |
+|---|---|---|
+| `newsletter/issues.ts` | Every issue, newest first: its address (`slug`, the year and month), title, description and publish date, and its email's subject line and preview line. Also the line above each issue's title, "The River Report, Issue 1", on the page and in the email | `/newsletter`, each issue, `/newsletter/confirmed` and every issue's email |
+| `newsletter/2026-12.ts` | Issue 1's body: the number, the paragraphs, headings, table and sources, the day its copy last changed, and the last breadcrumb. The page and the email are drawn from this one file. `{ insert: "cell" }` is Anthony's number as a call link and `{ insert: "cellSms" }` as a text link; `{ kind: "zip" }` is where the email puts a subscriber's zip section. This issue has been sent, so its words are a record of what went out | `/newsletter/2026-12` and its email |
+| `newsletter/archive.ts` | Title, description, heading, the intro paragraph, the "Past issues" heading and the breadcrumb name, which each issue's page uses too | `/newsletter` |
+| `newsletter/confirmed.ts` | Title, heading and the paragraph, in its pieces around the latest issue's link and Anthony's number | `/newsletter/confirmed` |
+| `newsletter/unsubscribe.ts` | Title, description, heading, the paragraph and button for a working link, and the paragraph for a link missing its details | `/unsubscribe` |
+| `newsletter/signup.ts` | The signup's words: the card's eyebrow, heading, intro, labels, consent line, button, the thank you after a signup (the address the visitor typed goes between `sentBefore` and `sentAfter`) and the "text me your street" block; the footer row's line, label, placeholder, consent line, button and thank you; and the error messages | Every page with the signup card, and the footer row on every page |
+
+A new issue is a new `newsletter/<year>-<month>.ts` and its entry at the top of `issues.ts`, and
+engineering adds one line naming the file in `src/lib/newsletter-issues.ts`. The zip choices on the
+signup card, and each subscriber's zip section in the email, come from the code and the market
+data, not from here.
 
 ### Northwoods, the business card, and the listing and town page templates
 

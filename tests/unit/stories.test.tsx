@@ -17,6 +17,9 @@ import preview from "../../.storybook/preview";
 import { FAILED_MESSAGE, leadPosts } from "../../src/storybook/site-api";
 import { CELL, SOLD_LISTING, VISITOR } from "../../src/storybook/fixtures";
 import { REQUIRED_STORIES } from "../../src/storybook/required-stories";
+import rawSignup from "../../content/newsletter/signup";
+import { load } from "../../src/content/load";
+import { schema as signupSchema } from "../../src/content/schema/newsletter-signup";
 // src/components/Field.test.tsx replaces next/navigation's useSearchParams with
 // one that always returns an empty query, and Bun keeps a module mock for the
 // rest of the run. HomeValueFunnel's AddressPrefilled story needs the real one,
@@ -34,6 +37,10 @@ const newsletterStories = await import("../../src/components/NewsletterSignup.st
 const signInStories = await import("../../src/components/PropertySignInForm.stories");
 const publicShellStories = await import("../../src/components/PublicShell.stories");
 const saveHomeStories = await import("../../src/components/SaveHomeForm.stories");
+
+// The River Report signup's words are marketing's, in content/newsletter/signup.ts
+// (T-210), so its checks read them from there.
+const signup = load(signupSchema, rawSignup, "newsletter/signup.ts");
 
 // T-154. Every story is run the way Storybook runs it: the project's preview
 // (its fetch stub included), the story's args and decorators, its beforeEach,
@@ -150,35 +157,32 @@ const SUITES: Suite[] = [
     stories: composeStories(newsletterStories),
     checks: {
       Card: (el) => {
-        expect(q(el).getByRole("heading", { name: "The River Report" })).toBeTruthy();
-        const zip = q(el).getByLabelText("Your zip (optional)") as HTMLSelectElement;
+        expect(q(el).getByRole("heading", { name: signup.card.heading })).toBeTruthy();
+        const zip = q(el).getByLabelText(signup.card.zip) as HTMLSelectElement;
         expect([...zip.options].map((o) => [o.value, o.textContent])).toEqual([
-          ["", "Pick a zip for your local numbers"],
+          ["", signup.card.zipPlaceholder],
           ["53012", "Cedarburg (53012)"],
           ["53024", "Grafton (53024)"],
         ]);
-        expect(q(el).getByLabelText("First name (optional)")).toBeTruthy();
-        expect(el.textContent).toContain(
-          "Pick Cedarburg (53012) or Grafton (53024) for a quick monthly read on your zip code.",
-        );
-        expect(el.textContent).not.toContain("your own zip code");
+        expect(q(el).getByLabelText(signup.card.firstName)).toBeTruthy();
+        expect(el.textContent).toContain(signup.card.intro);
         expect(el.textContent).not.toMatch(/[–—]/);
       },
       Compact: (el) => {
-        expect(markup(q(el).queryByLabelText("Your zip (optional)"))).toBeNull();
+        expect(markup(q(el).queryByLabelText(signup.card.zip))).toBeNull();
         expect(markup(el.querySelector("select"))).toBeNull();
-        expect(q(el).getByLabelText("Email").getAttribute("placeholder")).toBe("Your email");
-        expect(q(el).getByRole("button", { name: "Sign up" })).toBeTruthy();
+        expect(q(el).getByLabelText(signup.compact.email).getAttribute("placeholder")).toBe(signup.compact.placeholder);
+        expect(q(el).getByRole("button", { name: signup.compact.button })).toBeTruthy();
       },
       CardSuccess: (el) => {
-        expect(q(el).getByText("Almost done. Check your email.")).toBeTruthy();
-        expect(el.textContent).toContain(`I just sent a confirm link to ${VISITOR.email}.`);
+        expect(q(el).getByText(signup.card.sentHeading)).toBeTruthy();
+        expect(el.textContent).toContain(`${signup.card.sentBefore}${VISITOR.email}${signup.card.sentAfter}`);
         expect(markup(el.querySelector("form"))).toBeNull();
         expect(onlyLead()).toMatchObject({ source: "market-report-subscribe", email: VISITOR.email });
         expect(onlyLead()).not.toHaveProperty("postalCode");
       },
       CardSuccessWithZip: (el) => {
-        expect(q(el).getByText("Almost done. Check your email.")).toBeTruthy();
+        expect(q(el).getByText(signup.card.sentHeading)).toBeTruthy();
         expect(onlyLead()).toMatchObject({
           source: "market-report-subscribe",
           email: VISITOR.email,
@@ -186,14 +190,14 @@ const SUITES: Suite[] = [
         });
       },
       CompactSuccess: (el) => {
-        expect(q(el).getByText("Check your email for a confirm link.")).toBeTruthy();
+        expect(q(el).getByText(signup.compact.sent)).toBeTruthy();
         expect(markup(el.querySelector("form"))).toBeNull();
         expect(onlyLead()).toMatchObject({ source: "market-report-subscribe" });
         expect(onlyLead()).not.toHaveProperty("postalCode");
       },
       ValidationErrors: (el) => {
-        expect(q(el).getByText("That email doesn't look right. Mind checking it?")).toBeTruthy();
-        expect(q(el).getByText("Check the box so I know it's OK to email you.")).toBeTruthy();
+        expect(q(el).getByText(signup.errors.email)).toBeTruthy();
+        expect(q(el).getByText(signup.errors.consent)).toBeTruthy();
         noLead();
       },
     },
@@ -325,7 +329,7 @@ const SUITES: Suite[] = [
         const footer = el.querySelector("footer")!;
         expect(footer.textContent).toContain("ANTHONY STOLP");
         expect(footer.textContent).toContain(CELL);
-        expect(q(footer).getByRole("button", { name: "Sign up" })).toBeTruthy();
+        expect(q(footer).getByRole("button", { name: signup.compact.button })).toBeTruthy();
       },
     },
   },

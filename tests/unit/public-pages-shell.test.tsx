@@ -81,7 +81,11 @@ const PAGES: [string, () => Promise<{ default: Page }>, unknown?][] = [
     () => import("../../src/app/blog/cedarburg-market-nov-2026/page"),
   ],
   ["/newsletter", () => import("../../src/app/newsletter/page")],
-  ["/newsletter/2026-12", () => import("../../src/app/newsletter/2026-12/page")],
+  [
+    "/newsletter/2026-12",
+    () => import("../../src/app/newsletter/[slug]/page"),
+    { params: Promise.resolve({ slug: "2026-12" }) },
+  ],
   ["/newsletter/confirmed", () => import("../../src/app/newsletter/confirmed/page")],
   [
     "/property/[slug]",

@@ -1,10 +1,15 @@
 import type { Metadata } from "next";
-import { NEWSLETTER_NAME } from "@/lib/newsletter";
+import raw from "@content/newsletter/unsubscribe";
+import { load } from "@/content/load";
+import { schema } from "@/content/schema/unsubscribe";
 import { PublicShell } from "@/components/PublicShell";
 
+// Every word on this page is in content/newsletter/unsubscribe.ts (T-210).
+const copy = load(schema, raw, "newsletter/unsubscribe.ts");
+
 export const metadata: Metadata = {
-  title: "Unsubscribe",
-  description: `Unsubscribe from ${NEWSLETTER_NAME}, Anthony Stolp's monthly email.`,
+  title: copy.seo.title,
+  description: copy.seo.description,
   robots: { index: false, follow: false },
 };
 
@@ -25,29 +30,25 @@ export default async function UnsubscribePage({
     <PublicShell className="relative w-full overflow-x-hidden bg-white text-ink">
       <article className="mx-auto max-w-xl px-6 pb-24 pt-40 md:pb-32 md:pt-48">
         <h1 className="font-display text-[clamp(2rem,4vw,3rem)] font-semibold leading-[1.05] tracking-[-0.025em]">
-          Unsubscribe
+          {copy.h1}
         </h1>
         {hasLink ? (
           <>
             <p className="mt-6 text-[15px] leading-[1.75] text-ink/80">
-              Click the button below and you will no longer receive{" "}
-              {NEWSLETTER_NAME} from Anthony Stolp. This will not affect
-              anything else.
+              {copy.ready}
             </p>
             <form action={action} method="POST" className="mt-8">
               <button
                 type="submit"
                 className="rounded-full bg-ink px-7 py-3 text-sm font-medium text-white transition-colors hover:bg-ink/85"
               >
-                Unsubscribe me
+                {copy.button}
               </button>
             </form>
           </>
         ) : (
           <p className="mt-6 text-[15px] leading-[1.75] text-ink/80">
-            This unsubscribe link is missing its details. Please open the link
-            directly from one of our emails, or reply to any email with
-            &ldquo;unsubscribe&rdquo; and we will take you off the list.
+            {copy.missing}
           </p>
         )}
       </article>
