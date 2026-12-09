@@ -17,8 +17,8 @@
  *
  * Two passes over a throwaway copy of the repo. Clean tree, every `run:` step in
  * the workflow's own order, expecting green. Then one file dropped into src/
- * carrying a type error and an unused variable, expecting red from all three
- * gates. Green-then-red is the check that matters: the first pass says the gate
+ * carrying a type error and an unused variable, plus one file in content/ that
+ * no schema reads (T-207), expecting red from all four gates. Green-then-red is the check that matters: the first pass says the gate
  * is not stuck failing, the second says it is not stuck passing.
  *
  * The copy is not a nicety. Injecting a defect into the real tree loses work if
@@ -71,7 +71,12 @@ is(
 
 const runs = steps.map((step) => step.run).filter(Boolean);
 const gates = runs.filter((cmd) => /^bun run \S+$/.test(cmd));
-is("runs this repo's three gates", gates, ["bun run lint", "bun run type-check", "bun run build"]);
+is("runs this repo's four gates", gates, [
+  "bun run lint",
+  "bun run type-check",
+  "bun run content:check",
+  "bun run build",
+]);
 
 const scripts = JSON.parse(fs.readFileSync(path.join(REPO, "package.json"), "utf8")).scripts ?? {};
 for (const cmd of gates) {
@@ -115,7 +120,10 @@ for (const cmd of runs) {
 
 // One file, two defects, neither imported by anything: an unused variable for
 // eslint and a bad return type for tsc, which `build` type-checks a second time.
-console.log("\nbroken tree: src/lib/ci-gate-probe.ts");
+// And one copy file no schema reads, for content:check, which reads content/
+// and nothing else (T-207); `build` runs it first, so it is red there too.
+console.log("\nbroken tree: src/lib/ci-gate-probe.ts, content/pages/ci-gate-probe.ts");
+fs.writeFileSync(path.join(sandbox, "content", "pages", "ci-gate-probe.ts"), "export default {};\n");
 fs.writeFileSync(
   path.join(sandbox, "src", "lib", "ci-gate-probe.ts"),
   [
