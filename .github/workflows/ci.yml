@@ -49,6 +49,11 @@ jobs:
       - name: Type check
         run: bun run type-check
 
+      # Every file under content/ against its schema (T-207). The build runs it
+      # too; this step names it, so a copy problem reads as one.
+      - name: Content check
+        run: bun run content:check
+
       - name: Build
         run: bun run build
 

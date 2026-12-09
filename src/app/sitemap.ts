@@ -3,7 +3,7 @@ import { listAll } from "@/lib/niche-pages";
 import { getPublicPages } from "@/lib/properties";
 import { CONTENT_DATE as HOME_DATE } from "./content-date";
 import { CONTENT_DATE as BUY_DATE } from "./buy/content-date";
-import { CONTENT_DATE as SELL_DATE } from "./sell/content-date";
+import sell from "@content/pages/sell";
 import { CONTENT_DATE as HOME_VALUE_DATE } from "./home-value/content-date";
 import { CONTENT_DATE as ABOUT_DATE } from "./about/content-date";
 import { CONTENT_DATE as REVIEWS_DATE } from "./reviews/content-date";
@@ -89,7 +89,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     },
     {
       url: `${SITE_URL}/sell`,
-      lastModified: SELL_DATE,
+      lastModified: sell.updated,
       changeFrequency: "monthly",
       priority: 0.9,
     },
