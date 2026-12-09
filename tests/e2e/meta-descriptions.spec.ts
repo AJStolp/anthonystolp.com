@@ -1,5 +1,6 @@
 import { test, expect, type APIRequestContext } from "@playwright/test";
 import { buy } from "./copy/buy-home-value-about";
+import northwoods from "../../content/pages/northwoods";
 
 // T-091: /buy and /northwoods carry one description each, between 70 and 160
 // characters, and the same text in the meta, Open Graph and Twitter tags.
@@ -15,10 +16,9 @@ const PAGES = [
   },
   {
     path: "/northwoods",
-    // "We'll", not "I'll": this is Jay and Anthony's page.
-    description:
-      "Rural land with no address, just coordinates? We'll get out there, walk it, fly it, and market it right. Land, cabins, and lake homes in Marinette County, WI.",
-    title: "Marinette County Land and Cabins · Jay and Anthony Stolp",
+    // Marketing's words, in content/pages/northwoods.ts (T-213).
+    description: northwoods.seo.description,
+    title: northwoods.seo.title,
   },
 ];
 

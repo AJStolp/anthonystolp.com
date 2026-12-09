@@ -91,7 +91,16 @@ Not moved yet (T-212).
 
 ### Blog
 
-Not moved yet (T-209).
+| File | What it holds | Page |
+|---|---|---|
+| `pages/blog-index.ts` | Title, description, heading, the two intro paragraphs, the "Latest posts" heading, the closing question and its paragraph, and the breadcrumb. The list of posts under it is `blog/posts.ts` | `/blog` |
+| `blog/posts.ts` | Every post, newest first: its slug, title, description, the day it was `published`, the day its words were last `updated`, and its link text in the footer's "Market updates" list. The /blog cards, the footer, the sitemap and each post's title, description and structured data read it | `/blog`, `/blog/<slug>`, the footer |
+| `blog/<slug>.ts` (`blog/cedarburg-market-nov-2026.ts`) | One post's words: its body as a list of `{ heading: "..." }` and `{ paragraph: [runs] }`, in order, and `about`, the places it covers, for its structured data | `/blog/<slug>` |
+
+**A new post** is two changes and no code: an entry at the top of `blog/posts.ts`, and its own
+file, `blog/<slug>.ts`, named for the entry's slug. The slug is the end of the post's URL,
+lowercase words joined by hyphens. When a post's words change, change its `updated` in
+`blog/posts.ts` too. A phone link in a paragraph is `{ text: "{cell}", href: "tel:{cell}" }`.
 
 ### Newsletter (The River Report)
 
@@ -99,7 +108,18 @@ Not moved yet (T-210).
 
 ### Northwoods, the business card, and the listing and town page templates
 
-Not moved yet (T-213).
+| File | What it holds | Page |
+|---|---|---|
+| `pages/northwoods.ts` | Title, share title, description and share image text, the hero, the three story cards, the listing search block, the drone block and its services, the eight towns and three waters (the page's structured data serves each town), the rural land block and its three steps, the team heading, the five questions (which also feed the structured data), the form's heading, intro and placeholder, and the footer line. Jay's and Anthony's names, phones and emails are not copy | `/northwoods` |
+| `pages/reviews.ts` | Title, share title, description, eyebrow, heading, intro, and the "Read it on" line under each review. The reviews themselves are locked, below | `/reviews` |
+| `pages/card.ts` | Title, description, share title and description, the photo text, the eyebrow, the brokered by and serving lines, and the buttons. The name, brokerage and license line under the card are the agent profile's | `/card` |
+| `templates/search.ts` | The words every town and guide page puts around its own: the eyebrow, the phone line, the two home value lines, the market snapshot's heading, notes and tile labels, the three buy and three sell questions a page with none of its own asks, the guide disclaimer, and Keep exploring | every `/search/` page |
+| `templates/property.ts` | The words every listing page puts around the listing: its title and fallback description, the status labels, the stats, open house and financing labels, the tour line and its buttons, and the Thinking about selling panel once a home is pending or sold | every `/property/` page |
+
+A template's copy can name the page's own data in braces, as `{geo}` for the town in
+`"What do homes cost in {geo}?"`. Each schema says which ones a line may use; any other fails the
+check. Keep each one where the sentence needs it. Whether a town takes "a" or "an" is the page's
+call, through `{article}`.
 
 What stays out of this folder, and why:
 

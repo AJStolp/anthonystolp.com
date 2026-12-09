@@ -1,11 +1,16 @@
 import type { Metadata } from "next";
 import Image from "next/image";
+import { Fragment } from "react";
 import { Phone, MessageSquare, Mail } from "lucide-react";
 import { LeadForm } from "@/components/LeadForm";
 import { Footer } from "@/components/Footer";
 import { PublicShell } from "@/components/PublicShell";
 import { GetAlertsLine } from "@/components/GetAlertsLine";
 import { NorthwoodsSearch } from "@/components/NorthwoodsSearch";
+import raw from "@content/pages/northwoods";
+import { load } from "@/content/load";
+import { schema } from "@/content/schema/northwoods";
+import { fillSlots } from "@/content/slots";
 import { NORTHWOODS_SOURCES, NORTHWOODS_TEAM, type TeamMember } from "@/lib/northwoods";
 import { getAgentProfile } from "@/lib/agent-profile";
 import { telHref } from "@/lib/phone";
@@ -14,35 +19,36 @@ import { telHref } from "@/lib/phone";
 // /northwoods?utm_source=flyer&utm_medium=print&utm_campaign=northwoods, which
 // the site's existing attribution records on every lead from this page.
 
+// Every word on this page is in content/pages/northwoods.ts (T-213). The team's
+// names, phones and emails are in src/lib/northwoods.ts.
+const copy = load(schema, raw, "pages/northwoods.ts");
+
 const SITE_URL = "https://anthonystolp.com";
 const PAGE_URL = `${SITE_URL}/northwoods`;
 
-const TITLE = "Marinette County Land and Cabins · Jay and Anthony Stolp";
-const DESCRIPTION =
-  "Rural land with no address, just coordinates? We'll get out there, walk it, fly it, and market it right. Land, cabins, and lake homes in Marinette County, WI.";
 const OG_IMAGE = {
   url: "/images/northwoods/og-pembine.jpg",
   width: 1200,
   height: 630,
-  alt: "Aerial view of a river winding through fall forest near Pembine, Marinette County",
+  alt: copy.seo.imageAlt,
 };
 
 export const metadata: Metadata = {
   // Absolute: the root template would append "· Anthony Stolp" a second time.
-  title: { absolute: TITLE },
-  description: DESCRIPTION,
+  title: { absolute: copy.seo.title },
+  description: copy.seo.description,
   alternates: { canonical: "/northwoods" },
   openGraph: {
-    title: "From the ground and air, we know this land.",
-    description: DESCRIPTION,
+    title: copy.seo.shareTitle,
+    description: copy.seo.description,
     url: "/northwoods",
     type: "website",
     images: [OG_IMAGE],
   },
   twitter: {
     card: "summary_large_image",
-    title: "From the ground and air, we know this land.",
-    description: DESCRIPTION,
+    title: copy.seo.shareTitle,
+    description: copy.seo.description,
     images: [OG_IMAGE.url],
   },
 };
@@ -50,84 +56,24 @@ export const metadata: Metadata = {
 // Drone shot of the river corridor near Pembine, Marinette County.
 const HERO_PHOTO = "/images/northwoods/hero-pembine.jpg";
 
-const STORY = [
-  {
-    n: "01",
-    title: "Where we grew up",
-    body: "We have a deep, personal connection to the Northwoods and the Upper Peninsula. Our history up here spans our entire lives, starting as kids exploring the endless fire lanes and learning to hunt on this very land. We grew up camping back at Morgan Park campground and making epic runs up to Iron Mountain for a KFC feast back when that was a special treat. Today, as adults, we still spend every possible weekend up here, hiking the trails, finding new spots, and going back to the ones we love like Four Seasons and Kremlin Road.",
-  },
-  {
-    n: "02",
-    title: "From the ground and air",
-    body: "We know these forests and backroads from decades of walking and driving them, and lately from flying them too. Our drone work lets us show buyers what we already know from the ground. We know which shorelines hold the best evening sun and where the most secluded parcels are.",
-  },
-  {
-    n: "03",
-    title: "Your place up north",
-    body: "We're not selling a market from a map. We're helping you find a piece of a place we love. We know Marinette County from a lifetime of being part of it. Put that history, and the view from the drone, to work on your search or your sale.",
-  },
-];
-
-const SERVICES = ["Residential", "Lakefront", "Land", "Investment", "Commercial"];
-
 // Wisconsin only. The Upper Peninsula stays in the story until both hold
 // Michigan licenses.
-const TOWNS = [
-  "Pembine",
-  "Wausaukee",
-  "Crivitz",
-  "Amberg",
-  "Marinette",
-  "Peshtigo",
-  "Coleman",
-  "Porterfield",
-];
-const WATERS = ["High Falls", "Caldron Falls", "Lake Noquebay"];
+const TOWNS = copy.towns;
+const WATERS = copy.waters;
 
 // "a, b, and c", the way the copy names places.
 function listOf(items: string[]): string {
   return `${items.slice(0, -1).join(", ")}, and ${items.at(-1)}`;
 }
 
-const LAND_STEPS = [
-  {
-    title: "We find it",
-    body: "Coordinates, a parcel number, or a fire lane and a landmark. If you can point to it on a map, we will get back there.",
-  },
-  {
-    title: "We shoot it right",
-    body: "We walk the land and fly it. Ground photos and drone aerials that show the timber, the trails, the water, and how the whole parcel lays out.",
-  },
-  {
-    title: "We market it properly",
-    body: "A listing that shows buyers what is actually worth the drive, in front of the people looking for exactly this kind of place.",
-  },
-];
+// "{towns}" and "{waters}" in the copy, named the way the copy names places.
+function places(text: string): string {
+  return fillSlots(text, { towns: listOf(TOWNS), waters: listOf(WATERS) });
+}
 
-// Rendered on the page and emitted as FAQPage JSON-LD from the same array, so
+// Rendered on the page and emitted as FAQPage JSON-LD from the same list, so
 // the structured data can never say something the page does not.
-const FAQS = [
-  {
-    q: "Can you sell land that has no address, only GPS coordinates?",
-    a: "Yes. A lot of rural land in Marinette County has no street address, no driveway, and no mailbox. Send us the coordinates or the parcel number and we will find it, walk it, and photograph it from the ground and the air.",
-  },
-  {
-    q: "Do you take drone photos of land and lake property?",
-    a: "Yes. Drone aerials alongside ground photos are how we market land and lake property, so buyers see the acreage, the shoreline, and the setting before they ever make the drive.",
-  },
-  {
-    q: "My land sat on the market with bad photos. Can you relist it?",
-    a: "Yes, once that listing has expired or been withdrawn. We will come out, reshoot it properly from the ground and the air, and put it back on the market the right way.",
-  },
-  {
-    q: "What areas of the Northwoods do you cover?",
-    a: `Marinette County, Wisconsin, including ${listOf(TOWNS)}, plus lake and river property on ${listOf(WATERS)}.`,
-  },
-  {
-    q: "Can you help us buy a cabin or hunting land up north?",
-    a: "Yes. We spend most weekends up here and know the backroads, the lakes, and the parcels that don't come up often. Tell us what you're after and we'll send listings as they hit the MLS.",
-  },
-];
+const FAQS = copy.faq.items.map((f) => ({ q: f.q, a: places(f.a) }));
 
 const areaServed = [
   { "@type": "AdministrativeArea", name: "Marinette County, Wisconsin" },
@@ -154,8 +100,8 @@ const jsonLd = {
       "@type": "WebPage",
       "@id": `${PAGE_URL}#page`,
       url: PAGE_URL,
-      name: TITLE,
-      description: DESCRIPTION,
+      name: copy.seo.title,
+      description: copy.seo.description,
       primaryImageOfPage: `${SITE_URL}${OG_IMAGE.url}`,
     },
     ...NORTHWOODS_TEAM.map((m) => ({
@@ -173,8 +119,8 @@ const jsonLd = {
     {
       "@type": "Service",
       "@id": `${PAGE_URL}#aerial-photography`,
-      name: "Drone aerial photography for land and lake property",
-      serviceType: "Real estate aerial photography",
+      name: copy.aerialService.name,
+      serviceType: copy.aerialService.serviceType,
       provider: NORTHWOODS_TEAM.map((m) => ({ "@id": agentId(m) })),
       areaServed,
     },
@@ -202,7 +148,7 @@ export default function NorthwoodsPage() {
         <Footer
           wordmark="NORTHWOODS"
           contacts={NORTHWOODS_TEAM}
-          tagline={`Cousins Jay and Anthony Stolp, REALTORS® · ${getAgentProfile().brokerage}`}
+          tagline={copy.footer.tagline}
         />
       }
     >
@@ -217,7 +163,7 @@ export default function NorthwoodsPage() {
       <section className="relative flex min-h-[88svh] items-end pt-24">
         <Image
           src={HERO_PHOTO}
-          alt="Aerial view of a river winding through fall forest near Pembine, Marinette County"
+          alt={copy.hero.imageAlt}
           fill
           priority
           sizes="100vw"
@@ -230,20 +176,20 @@ export default function NorthwoodsPage() {
         />
         <div className="relative mx-auto w-full max-w-6xl px-6 pb-14 md:px-12 md:pb-20">
           <p className="inline-block bg-ink/50 px-3 py-1.5 text-[11px] font-medium uppercase tracking-[0.22em] text-white md:tracking-[0.38em]">
-            Marinette County · Northwoods
+            {copy.hero.eyebrow}
           </p>
           <h1 className="mt-5 max-w-4xl font-display text-[clamp(2.25rem,7vw,5rem)] font-semibold uppercase leading-[1.02] tracking-[-0.02em] text-white">
-            From the ground and air, we know this land.
+            {copy.hero.h1}
           </h1>
           <p className="mt-5 max-w-xl text-[17px] leading-[1.6] text-white md:text-[19px]">
-            This place runs deep in our family.
+            {copy.hero.lead}
           </p>
 
           {/* 2. Calls to action */}
           <div className="mt-9 flex flex-col gap-3 sm:flex-row">
             <NorthwoodsSearch
               kind="land"
-              label="Search Northwoods land"
+              label={copy.hero.search}
               className="group inline-flex items-center justify-center gap-3 border border-white bg-white px-7 py-4 text-[12px] uppercase tracking-[0.24em] text-ink transition-all hover:bg-transparent hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
             />
             <a
@@ -251,7 +197,7 @@ export default function NorthwoodsPage() {
               className="inline-flex items-center justify-center gap-3 border border-white/60 px-7 py-4 text-[12px] uppercase tracking-[0.24em] text-white transition-all hover:border-white hover:bg-white hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
             >
               <Phone className="h-4 w-4" aria-hidden />
-              Call or Text Us
+              {copy.hero.call}
             </a>
           </div>
           <GetAlertsLine className="mt-4 text-[14px] leading-[1.6] text-white" />
@@ -262,12 +208,14 @@ export default function NorthwoodsPage() {
       <section aria-labelledby="story-heading" className="border-b border-ink/10">
         <div className="mx-auto max-w-6xl px-6 py-16 md:px-12 md:py-24">
           <h2 id="story-heading" className={sectionHeading}>
-            Our story.
+            {copy.story.heading}
           </h2>
           <div className="mt-10 grid grid-cols-1 gap-10 md:mt-14 md:grid-cols-3 md:gap-10">
-            {STORY.map((s) => (
-              <div key={s.n} className="border-t border-ink/15 pt-6">
-                <p className="font-display text-sm font-semibold text-ink/65">{s.n}</p>
+            {copy.story.items.map((s, i) => (
+              <div key={s.title} className="border-t border-ink/15 pt-6">
+                <p className="font-display text-sm font-semibold text-ink/65">
+                  {String(i + 1).padStart(2, "0")}
+                </p>
                 <h3 className="mt-2 text-[17px] font-semibold text-ink">{s.title}</h3>
                 <p className="mt-3 text-[15px] leading-[1.75] text-ink/75">{s.body}</p>
               </div>
@@ -283,18 +231,16 @@ export default function NorthwoodsPage() {
         className="scroll-mt-20 border-b border-ink/10 bg-cream-deep"
       >
         <div className="mx-auto max-w-6xl px-6 py-16 md:px-12 md:py-20">
-          <p className={`${eyebrow} text-ink/70`}>Active listings</p>
+          <p className={`${eyebrow} text-ink/70`}>{copy.search.eyebrow}</p>
           <h2 id="search-heading" className={`mt-4 ${sectionHeading}`}>
-            Search Northwoods listings.
+            {copy.search.heading}
           </h2>
           <p className="mt-5 max-w-xl text-[15px] leading-[1.7] text-ink/75">
-            Homes, cabins, lake lots, and land across Marinette County. Drop
-            your email and we will send new Northwoods listings the moment they
-            hit the MLS.
+            {copy.search.body}
           </p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-            <NorthwoodsSearch kind="homes" label="See Northwoods homes and cabins" />
-            <NorthwoodsSearch kind="land" label="See Northwoods land" />
+            <NorthwoodsSearch kind="homes" label={copy.search.homes} />
+            <NorthwoodsSearch kind="land" label={copy.search.land} />
           </div>
           <GetAlertsLine />
         </div>
@@ -303,23 +249,20 @@ export default function NorthwoodsPage() {
       {/* 5. Drone callout */}
       <section aria-labelledby="drone-heading" className="bg-ink text-white">
         <div className="mx-auto max-w-6xl px-6 py-16 md:px-12 md:py-20">
-          <p className={`${eyebrow} text-white/65`}>Sellers and land owners</p>
+          <p className={`${eyebrow} text-white/65`}>{copy.drone.eyebrow}</p>
           <h2 id="drone-heading" className={`mt-4 ${sectionHeading}`}>
-            See your property from above.
+            {copy.drone.heading}
           </h2>
           <p className="mt-5 max-w-2xl text-[16px] leading-[1.7] text-white/80">
-            Selling a home, lake lot, or land? We photograph Northwoods
-            properties from the air so buyers see the shoreline, the acreage,
-            and the setting the way we do.
+            {copy.drone.body}
           </p>
           <ul className="mt-10 flex flex-wrap gap-x-6 gap-y-3 border-t border-white/15 pt-8 text-[12px] uppercase tracking-[0.24em] text-white/90">
-            {SERVICES.map((s) => (
+            {copy.drone.services.map((s) => (
               <li key={s}>{s}</li>
             ))}
           </ul>
           <p className="mt-6 text-[14px] leading-[1.7] text-white/70">
-            Serving Marinette County and the surrounding Northwoods lakes,
-            land, and hometowns.
+            {copy.drone.serving}
           </p>
         </div>
       </section>
@@ -331,24 +274,17 @@ export default function NorthwoodsPage() {
         className="scroll-mt-20 border-b border-ink/10"
       >
         <div className="mx-auto max-w-6xl px-6 py-16 md:px-12 md:py-24">
-          <p className={`${eyebrow} text-ink-soft/70`}>Rural land and acreage</p>
+          <p className={`${eyebrow} text-ink-soft/70`}>{copy.land.eyebrow}</p>
           <h2 id="land-heading" className={`mt-4 max-w-3xl ${sectionHeading}`}>
-            No address? Just coordinates? We will get back there.
+            {copy.land.heading}
           </h2>
           <div className="mt-6 max-w-2xl space-y-5 text-[16px] leading-[1.75] text-ink/75">
-            <p>
-              A lot of the best land in Marinette County has no driveway, no
-              mailbox, and no street number. Send us the GPS coordinates or the
-              parcel number and we will find it, walk it, and fly it, so buyers
-              see the real thing instead of a blurry shot from the road.
-            </p>
-            <p>
-              Had an agent who snapped a few phone pictures from the ditch and
-              called it marketing? We got you.
-            </p>
+            {copy.land.body.map((p) => (
+              <p key={p}>{p}</p>
+            ))}
           </div>
           <ol className="mt-12 grid grid-cols-1 gap-8 md:grid-cols-3 md:gap-10">
-            {LAND_STEPS.map((step, i) => (
+            {copy.land.steps.map((step, i) => (
               <li key={step.title} className="border-t border-ink/15 pt-6">
                 <p className="font-display text-sm font-semibold text-ink/65">
                   {String(i + 1).padStart(2, "0")}
@@ -359,14 +295,13 @@ export default function NorthwoodsPage() {
             ))}
           </ol>
           <p className="mt-12 max-w-3xl text-[14px] leading-[1.7] text-ink/70">
-            Land, cabins, and lake homes in {listOf(TOWNS)}, and on the water at{" "}
-            {listOf(WATERS)}.
+            {places(copy.land.places)}
           </p>
           <a
             href="#contact"
             className="group mt-8 inline-flex w-full items-center justify-center gap-3 border border-ink bg-ink px-8 py-4 text-[12px] uppercase tracking-[0.28em] text-white transition-all hover:bg-transparent hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/60 focus-visible:ring-offset-2 focus-visible:ring-offset-white sm:w-auto"
           >
-            Tell us about your land
+            {copy.land.cta}
             <span aria-hidden className="transition-transform group-hover:translate-x-1">
               →
             </span>
@@ -381,9 +316,9 @@ export default function NorthwoodsPage() {
         className="scroll-mt-20 border-b border-ink/10"
       >
         <div className="mx-auto max-w-6xl px-6 py-16 md:px-12 md:py-24">
-          <p className={`${eyebrow} text-ink-soft/70`}>Call or text us</p>
+          <p className={`${eyebrow} text-ink-soft/70`}>{copy.team.eyebrow}</p>
           <h2 id="team-heading" className={`mt-4 ${sectionHeading}`}>
-            Anthony and Jay.
+            {copy.team.heading}
           </h2>
           <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-2 md:gap-8">
             {NORTHWOODS_TEAM.map((m) => (
@@ -400,7 +335,7 @@ export default function NorthwoodsPage() {
       <section aria-labelledby="faq-heading" className="border-b border-ink/10 bg-cream-deep">
         <div className="mx-auto max-w-3xl px-6 py-16 md:px-12 md:py-24">
           <h2 id="faq-heading" className={sectionHeading}>
-            Questions land owners ask us.
+            {copy.faq.heading}
           </h2>
           <dl className="mt-8 divide-y divide-ink/10 border-t border-ink/10">
             {FAQS.map((f) => (
@@ -418,16 +353,15 @@ export default function NorthwoodsPage() {
       <div id="alerts" className="scroll-mt-20">
         <LeadForm
           source={NORTHWOODS_SOURCES.contact}
-          heading={
-            <>
-              Find your place
-              <br />
-              up north.
-            </>
-          }
-          intro="Tell us what you're after: a cabin, a lake lot, acreage, or selling what you have. Jay and Anthony both read every message and reply within the day."
+          heading={copy.form.heading.map((line, i) => (
+            <Fragment key={line}>
+              {i > 0 ? <br /> : null}
+              {line}
+            </Fragment>
+          ))}
+          intro={copy.form.intro}
           cell={getAgentProfile().mobilePhone}
-          messagePlaceholder="Township, lake, acreage, timing, anything on your mind."
+          messagePlaceholder={copy.form.placeholder}
         />
       </div>
     </PublicShell>
