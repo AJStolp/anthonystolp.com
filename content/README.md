@@ -85,8 +85,9 @@ Not moved yet (T-212).
 | File | What it holds | Page |
 |---|---|---|
 | `pages/sell.ts` | Title, share title, description, eyebrow, heading, the two intro paragraphs, the two buttons, the six steps, the recent sale, the guides heading, the FAQ (which also feeds the page's structured data) and the closing line. The list of seller guides is computed from the town pages | `/sell` |
-
-`/buy`, `/home-value` and `/about` are not moved yet (T-211).
+| `pages/buy.ts` | Title, share title, description, eyebrow, heading, intro, the search button, the three reasons to buy with Anthony, the "Explore by area" heading and the words before each town's name, the FAQ (which also feeds the page's structured data), the "Need to sell first?" line and the breadcrumb. The towns, the listing alert card and the "Get alerts" line are not in it | `/buy` |
+| `pages/home-value.ts` | Title, share title, description, eyebrow, the two line heading, both intros (one shows while the instant estimate is live, the other while Anthony prepares each value by hand; the code picks), the towns covered, the FAQ (which also feeds the structured data), the "Home values by town" headings, the structured data's service, the breadcrumb, and the home value form's words under `form`. A `{cell}` in the towns covered or an answer becomes a call link. The town lists, the timeframe choices, the form's error messages and its consent lines stay in the code | `/home-value` |
+| `pages/about.ts` | Title, share title, description, eyebrow, heading, the photo's alt text and caption, the six paragraphs (a `{cell}` in one becomes a call link), the two buttons, the structured data's page name and topics, and the breadcrumb. The client review is locked | `/about` |
 
 ### Blog
 

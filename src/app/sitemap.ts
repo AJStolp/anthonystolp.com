@@ -2,10 +2,10 @@ import type { MetadataRoute } from "next";
 import { listAll } from "@/lib/niche-pages";
 import { getPublicPages } from "@/lib/properties";
 import { CONTENT_DATE as HOME_DATE } from "./content-date";
-import { CONTENT_DATE as BUY_DATE } from "./buy/content-date";
+import buy from "@content/pages/buy";
 import sell from "@content/pages/sell";
-import { CONTENT_DATE as HOME_VALUE_DATE } from "./home-value/content-date";
-import { CONTENT_DATE as ABOUT_DATE } from "./about/content-date";
+import homeValue from "@content/pages/home-value";
+import about from "@content/pages/about";
 import reviews from "@content/pages/reviews";
 import northwoods from "@content/pages/northwoods";
 import privacy from "@/content/locked/privacy";
@@ -75,7 +75,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const homeValueEntry: MetadataRoute.Sitemap = [
     {
       url: `${SITE_URL}/home-value`,
-      lastModified: HOME_VALUE_DATE,
+      lastModified: homeValue.updated,
       changeFrequency: "monthly",
       priority: 0.9,
     },
@@ -90,7 +90,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     },
     {
       url: `${SITE_URL}/buy`,
-      lastModified: BUY_DATE,
+      lastModified: buy.updated,
       changeFrequency: "monthly",
       priority: 0.9,
     },
@@ -103,7 +103,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...homeValueEntry,
     {
       url: `${SITE_URL}/about`,
-      lastModified: ABOUT_DATE,
+      lastModified: about.updated,
       changeFrequency: "monthly",
       priority: 0.7,
     },

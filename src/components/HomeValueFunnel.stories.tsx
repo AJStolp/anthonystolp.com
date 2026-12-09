@@ -1,7 +1,16 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { userEvent, within } from "storybook/test";
+import raw from "@content/pages/home-value";
+import { load } from "@/content/load";
+import { schema } from "@/content/schema/home-value";
 import { CELL, VISITOR, fillAndSubmit, waitForText } from "@/storybook/fixtures";
 import { HomeValueFunnel } from "./HomeValueFunnel";
+
+// The form's words, as /home-value passes them (T-211). The stories find
+// fields and buttons by these, so a copy change cannot break one.
+const { form } = load(schema, raw, "pages/home-value.ts");
+/** Text that contains these words, wherever they sit in their element. */
+const contains = (words: string) => new RegExp(words.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
 
 /**
  * The /home-value funnel as it ships today, with `BNDRYIQ_LIVE = false` in
@@ -13,7 +22,7 @@ import { HomeValueFunnel } from "./HomeValueFunnel";
 const meta = {
   title: "Public/HomeValueFunnel",
   component: HomeValueFunnel,
-  args: { cell: CELL },
+  args: { cell: CELL, copy: form },
   decorators: [
     (Story) => (
       <div className="mx-auto max-w-2xl p-6">
@@ -39,7 +48,7 @@ export const AddressPrefilled: Story = {
 /** Asked with nothing filled in: each required field says what it needs. */
 export const ValidationErrors: Story = {
   play: async ({ canvasElement }) => {
-    await fillAndSubmit(canvasElement, { submit: /Ask for my home value/ });
+    await fillAndSubmit(canvasElement, { submit: form.buttons.ask });
     await waitForText(canvasElement, "Add the address so I can pull the right sales.");
   },
 };
@@ -48,18 +57,18 @@ export const ValidationErrors: Story = {
 export const Submitted: Story = {
   play: async ({ canvasElement }) => {
     await userEvent.selectOptions(
-      within(canvasElement).getByLabelText("Thinking about selling"),
+      within(canvasElement).getByLabelText(form.fields.timeframe),
       "3-6mo",
     );
     await fillAndSubmit(canvasElement, {
       fields: {
-        "Home address": VISITOR.address,
-        Name: VISITOR.name,
-        Email: VISITOR.email,
+        [form.fields.address]: VISITOR.address,
+        [form.fields.name]: VISITOR.name,
+        [form.fields.email]: VISITOR.email,
       },
       consent: /Terms of Service/,
-      submit: /Ask for my home value/,
+      submit: form.buttons.ask,
     });
-    await waitForText(canvasElement, /Check your inbox\./);
+    await waitForText(canvasElement, contains(form.done.heading.at(-1)!));
   },
 };

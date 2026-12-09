@@ -17,6 +17,9 @@ import preview from "../../.storybook/preview";
 import { FAILED_MESSAGE, leadPosts } from "../../src/storybook/site-api";
 import { CELL, SOLD_LISTING, VISITOR } from "../../src/storybook/fixtures";
 import { REQUIRED_STORIES } from "../../src/storybook/required-stories";
+import homeValueRaw from "@content/pages/home-value";
+import { load } from "@/content/load";
+import { schema as homeValueSchema } from "@/content/schema/home-value";
 // src/components/Field.test.tsx replaces next/navigation's useSearchParams with
 // one that always returns an empty query, and Bun keeps a module mock for the
 // rest of the run. HomeValueFunnel's AddressPrefilled story needs the real one,
@@ -79,6 +82,10 @@ function onlyLead(): Record<string, unknown> {
 function noLead() {
   expect(leadPosts()).toHaveLength(0);
 }
+
+// The home value form's words are marketing's, in content/pages/home-value.ts
+// (T-211), so its checks find fields and buttons by them.
+const homeValueForm = load(homeValueSchema, homeValueRaw, "pages/home-value.ts").form;
 
 const SUITES: Suite[] = [
   {
@@ -278,12 +285,12 @@ const SUITES: Suite[] = [
     stories: composeStories(homeValueStories),
     checks: {
       Default: (el) => {
-        expect((q(el).getByLabelText("Home address") as HTMLInputElement).value).toBe("");
+        expect((q(el).getByLabelText(homeValueForm.fields.address) as HTMLInputElement).value).toBe("");
         expect(markup(el.querySelector("iframe"))).toBeNull();
-        expect(q(el).getByRole("button", { name: "Ask for my home value" })).toBeTruthy();
+        expect(q(el).getByRole("button", { name: homeValueForm.buttons.ask })).toBeTruthy();
       },
       AddressPrefilled: (el) => {
-        expect((q(el).getByLabelText("Home address") as HTMLInputElement).value).toBe(VISITOR.address);
+        expect((q(el).getByLabelText(homeValueForm.fields.address) as HTMLInputElement).value).toBe(VISITOR.address);
       },
       ValidationErrors: (el) => {
         expect(q(el).getByText("Add the address so I can pull the right sales.")).toBeTruthy();
@@ -292,7 +299,7 @@ const SUITES: Suite[] = [
       },
       Submitted: (el) => {
         const status = q(el).getByRole("status");
-        expect(status.textContent).toContain("Check your inbox.");
+        for (const line of homeValueForm.done.heading) expect(status.textContent).toContain(line);
         expect(status.textContent).toContain(VISITOR.address);
         expect(onlyLead()).toMatchObject({
           source: "home-value",
