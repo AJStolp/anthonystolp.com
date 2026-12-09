@@ -64,3 +64,6 @@ docs/handoffs/
 
 # supabase CLI link state — contains a pooler connection URL, repo is public
 supabase/.temp/
+
+# content:check test fixtures, removed after each run (T-207)
+tests/unit/.content-fixture-*

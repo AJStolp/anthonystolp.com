@@ -32,6 +32,7 @@ Next.js 16 (App Router, code in `src/app`), React 19, Tailwind, GSAP + Lenis (sc
 - **Funnels** — `/buy` (buyer hub), `/home-value` (seller, flag-gated), homepage self-routes by intent. Lead capture → `src/app/api/lead/route.ts` → Resend + a person in our own `leads` table (`src/lib/leads.ts`).
 - **Market stats** — monthly cron (`src/app/api/cron/market-stats/`) saves Redfin's numbers for each target zip into `market_stats`. It sends no email.
 - **Measurement** — `src/components/Pixels.tsx` renders GA4 / Google Ads / Meta pixel, all env-gated. Funnel events flow through `src/lib/track.ts` (mirrored to `window.gtag`). GA4 is live (`G-1032NNNCV7`); Search Console verified as a DNS domain property.
+- **Content** — site copy lives in typed files under `content/` (marketing's), each parsed by its zod schema in `src/content/schema/` through `load()` in `src/content/load.ts`, which fills `{cell}`-style tokens from the agent profile. `bun run content:check` runs before every build. What lives where: `content/README.md`. Reviews and legal copy are engineering's, in `src/content/locked/`. Moving copy must not change a word: `tools/content-snapshot/` compares every public page before and after.
 - **Admin** — cookie-auth (`src/lib/admin-auth.ts`), niche-page CMS + lead inbox. All admin routes are `noindex`.
 
 ## Conventions (the non-obvious stuff)

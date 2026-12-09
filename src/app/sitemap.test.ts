@@ -32,19 +32,25 @@ serveTestData();
 
 const { default: sitemap } = await import("./sitemap");
 
-const CORE: [path: string, file: string][] = [
-  ["/", "./content-date"],
-  ["/buy", "./buy/content-date"],
-  ["/sell", "./sell/content-date"],
-  ["/home-value", "./home-value/content-date"],
-  ["/about", "./about/content-date"],
-  ["/reviews", "./reviews/content-date"],
-  ["/northwoods", "./northwoods/content-date"],
-  ["/privacy", "./privacy/content-date"],
-  ["/terms", "./terms/content-date"],
-  ["/fair-housing", "./fair-housing/content-date"],
-  ["/blog/cedarburg-market-nov-2026", "./blog/cedarburg-market-nov-2026/content-date"],
-  ["/newsletter/2026-12", "./newsletter/2026-12/content-date"],
+// Where each core page's date is kept: a content-date.ts beside the page, or
+// the `updated` field of the page's content file once its copy has moved into
+// content/ (T-207).
+const dateIn = (file: string) => async () => ((await import(file)) as { CONTENT_DATE: string }).CONTENT_DATE;
+const updatedIn = (file: string) => async () => ((await import(file)) as { default: { updated: string } }).default.updated;
+
+const CORE: [path: string, date: () => Promise<string>][] = [
+  ["/", dateIn("./content-date")],
+  ["/buy", dateIn("./buy/content-date")],
+  ["/sell", updatedIn("@content/pages/sell")],
+  ["/home-value", dateIn("./home-value/content-date")],
+  ["/about", dateIn("./about/content-date")],
+  ["/reviews", dateIn("./reviews/content-date")],
+  ["/northwoods", dateIn("./northwoods/content-date")],
+  ["/privacy", dateIn("./privacy/content-date")],
+  ["/terms", dateIn("./terms/content-date")],
+  ["/fair-housing", dateIn("./fair-housing/content-date")],
+  ["/blog/cedarburg-market-nov-2026", dateIn("./blog/cedarburg-market-nov-2026/content-date")],
+  ["/newsletter/2026-12", dateIn("./newsletter/2026-12/content-date")],
 ];
 
 const SITE = "https://anthonystolp.com";
@@ -69,9 +75,9 @@ describe("sitemap lastModified", () => {
   test("each core page carries the content date kept beside it, not the build time", async () => {
     const started = Date.now();
     const entries = await sitemap();
-    for (const [path, file] of CORE) {
-      const { CONTENT_DATE } = (await import(file)) as { CONTENT_DATE: string };
-      expect(CONTENT_DATE, `${file} is a calendar date`).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    for (const [path, date] of CORE) {
+      const CONTENT_DATE = await date();
+      expect(CONTENT_DATE, `${path}'s date is a calendar date`).toMatch(/^\d{4}-\d{2}-\d{2}$/);
       const modified = entry(entries, path).lastModified;
       expect(modified, path).toBe(CONTENT_DATE);
       expect(Math.abs(Date.parse(String(modified)) - started), `${path} is not now`).toBeGreaterThan(60_000);
