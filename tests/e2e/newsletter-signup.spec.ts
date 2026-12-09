@@ -371,13 +371,9 @@ test.describe("/newsletter/confirmed", () => {
   test("is noindex with its own canonical, one h1, its copy and no signup", async ({ request }) => {
     const res = await request.get("/newsletter/confirmed");
     expect(res.status()).toBe(200);
-    // The page's markup, without its scripts. The footer's signup row is handed
-    // the signup's words from content/newsletter/signup.ts (T-210), the card's
-    // included, so they ride in the page's serialized React props. Words in a
-    // script are not a signup the page offers.
-    const html = (await res.text())
-      .replace(/<!-- -->/g, "")
-      .replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, "");
+    // The whole page, its serialized props included: the footer's row is
+    // handed its own words only, never the card's (T-220).
+    const html = (await res.text()).replace(/<!-- -->/g, "");
     expect(html).toMatch(/<meta name="robots" content="noindex, nofollow"\/?>/);
     expect([...html.matchAll(/<link rel="canonical" href="([^"]*)"/g)].map((m) => m[1])).toEqual([
       "https://anthonystolp.com/newsletter/confirmed",

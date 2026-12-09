@@ -9,6 +9,12 @@ import { NewsletterSignupForm, type NewsletterSignupProps } from "./NewsletterSi
 // out of the browser's bundle.
 const copy = load(schema, raw, "newsletter/signup.ts");
 
-export function NewsletterSignup(props: NewsletterSignupProps) {
-  return <NewsletterSignupForm {...props} copy={copy} />;
+// Only the drawn variant's words go to the browser (T-220).
+export function NewsletterSignup({ variant, ...props }: NewsletterSignupProps) {
+  const shared = { errors: copy.errors, sending: copy.sending };
+  const words =
+    variant === "card"
+      ? { ...shared, variant, card: copy.card }
+      : { ...shared, variant, compact: copy.compact };
+  return <NewsletterSignupForm {...props} copy={words} />;
 }
