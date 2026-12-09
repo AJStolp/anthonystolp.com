@@ -6,8 +6,8 @@ import { CONTENT_DATE as BUY_DATE } from "./buy/content-date";
 import sell from "@content/pages/sell";
 import { CONTENT_DATE as HOME_VALUE_DATE } from "./home-value/content-date";
 import { CONTENT_DATE as ABOUT_DATE } from "./about/content-date";
-import { CONTENT_DATE as REVIEWS_DATE } from "./reviews/content-date";
-import { CONTENT_DATE as NORTHWOODS_DATE } from "./northwoods/content-date";
+import reviews from "@content/pages/reviews";
+import northwoods from "@content/pages/northwoods";
 import privacy from "@/content/locked/privacy";
 import terms from "@/content/locked/terms";
 import fairHousing from "@/content/locked/fair-housing";
@@ -15,6 +15,7 @@ import { CONTENT_DATE as BLOG_DATE } from "./blog/content-date";
 import { CONTENT_DATE as NEWSLETTER_DATE } from "./newsletter/content-date";
 import { BLOG_POSTS, blogPostPath } from "@/lib/blog-posts";
 import { NEWSLETTER_ISSUES, newsletterIssuePath } from "@/lib/newsletter-issues";
+import { REVIEWS_UPDATED } from "@/lib/reviews";
 
 const SITE_URL = "https://anthonystolp.com";
 
@@ -39,6 +40,12 @@ function blogIndexModified(): string {
 // /newsletter the same way, from its newest issue.
 function newsletterIndexModified(): string {
   return laterOf(NEWSLETTER_DATE, NEWSLETTER_ISSUES[0]?.datePublished);
+}
+
+// /reviews changes when its own copy does or when a review is added to
+// src/content/locked/reviews.ts, so its lastmod is the later of the two.
+function reviewsModified(): string {
+  return laterOf(reviews.updated, REVIEWS_UPDATED);
 }
 
 function laterOf(own: string, newest: string | undefined): string {
@@ -102,13 +109,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     },
     {
       url: `${SITE_URL}/reviews`,
-      lastModified: REVIEWS_DATE,
+      lastModified: reviewsModified(),
       changeFrequency: "monthly",
       priority: 0.7,
     },
     {
       url: `${SITE_URL}/northwoods`,
-      lastModified: NORTHWOODS_DATE,
+      lastModified: northwoods.updated,
       changeFrequency: "monthly",
       priority: 0.8,
     },

@@ -1,6 +1,9 @@
 import { test, expect, type APIRequestContext } from "@playwright/test";
 import { RUN_STAMP, testEmail } from "./test-email";
 import { isFactoryCheckout } from "../playwright-target";
+import northwoods from "../../content/pages/northwoods";
+import searchTemplate from "../../content/templates/search";
+import { fillSlots } from "../../src/content/slots";
 
 // Two groups reach production when .env.local holds the live keys: "Funnel
 // submissions" posts real leads (Supabase rows, Resend mail, saved people),
@@ -215,8 +218,9 @@ test.describe("Wording AJ chose", () => {
 
   test("Thiensville's snapshot names the zip it describes", async ({ page }) => {
     await page.goto("/search/thiensville-homes-for-sale");
-    const heading = page.getByRole("heading", { name: "Thiensville and Mequon (53092) market snapshot" });
-    test.skip((await heading.count()) === 0 && !(await page.getByText("market snapshot").count()), "no snapshot without market data");
+    const heading = page.getByRole("heading", { name: fillSlots(searchTemplate.snapshot.heading, { area: "Thiensville and Mequon (53092)" }) });
+    const anySnapshot = fillSlots(searchTemplate.snapshot.heading, { area: "" }).trim();
+    test.skip((await heading.count()) === 0 && !(await page.getByText(anySnapshot).count()), "no snapshot without market data");
     await expect(heading).toBeVisible();
     await expect(page.getByText(/covers Thiensville and much of Mequon, not the village alone/)).toBeVisible();
   });
@@ -316,9 +320,9 @@ const LISTING_LINKS: {
     key,
     term: "town_page",
   })),
-  { path: "/northwoods", text: "Search Northwoods land", pathname: "/properties/county-Marinette,%20WI/", listingType: "Land", key: "marinette-land", term: "northwoods" },
-  { path: "/northwoods", text: "See Northwoods homes and cabins", pathname: "/properties/county-Marinette,%20WI/", listingType: "Residential", key: "marinette-homes", term: "northwoods" },
-  { path: "/northwoods", text: "See Northwoods land", pathname: "/properties/county-Marinette,%20WI/", listingType: "Land", key: "marinette-land", term: "northwoods" },
+  { path: "/northwoods", text: northwoods.hero.search, pathname: "/properties/county-Marinette,%20WI/", listingType: "Land", key: "marinette-land", term: "northwoods" },
+  { path: "/northwoods", text: northwoods.search.homes, pathname: "/properties/county-Marinette,%20WI/", listingType: "Residential", key: "marinette-homes", term: "northwoods" },
+  { path: "/northwoods", text: northwoods.search.land, pathname: "/properties/county-Marinette,%20WI/", listingType: "Land", key: "marinette-land", term: "northwoods" },
 ];
 
 // The homepage's "03 Search" card is one link around the whole card, so its
@@ -403,7 +407,9 @@ test.describe("Listings links work with JavaScript off", () => {
   test("/northwoods offers alerts under both sets of listing buttons", async ({ page }) => {
     await page.goto("/northwoods");
     await expect(page.getByText("Want new listings sent to you first? Get alerts", { exact: true })).toHaveCount(2);
-    await expect(page.locator("#alerts").getByRole("heading", { name: /Find your place\s*up north\./ })).toHaveCount(1);
+    await expect(page.locator("#alerts").getByRole("heading", {
+      name: new RegExp(northwoods.form.heading.map((l) => l.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("\\s*")),
+    })).toHaveCount(1);
   });
 });
 

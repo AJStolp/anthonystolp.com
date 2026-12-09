@@ -37,6 +37,12 @@ const { default: sitemap } = await import("./sitemap");
 // content/ (T-207).
 const dateIn = (file: string) => async () => ((await import(file)) as { CONTENT_DATE: string }).CONTENT_DATE;
 const updatedIn = (file: string) => async () => ((await import(file)) as { default: { updated: string } }).default.updated;
+// /reviews' copy and its reviews each carry a date, and the page changes when
+// either does, so its lastmod is the later of the two (T-213).
+const reviewsUpdated = async () => {
+  const [page, locked] = [await updatedIn("@content/pages/reviews")(), await updatedIn("@/content/locked/reviews")()];
+  return page > locked ? page : locked;
+};
 
 const CORE: [path: string, date: () => Promise<string>][] = [
   ["/", dateIn("./content-date")],
@@ -44,8 +50,8 @@ const CORE: [path: string, date: () => Promise<string>][] = [
   ["/sell", updatedIn("@content/pages/sell")],
   ["/home-value", dateIn("./home-value/content-date")],
   ["/about", dateIn("./about/content-date")],
-  ["/reviews", dateIn("./reviews/content-date")],
-  ["/northwoods", dateIn("./northwoods/content-date")],
+  ["/reviews", reviewsUpdated],
+  ["/northwoods", updatedIn("@content/pages/northwoods")],
   ["/privacy", updatedIn("@/content/locked/privacy")],
   ["/terms", updatedIn("@/content/locked/terms")],
   ["/fair-housing", updatedIn("@/content/locked/fair-housing")],

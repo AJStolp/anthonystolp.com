@@ -23,3 +23,17 @@ he asks for it, and never by a bot.
 /privacy and /terms print it as their "Last updated" date, so change it in the same edit as the
 words. The emails and phone numbers are written out rather than as `{cell}` or `{office}` tokens,
 because a legal page says exactly what it said on the day it was updated.
+
+## Reviews
+
+`reviews.ts` holds every client review on the site (T-213), read by `src/lib/reviews.ts` for
+/reviews, the homepage, /about, /sell and the property page each review is about.
+
+- A review is the client's own words. Copy it word for word from where it was published, one string
+  per paragraph, and never write, paraphrase, combine or polish one. Its `{braces}`, if any, are
+  never filled.
+- `excerpt` is what other pages show, and must be a run of the review's own words: the schema
+  refuses it otherwise.
+- `updated` is the day a review was last added or changed. /reviews' lastmod in the sitemap is this
+  or `content/pages/reviews.ts`'s `updated`, whichever is later.
+- The words around the reviews on /reviews are marketing's, in `content/pages/reviews.ts`.
