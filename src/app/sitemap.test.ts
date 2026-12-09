@@ -52,9 +52,9 @@ const CORE: [path: string, date: () => Promise<string>][] = [
   ["/about", dateIn("./about/content-date")],
   ["/reviews", reviewsUpdated],
   ["/northwoods", updatedIn("@content/pages/northwoods")],
-  ["/privacy", dateIn("./privacy/content-date")],
-  ["/terms", dateIn("./terms/content-date")],
-  ["/fair-housing", dateIn("./fair-housing/content-date")],
+  ["/privacy", updatedIn("@/content/locked/privacy")],
+  ["/terms", updatedIn("@/content/locked/terms")],
+  ["/fair-housing", updatedIn("@/content/locked/fair-housing")],
   ["/blog/cedarburg-market-nov-2026", dateIn("./blog/cedarburg-market-nov-2026/content-date")],
   ["/newsletter/2026-12", dateIn("./newsletter/2026-12/content-date")],
 ];

@@ -8,9 +8,9 @@ import { CONTENT_DATE as HOME_VALUE_DATE } from "./home-value/content-date";
 import { CONTENT_DATE as ABOUT_DATE } from "./about/content-date";
 import reviews from "@content/pages/reviews";
 import northwoods from "@content/pages/northwoods";
-import { CONTENT_DATE as PRIVACY_DATE } from "./privacy/content-date";
-import { CONTENT_DATE as TERMS_DATE } from "./terms/content-date";
-import { CONTENT_DATE as FAIR_HOUSING_DATE } from "./fair-housing/content-date";
+import privacy from "@/content/locked/privacy";
+import terms from "@/content/locked/terms";
+import fairHousing from "@/content/locked/fair-housing";
 import { CONTENT_DATE as BLOG_DATE } from "./blog/content-date";
 import { CONTENT_DATE as NEWSLETTER_DATE } from "./newsletter/content-date";
 import { BLOG_POSTS, blogPostPath } from "@/lib/blog-posts";
@@ -147,19 +147,19 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...propertyEntries,
     {
       url: `${SITE_URL}/privacy`,
-      lastModified: PRIVACY_DATE,
+      lastModified: privacy.updated,
       changeFrequency: "yearly",
       priority: 0.3,
     },
     {
       url: `${SITE_URL}/terms`,
-      lastModified: TERMS_DATE,
+      lastModified: terms.updated,
       changeFrequency: "yearly",
       priority: 0.3,
     },
     {
       url: `${SITE_URL}/fair-housing`,
-      lastModified: FAIR_HOUSING_DATE,
+      lastModified: fairHousing.updated,
       changeFrequency: "yearly",
       priority: 0.4,
     },

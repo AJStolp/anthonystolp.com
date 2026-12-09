@@ -7,9 +7,9 @@ import { CONTENT_DATE as ABOUT } from "../../src/app/about/content-date";
 import northwoods from "../../content/pages/northwoods";
 import searchTemplate from "../../content/templates/search";
 import { fillSlots } from "../../src/content/slots";
-import { CONTENT_DATE as PRIVACY } from "../../src/app/privacy/content-date";
-import { CONTENT_DATE as TERMS } from "../../src/app/terms/content-date";
-import { CONTENT_DATE as FAIR_HOUSING } from "../../src/app/fair-housing/content-date";
+import privacy from "../../src/content/locked/privacy";
+import terms from "../../src/content/locked/terms";
+import fairHousing from "../../src/content/locked/fair-housing";
 
 // T-092: the town pages, the four seller guides and /buy each carry one
 // sentence in their copy that links to /home-value, and the sitemap gives the
@@ -165,9 +165,9 @@ test.describe("Sitemap lastmod", () => {
     ["/home-value", HOME_VALUE],
     ["/about", ABOUT],
     ["/northwoods", northwoods.updated],
-    ["/privacy", PRIVACY],
-    ["/terms", TERMS],
-    ["/fair-housing", FAIR_HOUSING],
+    ["/privacy", privacy.updated],
+    ["/terms", terms.updated],
+    ["/fair-housing", fairHousing.updated],
   ];
 
   async function entries(request: APIRequestContext) {
