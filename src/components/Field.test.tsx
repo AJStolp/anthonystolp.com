@@ -5,6 +5,11 @@ import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import * as realNavigation from "next/dist/client/components/navigation";
 import { Field, FIELD_TONES, Select, type FieldTone } from "./Field";
+import formsRaw from "@content/site/forms";
+import homeValueRaw from "@content/pages/home-value";
+import { load } from "@/content/load";
+import { schema as formsSchema } from "@/content/schema/site-forms";
+import { schema as homeValueSchema } from "@/content/schema/home-value";
 
 // HomeValueFunnel reads ?address= through useSearchParams, which needs the
 // Next router outside of a test. An empty query is the plain /home-value load.
@@ -167,6 +172,8 @@ describe("Field", () => {
 // ── The forms that use it ──────────────────────────────────────────────────
 
 const CELL = "(262) 555-0100";
+// The home value form's words are in content/pages/home-value.ts (T-211).
+const homeValueForm = load(homeValueSchema, homeValueRaw, "pages/home-value.ts").form;
 const FORMS: {
   name: string;
   element: ReactElement;
@@ -187,9 +194,9 @@ const FORMS: {
   },
   {
     name: "HomeValueFunnel",
-    element: <HomeValueFunnel cell={CELL} />,
+    element: <HomeValueFunnel cell={CELL} copy={homeValueForm} />,
     background: "white",
-    phoneHint: "Only if you'd like a text follow-up",
+    phoneHint: homeValueForm.fields.phoneHint,
   },
   {
     name: "NewsletterSignup compact",
@@ -336,10 +343,21 @@ describe("Select", () => {
   });
 });
 
+// The two shared forms' labels are in content/site/forms.ts (T-212), read here
+// as React writes them into the markup.
+const forms = load(formsSchema, formsRaw, "site/forms.ts");
+const asHtml = (text: string) =>
+  text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#x27;");
+
 describe("forms with a dropdown", () => {
   // `labels` lists each select's label in page order.
   const DROPDOWN_FORMS = [
-    { name: "LeadForm", file: "LeadForm", element: <LeadForm cell={CELL} />, labels: ["I&#x27;m looking to"] },
+    { name: "LeadForm", file: "LeadForm", element: <LeadForm cell={CELL} />, labels: [asHtml(forms.contact.intent)] },
     {
       name: "NewsletterSignup card",
       file: "NewsletterSignupForm",
@@ -350,7 +368,7 @@ describe("forms with a dropdown", () => {
       name: "ListingAlertCard",
       file: "ListingAlertCard",
       element: <ListingAlertCard town="Ozaukee County" towns={ALERT_TOWNS} />,
-      labels: ["Town", "Price range (optional)", "Beds (optional)"],
+      labels: [forms.listingAlert.town, forms.listingAlert.price, forms.listingAlert.beds].map(asHtml),
     },
   ];
 

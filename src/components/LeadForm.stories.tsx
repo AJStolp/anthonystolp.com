@@ -3,6 +3,12 @@ import { expect, waitFor, within } from "storybook/test";
 import { setSearch } from "@/storybook/site-api";
 import { CELL, VISITOR, fillAndSubmit, waitForText } from "@/storybook/fixtures";
 import { LeadForm } from "./LeadForm";
+import raw from "@content/site/forms";
+import { load } from "@/content/load";
+import { schema } from "@/content/schema/site-forms";
+
+// The form's words, from content/site/forms.ts (T-212).
+const copy = load(schema, raw, "site/forms.ts").contact;
 
 /**
  * The homepage contact form, `#contact`, and the form other pages reuse with
@@ -23,9 +29,9 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 const fill = {
-  fields: { Name: VISITOR.name, Email: VISITOR.email },
+  fields: { [copy.name]: VISITOR.name, [copy.emailLabel]: VISITOR.email },
   consent: /Terms of Service/,
-  submit: "Send",
+  submit: copy.send,
 };
 
 /** Empty, with "Buy a home" chosen and every consent box unchecked. */
@@ -34,7 +40,7 @@ export const Default: Story = {};
 /** Send pressed on an empty form: each required field says what it needs. */
 export const ValidationErrors: Story = {
   play: async ({ canvasElement }) => {
-    await fillAndSubmit(canvasElement, { submit: "Send" });
+    await fillAndSubmit(canvasElement, { submit: copy.send });
     await waitForText(canvasElement, "You must agree to continue");
   },
 };
@@ -44,7 +50,7 @@ export const Submitting: Story = {
   parameters: { leadApi: "pending" },
   play: async ({ canvasElement }) => {
     await fillAndSubmit(canvasElement, fill);
-    await waitForText(canvasElement, "Sending…");
+    await waitForText(canvasElement, copy.sending);
   },
 };
 
@@ -53,7 +59,7 @@ export const Success: Story = {
   parameters: { leadApi: "accepted" },
   play: async ({ canvasElement }) => {
     await fillAndSubmit(canvasElement, fill);
-    await waitForText(canvasElement, "Got it.");
+    await waitForText(canvasElement, copy.sent.heading);
   },
 };
 
@@ -70,7 +76,7 @@ export const SubmitFailed: Story = {
 export const IntentPrefill: Story = {
   beforeEach: () => setSearch({ intent: "sell" }),
   play: async ({ canvasElement }) => {
-    const select = within(canvasElement).getByLabelText("I'm looking to");
+    const select = within(canvasElement).getByLabelText(copy.intent);
     await waitFor(() => expect(select).toHaveValue("sell"));
   },
 };
@@ -82,7 +88,7 @@ export const IntentPrefill: Story = {
 export const AddressPrefill: Story = {
   beforeEach: () => setSearch({ address: VISITOR.address }),
   play: async ({ canvasElement }) => {
-    const message = within(canvasElement).getByLabelText("Anything else?");
+    const message = within(canvasElement).getByLabelText(copy.message);
     await waitFor(() =>
       expect(message).toHaveValue(`Home value request for: ${VISITOR.address}`),
     );

@@ -1,6 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { PublicShell } from "./PublicShell";
+import raw from "@content/site/chrome";
+import { load } from "@/content/load";
+import { schema } from "@/content/schema/site-chrome";
+
+// The skip link's words are in content/site/chrome.ts (T-212).
+const chrome = load(schema, raw, "site/chrome.ts");
 
 // WCAG 2.4.1, Bypass Blocks (T-151). The shell is the one place the skip link
 // and the landmark order are decided, so these render it, with its real Nav and
@@ -25,9 +31,9 @@ describe("PublicShell", () => {
   );
 
   test("opens with a skip link to #main", () => {
-    expect(html.startsWith('<a href="#main" class="skip-link">Skip to content</a>')).toBe(
-      true,
-    );
+    expect(
+      html.startsWith(`<a href="#main" class="skip-link">${chrome.skipLink}</a>`),
+    ).toBe(true);
   });
 
   test("renders skip link, then header, then main, then footer, in that order", () => {

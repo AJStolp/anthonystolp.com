@@ -2,6 +2,12 @@ import { describe, expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import HomeValuePage from "@/app/home-value/page";
 import { Communities } from "@/components/Communities";
+import raw from "@content/pages/home";
+import { load } from "@/content/load";
+import { schema } from "@/content/schema/home";
+
+// The section's words are in content/pages/home.ts (T-212).
+const home = load(schema, raw, "pages/home.ts");
 
 // T-160: the sell hub and the homepage linked the town home value pages and
 // the seller guides from the footer only. These render the server HTML and
@@ -56,7 +62,7 @@ describe("/home-value, before the footer", () => {
 });
 
 describe("the homepage Communities section", () => {
-  const html = renderToStaticMarkup(<Communities />);
+  const html = renderToStaticMarkup(<Communities copy={home.communities} />);
 
   test("links all four seller guides", () => {
     const links = hrefs(html);

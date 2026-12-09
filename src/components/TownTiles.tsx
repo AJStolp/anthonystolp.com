@@ -6,11 +6,19 @@
 import Link from "next/link";
 import { ListingSearchLink } from "@/components/ListingSearchLink";
 import { homesHref } from "@/lib/communities";
+import raw from "@content/site/sections";
+import { load } from "@/content/load";
+import { schema } from "@/content/schema/site-sections";
+import { fillSlots } from "@/content/slots";
 import type {
   ListingPlacement,
   ListingSearch,
   TownSearch,
 } from "@/lib/listing-search";
+
+// The tiles' words are in content/site/sections.ts (T-212), read here rather
+// than passed in, for the reason above: a town page passes only its town.
+const copy = load(schema, raw, "site/sections.ts").townTiles;
 
 // "Here are the homes": one tile per town, each a plain link to that town's
 // live search on exsellexperts.com (T-089). No tile carries a home count. The
@@ -88,7 +96,7 @@ function TownTile({
           {name}
         </h3>
         <span className="mt-auto pt-6 text-[11px] font-semibold uppercase tracking-[0.28em] text-ink underline underline-offset-4 group-hover:no-underline">
-          See homes
+          {copy.seeHomes}
         </span>
       </div>
     </ListingSearchLink>
@@ -104,24 +112,24 @@ function NorthwoodsTile({ placement }: { placement: HomePlacement }) {
     <div className="flex flex-col gap-4 border border-ink/15 bg-cream-deep/40 p-5 md:flex-row md:items-center md:justify-between">
       <div>
         <h3 className="font-display text-xl font-semibold tracking-[-0.01em] text-ink">
-          Northwoods
+          {copy.northwoods.name}
         </h3>
         <p className="mt-1 text-[14px] leading-[1.6] text-ink/70">
-          Homes, cabins and land in Marinette County
+          {copy.northwoods.blurb}
         </p>
       </div>
       <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-6">
         <ListingSearchLink search="marinette-homes" placement={placement} className={link}>
-          See homes and cabins
+          {copy.northwoods.homes}
         </ListingSearchLink>
         <ListingSearchLink search="marinette-land" placement={placement} className={link}>
-          See land
+          {copy.northwoods.land}
         </ListingSearchLink>
         <Link
-          href="/northwoods"
+          href={copy.northwoods.guide.href}
           className="py-1 text-[13px] text-ink/70 underline underline-offset-4 hover:text-ink"
         >
-          Northwoods guide
+          {copy.northwoods.guide.text}
         </Link>
       </div>
     </div>
@@ -136,14 +144,14 @@ export function TownTiles({ placement }: { placement: HomePlacement }) {
         <li key={t.search} className="flex flex-col">
           <TownTile search={t.search} name={t.name} placement={placement} />
           <Link href={homesHref(t.search)} className={GUIDE_LINK}>
-            {`${t.name} buyer guide`}
+            {fillSlots(copy.buyerGuide, { town: t.name })}
           </Link>
         </li>
       ))}
       <li className="col-span-2 flex flex-col lg:col-span-3">
         <TownTile search={COUNTY.search} name={COUNTY.name} placement={placement} wide />
         <Link href={homesHref(COUNTY.search)} className={GUIDE_LINK}>
-          {`${COUNTY.name} buyer guide`}
+          {fillSlots(copy.buyerGuide, { town: COUNTY.name })}
         </Link>
       </li>
       <li className="col-span-2 lg:col-span-3">
@@ -164,7 +172,7 @@ export function TownPageTiles({ town }: { town: TownSearch }) {
         id="town-tiles-heading"
         className="font-display text-2xl font-semibold tracking-[-0.01em] text-ink"
       >
-        {`${name} homes for sale now`}
+        {fillSlots(copy.townHeading, { town: name })}
       </h2>
       <div className="mt-6">
         <TownTile search={town} name={name} placement="town_tiles" wide />

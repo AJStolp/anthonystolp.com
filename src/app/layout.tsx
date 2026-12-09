@@ -8,6 +8,11 @@ import { ContactClickTracking } from "@/components/ContactClickTracking";
 import { MobileContactBar } from "@/components/MobileContactBar";
 import { getAgentProfile } from "@/lib/agent-profile";
 import { OG_IMAGES } from "@/lib/og";
+import seoRaw from "@content/site/seo";
+import chromeRaw from "@content/site/chrome";
+import { load } from "@/content/load";
+import { schema as seoSchema } from "@/content/schema/site-seo";
+import { schema as chromeSchema } from "@/content/schema/site-chrome";
 
 const geist = Geist({
   variable: "--font-geist",
@@ -22,45 +27,28 @@ const inter = Inter({
 });
 
 const SITE_URL = "https://anthonystolp.com";
-const SITE_NAME = "Anthony Stolp";
-// A DR 0 domain cannot win "Greater Milwaukee realtor"; "Cedarburg realtor"
-// and "Ozaukee County realtor" are winnable and are where Anthony works.
-// The search title leads with the place, the social title with the name.
-const TAGLINE = "Cedarburg and Ozaukee County Realtor";
-// Kept under 160 characters so Google shows it whole.
-const DESCRIPTION =
-  "Buying or selling in Cedarburg, Mequon, Grafton, or anywhere in Ozaukee County? Straight answers, real local comps, and a free home value from Anthony Stolp.";
-const SOCIAL_TITLE = `${SITE_NAME} · ${TAGLINE}`;
-const SOCIAL_DESCRIPTION =
-  "Straight answers, real local comps, and a free home value for Cedarburg, Mequon, Grafton, Port Washington, and the rest of Ozaukee County.";
+// The site's own words for search engines and link previews are in
+// content/site/seo.ts (T-212). A DR 0 domain cannot win "Greater Milwaukee
+// realtor"; "Cedarburg realtor" and "Ozaukee County realtor" are winnable and
+// are where Anthony works. The search title leads with the place, the social
+// title with the name.
+const seo = load(seoSchema, seoRaw, "site/seo.ts");
+const chrome = load(chromeSchema, chromeRaw, "site/chrome.ts");
+const SOCIAL_TITLE = `${seo.siteName} · ${seo.tagline}`;
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: `${TAGLINE} · ${SITE_NAME}`,
-    template: `%s · ${SITE_NAME}`,
+    default: `${seo.tagline} · ${seo.siteName}`,
+    template: `%s · ${seo.siteName}`,
   },
-  description: DESCRIPTION,
-  applicationName: SITE_NAME,
-  authors: [{ name: SITE_NAME, url: SITE_URL }],
-  creator: SITE_NAME,
-  publisher: "ExSell Experts | Epique Realty",
-  keywords: [
-    "Milwaukee realtor",
-    "Greater Milwaukee real estate",
-    "Ozaukee County realtor",
-    "Washington County WI realtor",
-    "Waukesha County realtor",
-    "Sheboygan County realtor",
-    "Germantown WI real estate",
-    "buy a home Milwaukee",
-    "sell a home Milwaukee",
-    "Wisconsin realtor",
-    "Anthony Stolp",
-    "ExSell Experts",
-    "Epique Realty",
-  ],
-  category: "real estate",
+  description: seo.description,
+  applicationName: seo.siteName,
+  authors: [{ name: seo.siteName, url: SITE_URL }],
+  creator: seo.siteName,
+  publisher: seo.publisher,
+  keywords: seo.keywords,
+  category: seo.category,
   alternates: {
     canonical: "/",
   },
@@ -68,15 +56,15 @@ export const metadata: Metadata = {
     type: "website",
     locale: "en_US",
     url: SITE_URL,
-    siteName: SITE_NAME,
+    siteName: seo.siteName,
     title: SOCIAL_TITLE,
-    description: SOCIAL_DESCRIPTION,
+    description: seo.socialDescription,
     images: OG_IMAGES,
   },
   twitter: {
     card: "summary_large_image",
     title: SOCIAL_TITLE,
-    description: SOCIAL_DESCRIPTION,
+    description: seo.socialDescription,
     images: OG_IMAGES,
   },
   robots: {
@@ -126,7 +114,7 @@ export default function RootLayout({
         <TrackingInit />
         <ContactClickTracking />
         <LenisProvider>{children}</LenisProvider>
-        <MobileContactBar cell={getAgentProfile().mobilePhone} />
+        <MobileContactBar cell={getAgentProfile().mobilePhone} copy={chrome.contactBar} />
       </body>
     </html>
   );

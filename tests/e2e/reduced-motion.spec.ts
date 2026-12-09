@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { homeValue } from "./copy/buy-home-value-about";
 import { testEmail } from "./test-email";
 
 // T-153: a visitor whose system asks for less motion gets the browser's own
@@ -64,13 +65,15 @@ async function submitHomeValue(page: Page) {
     r.fulfill({ status: 200, contentType: "application/json", body: '{"ok":true}' }),
   );
   await openHomeValue(page);
-  await page.getByLabel(/home address/i).fill("123 Main St Cedarburg");
-  await page.getByLabel(/^name$/i).fill("Reduced Motion");
-  await page.getByLabel(/^email$/i).first().fill(testEmail("reduced-motion"));
-  await page.getByLabel("Thinking about selling").selectOption("1-3mo");
+  // The form's words are in content/pages/home-value.ts (T-211).
+  const form = homeValue.form;
+  await page.getByLabel(form.fields.address).fill("123 Main St Cedarburg");
+  await page.getByLabel(form.fields.name, { exact: true }).fill("Reduced Motion");
+  await page.getByLabel(form.fields.email, { exact: true }).first().fill(testEmail("reduced-motion"));
+  await page.getByLabel(form.fields.timeframe).selectOption("1-3mo");
   await page.getByLabel(/i agree to the terms/i).first().check();
-  await page.getByRole("button", { name: /ask for my home value/i }).click();
-  await expect(page.getByRole("heading", { name: /got it/i })).toBeVisible();
+  await page.getByRole("button", { name: form.buttons.ask }).click();
+  await expect(page.getByRole("heading", { name: form.done.heading[0] })).toBeVisible();
   await settle(page, [".hv-fade"]);
 }
 

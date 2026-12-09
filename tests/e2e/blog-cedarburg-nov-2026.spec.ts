@@ -1,51 +1,44 @@
 import { test, expect, type APIRequestContext } from "@playwright/test";
-import { CONTENT_DATE } from "../../src/app/blog/cedarburg-market-nov-2026/content-date";
+import raw from "../../content/blog/cedarburg-market-nov-2026";
+import { load } from "../../src/content/load";
+import { schema } from "../../src/content/schema/blog-post";
+import { blogPostPath, getBlogPost } from "../../src/lib/blog-posts";
 
 // T-105: the Cedarburg November 2026 market update was written as a draft but
 // had no page, so /blog/cedarburg-market-nov-2026 was a 404. Every check reads
 // the raw server HTML through the request fixture, which is what a crawler and
 // the ticket's curl checks read. No browser runs and no JavaScript executes,
 // so nothing here can reach /api/lead or /api/track.
+//
+// The post's words are marketing's (T-209): its title, description and dates
+// in content/blog/posts.ts, and its body in content/blog/<slug>.ts. The
+// expected text is read from there, so a copy change must not fail this file;
+// what it holds is that the page draws every heading and paragraph of the
+// file, word for word, in order, with its links.
 
+const SLUG = "cedarburg-market-nov-2026";
+const POST = getBlogPost(SLUG);
+const BODY = load(schema, raw, `blog/${SLUG}.ts`);
 const SITE_URL = "https://anthonystolp.com";
 const AGENT_ID = `${SITE_URL}/#agent`;
-const PATH = "/blog/cedarburg-market-nov-2026";
+const PATH = blogPostPath(SLUG);
 const URL = `${SITE_URL}${PATH}`;
-const TITLE = "Cedarburg Market Update: November 2026";
-const DESCRIPTION =
-  "Cedarburg still favors sellers, but buyers have more listings than a year ago. Anthony Stolp breaks down October and November 2026 market numbers.";
+const TITLE = POST.title;
+const DESCRIPTION = POST.description;
+const CELL_TEL = "tel:+12624837932";
 
-// The draft is deleted in the same change that publishes it, so its figures
-// and section headings are written out here. Each one was in the draft's body;
-// a figure mistyped or dropped while copying it into the page fails the test.
-const FIGURES = [
-  "$499,900", "6.11%", "15.26%", "56 active listings", "35.90%", "26.19%",
-  "31 days", "40.91%", "98% of asking", "1.53%", "$508,000",
-  "November 5, 2026", "27 new listings", "40 homes", "2.5 months", "1.47 months",
-  "$497,950", "$576,390", "24 days", "99.59%", "102.02%", "16 sales",
-  "October 31, 2026", "$558,988", "6.4%",
-  "released November 19", "$475,000", "2.3%", "$485,950", "Sales were 97, compared with 98",
-  "held at 3.8", "$505,000", "5.2%", "$479,900", "1,043", "11.8%", "933",
-  "November 13, 2026", "103 October sales", "8.4% from 95", "150 listings", "23.0% from 122",
-  "$374,030", "1.4%", "2.6 months", "98.2%", "7.33%", "6.25%",
-];
-const SOURCES = [
-  "Realtor.com's Cedarburg key indicators",
-  "Dillon Kanitz-Reed of Coldwell Banker Realty",
-  "Metro MLS statistics for Cedarburg",
-  "Zillow's Home Value Index",
-  "Wisconsin REALTORS Association October 2026 report",
-  "Greater Milwaukee Association of REALTORS",
-  "Metro MLS Monthly Metrics",
-  "The WRA's Tom Larson",
-];
-const HEADINGS = [
-  "What the numbers say",
-  "What it means for sellers",
-  "What it means for buyers",
-  "A note on winter timing",
-  "How I can help",
-];
+const HEADINGS = BODY.body.flatMap((b) => ("heading" in b ? [b.heading] : []));
+const PARAGRAPHS = BODY.body.flatMap((b) =>
+  "paragraph" in b ? [b.paragraph.map((run) => (typeof run === "string" ? run : run.text)).join("")] : [],
+);
+// Every link the body's paragraphs make, in order, a phone number as its tel: link.
+const LINKS = BODY.body.flatMap((b) =>
+  "paragraph" in b
+    ? b.paragraph.flatMap((run) =>
+        typeof run !== "string" && run.href ? [run.href.startsWith("tel:") ? CELL_TEL : run.href] : [],
+      )
+    : [],
+);
 
 async function html(request: APIRequestContext, path: string): Promise<string> {
   const res = await request.get(path, { maxRedirects: 0 });
@@ -91,7 +84,9 @@ function graph(doc: string): Node[] {
 }
 
 test.describe("Cedarburg November 2026 market update", () => {
-  test("renders the draft's body and none of its notes or frontmatter", async ({ request }) => {
+  test("renders every heading and paragraph of the post, in order, and none of the draft's notes", async ({
+    request,
+  }) => {
     const doc = await html(request, PATH);
     expect(doc).not.toContain("Notes for Claude");
     expect(doc).not.toContain("CONFIRM");
@@ -99,11 +94,12 @@ test.describe("Cedarburg November 2026 market update", () => {
     expect(doc).not.toContain("Suggested internal links");
 
     const text = articleText(doc);
-    expect(text).toContain("I'm Anthony Stolp, a Realtor with ExSell Experts | Epique Realty.");
-    expect(text).toContain(
-      "tell you what is wrong with a house before I tell you what is right.",
-    );
-    for (const f of [...FIGURES, ...SOURCES]) expect(text, f).toContain(f);
+    let from = 0;
+    for (const p of PARAGRAPHS) {
+      const at = text.indexOf(p.replace(/\s+/g, " "), from);
+      expect(at, p).toBeGreaterThan(-1);
+      from = at + p.length;
+    }
 
     const h2s = [...doc.matchAll(/<h2\b[^>]*>([^<]*)<\/h2>/g)].map((m) => decode(m[1]));
     expect(h2s.filter((h) => HEADINGS.includes(h))).toEqual(HEADINGS);
@@ -115,7 +111,6 @@ test.describe("Cedarburg November 2026 market update", () => {
     expect(h1s).toEqual([TITLE]);
     const titles = [...doc.matchAll(/<title>([^<]*)<\/title>/g)].map((m) => decode(m[1]));
     expect(titles).toEqual([`${TITLE} · Anthony Stolp`]);
-    expect(titles[0].length).toBeLessThanOrEqual(60);
     expect(doc).not.toMatch(/[–—]/);
   });
 
@@ -130,19 +125,13 @@ test.describe("Cedarburg November 2026 market update", () => {
     expect(image, "og:image").toMatch(/^https:\/\/anthonystolp\.com\/opengraph-image/);
   });
 
-  test("the phone number and the three internal links are real links", async ({ request }) => {
+  test("every link in the post is a real link, in order, and each page it links to is there", async ({
+    request,
+  }) => {
     const doc = await html(request, PATH);
     const hrefs = articleHrefs(doc);
-    expect(hrefs).toEqual(
-      expect.arrayContaining([
-        "/search/cedarburg-homes-for-sale",
-        "/home-value",
-        "/buy",
-        "tel:+12624837932",
-      ]),
-    );
-    expect(articleText(doc)).toContain("call or text me at (262) 483-7932.");
-    for (const path of ["/search/cedarburg-homes-for-sale", "/home-value", "/buy"]) {
+    expect(hrefs.slice(0, LINKS.length)).toEqual(LINKS);
+    for (const path of LINKS.filter((h) => h.startsWith("/"))) {
       await html(request, path);
     }
   });
@@ -156,11 +145,11 @@ test.describe("Cedarburg November 2026 market update", () => {
     expect(articles).toHaveLength(1);
     const [a] = articles;
     expect(a.headline).toBe(TITLE);
-    expect(a.datePublished).toBe("2026-11-26");
-    expect(a.dateModified).toBe(CONTENT_DATE);
+    expect(a.datePublished).toBe(POST.datePublished);
+    expect(a.dateModified).toBe(POST.dateModified);
     expect(a.mainEntityOfPage).toBe(URL);
     expect(a.author).toEqual({ "@type": "RealEstateAgent", "@id": AGENT_ID });
-    expect((a.about as Node[]).map((p) => p.name)).toEqual(["Cedarburg, WI", "Ozaukee County, WI"]);
+    expect(a.about).toEqual(BODY.about.map((p) => ({ "@type": p.type, name: p.name })));
 
     const all = JSON.stringify(nodes);
     expect(all).not.toContain('"Review"');
@@ -175,6 +164,6 @@ test.describe("Cedarburg November 2026 market update", () => {
       ...xml.matchAll(/<url>\s*<loc>([^<]+)<\/loc>(?:\s*<lastmod>([^<]+)<\/lastmod>)?/g),
     ].filter((m) => m[1] === URL);
     expect(found).toHaveLength(1);
-    expect(found[0][2]).toBe(CONTENT_DATE);
+    expect(found[0][2]).toBe(POST.dateModified);
   });
 });

@@ -2,6 +2,11 @@ import { describe, expect, mock, test } from "bun:test";
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { PropertyRow } from "@/lib/properties";
+import raw from "@content/site/chrome";
+import { load } from "@/content/load";
+import { schema } from "@/content/schema/site-chrome";
+
+const chrome = load(schema, raw, "site/chrome.ts");
 
 // No database, as at build time: the home page's reads fall back to empty, the
 // way trySupabase() is meant to. Set here because other test files mock this
@@ -78,7 +83,8 @@ const PAGES: [string, () => Promise<{ default: Page }>, unknown?][] = [
   ["/blog", () => import("../../src/app/blog/page")],
   [
     "/blog/cedarburg-market-nov-2026",
-    () => import("../../src/app/blog/cedarburg-market-nov-2026/page"),
+    () => import("../../src/app/blog/[slug]/page"),
+    { params: Promise.resolve({ slug: "cedarburg-market-nov-2026" }) },
   ],
   ["/newsletter", () => import("../../src/app/newsletter/page")],
   [
@@ -94,7 +100,8 @@ const PAGES: [string, () => Promise<{ default: Page }>, unknown?][] = [
   ],
 ];
 
-const SKIP_LINK = '<a href="#main" class="skip-link">Skip to content</a>';
+// The skip link's words are in content/site/chrome.ts (T-212).
+const SKIP_LINK = `<a href="#main" class="skip-link">${chrome.skipLink}</a>`;
 // What a Tab can land on, near enough for server markup.
 const FOCUSABLE = /<(a|button|input|select|textarea)\b|tabindex="0"/;
 

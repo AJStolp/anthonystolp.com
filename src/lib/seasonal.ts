@@ -1,11 +1,16 @@
-// The homepage hero's seasonal line, under the two hero buttons. The year end
-// line runs until midnight on Jan 1, 2027, Central time; after that the hero
-// shows none until a spring line is written here.
-const YEAR_END_UNTIL = new Date("2027-01-01T00:00:00-06:00");
+import raw from "@content/site/seasonal";
+import { load } from "@/content/load";
+import { schema } from "@/content/schema/site-seasonal";
 
-export const YEAR_END_LINE =
-  "Want to buy or sell before the new year? Call or text me this week and I'll let you know if the timing works for you.";
+// The homepage hero's seasonal line, under the two hero buttons. Its words and
+// the moment it ends are in content/site/seasonal.ts (T-212); after that moment
+// the hero shows none until a new line is written there.
+const seasonal = load(schema, raw, "site/seasonal.ts");
+
+export const SEASONAL_UNTIL = new Date(seasonal.until);
+
+export const SEASONAL_LINE = seasonal.line;
 
 export function seasonalLine(now: Date = new Date()): string | null {
-  return now < YEAR_END_UNTIL ? YEAR_END_LINE : null;
+  return now < SEASONAL_UNTIL ? SEASONAL_LINE : null;
 }

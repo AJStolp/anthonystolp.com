@@ -1,6 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { CELL, SOLD_LISTING } from "@/storybook/fixtures";
 import { Hero } from "./Hero";
+import raw from "@content/pages/home";
+import { load } from "@/content/load";
+import { schema } from "@/content/schema/home";
+
+// The hero's words, from content/pages/home.ts (T-212), as the home page passes them.
+const copy = load(schema, raw, "pages/home.ts").hero;
 
 /**
  * The homepage hero. The right side shows the newest pending or sold listing
@@ -11,7 +17,7 @@ import { Hero } from "./Hero";
 const meta = {
   title: "Public/Hero",
   component: Hero,
-  args: { cell: CELL, seasonal: null, featured: null },
+  args: { cell: CELL, seasonal: null, featured: null, copy },
 } satisfies Meta<typeof Hero>;
 
 export default meta;

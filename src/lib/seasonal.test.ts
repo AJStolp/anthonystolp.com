@@ -1,12 +1,19 @@
 import { describe, expect, test } from "bun:test";
-import { seasonalLine, YEAR_END_LINE } from "./seasonal";
+import { SEASONAL_LINE, SEASONAL_UNTIL, seasonalLine } from "./seasonal";
+
+// The line and its end are marketing's, in content/site/seasonal.ts (T-212), so
+// the window is tested against whatever end that file gives.
+const MINUTE = 60_000;
 
 describe("the hero's seasonal line", () => {
-  test("shows the year end line in December", () => {
-    expect(seasonalLine(new Date("2026-12-31T23:59:00-06:00"))).toBe(YEAR_END_LINE);
+  test("ends on the moment the content file names", () => {
+    expect(SEASONAL_UNTIL.getTime()).not.toBeNaN();
   });
-  test("is gone from Jan 1, 2027, Central time", () => {
-    expect(seasonalLine(new Date("2027-01-01T00:00:00-06:00"))).toBeNull();
-    expect(seasonalLine(new Date("2027-03-01T12:00:00-06:00"))).toBeNull();
+  test("shows the line before it ends", () => {
+    expect(seasonalLine(new Date(SEASONAL_UNTIL.getTime() - MINUTE))).toBe(SEASONAL_LINE);
+  });
+  test("is gone from that moment on", () => {
+    expect(seasonalLine(SEASONAL_UNTIL)).toBeNull();
+    expect(seasonalLine(new Date(SEASONAL_UNTIL.getTime() + 60 * 24 * 60 * MINUTE))).toBeNull();
   });
 });
