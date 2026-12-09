@@ -1,4 +1,4 @@
-// What the /api/crm routes share (T-193). The bots and n8n call them with
+// What the /api/crm routes share (T-193). The bots call them with
 // `Authorization: Bearer <CRM_API_KEY>`. With no CRM_API_KEY set, every call
 // is refused.
 
