@@ -90,7 +90,16 @@ Not moved yet (T-212).
 
 ### Blog
 
-Not moved yet (T-209).
+| File | What it holds | Page |
+|---|---|---|
+| `pages/blog-index.ts` | Title, description, heading, the two intro paragraphs, the "Latest posts" heading, the closing question and its paragraph, and the breadcrumb. The list of posts under it is `blog/posts.ts` | `/blog` |
+| `blog/posts.ts` | Every post, newest first: its slug, title, description, the day it was `published`, the day its words were last `updated`, and its link text in the footer's "Market updates" list. The /blog cards, the footer, the sitemap and each post's title, description and structured data read it | `/blog`, `/blog/<slug>`, the footer |
+| `blog/<slug>.ts` (`blog/cedarburg-market-nov-2026.ts`) | One post's words: its body as a list of `{ heading: "..." }` and `{ paragraph: [runs] }`, in order, and `about`, the places it covers, for its structured data | `/blog/<slug>` |
+
+**A new post** is two changes and no code: an entry at the top of `blog/posts.ts`, and its own
+file, `blog/<slug>.ts`, named for the entry's slug. The slug is the end of the post's URL,
+lowercase words joined by hyphens. When a post's words change, change its `updated` in
+`blog/posts.ts` too. A phone link in a paragraph is `{ text: "{cell}", href: "tel:{cell}" }`.
 
 ### Newsletter (The River Report)
 
