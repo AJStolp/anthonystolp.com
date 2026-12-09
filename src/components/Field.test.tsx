@@ -7,9 +7,11 @@ import * as realNavigation from "next/dist/client/components/navigation";
 import { Field, FIELD_TONES, Select, type FieldTone } from "./Field";
 import formsRaw from "@content/site/forms";
 import homeValueRaw from "@content/pages/home-value";
+import propertyRaw from "@content/templates/property";
 import { load } from "@/content/load";
 import { schema as formsSchema } from "@/content/schema/site-forms";
 import { schema as homeValueSchema } from "@/content/schema/home-value";
+import { schema as propertySchema } from "@/content/schema/template-property";
 
 // HomeValueFunnel reads ?address= through useSearchParams, which needs the
 // Next router outside of a test. An empty query is the plain /home-value load.
@@ -29,6 +31,10 @@ const { ListingAlertCard } = await import("./ListingAlertCard");
 const { ALERT_TOWNS } = await import("@/lib/alert-towns");
 // The signup's zip label is marketing's copy, in content/newsletter/signup.ts (T-210).
 const signupZipLabel = (await import("@content/newsletter/signup")).default.card.zip;
+// The contact form's and the listing alert card's words are in content/site/forms.ts
+// (T-212), and the open house sign in's in content/templates/property.ts (T-220).
+const forms = load(formsSchema, formsRaw, "site/forms.ts");
+const signIn = load(propertySchema, propertyRaw, "templates/property.ts").signIn;
 
 // ── Contrast, from the tokens in globals.css ───────────────────────────────
 
@@ -127,11 +133,9 @@ describe("Field", () => {
   const input = (html: string) => html.match(/<input[^>]*>/)![0];
 
   test("a hint is text on screen, and the input is described by it", () => {
-    const html = render({ hint: "Only if you'd like a text follow-up" });
+    const html = render({ hint: forms.contact.phoneHint });
     expect(attr(input(html), "aria-describedby")).toBe("phone-hint");
-    expect(elementById(html, "phone-hint").text).toBe(
-      "Only if you'd like a text follow-up",
-    );
+    expect(elementById(html, "phone-hint").text).toBe(forms.contact.phoneHint);
     expect(attr(input(html), "placeholder")).toBeUndefined();
   });
 
@@ -184,13 +188,13 @@ const FORMS: {
     name: "LeadForm",
     element: <LeadForm cell={CELL} />,
     background: "ink",
-    phoneHint: "Only if you'd like a text follow-up",
+    phoneHint: forms.contact.phoneHint,
   },
   {
     name: "PropertySignInForm",
     element: <PropertySignInForm propertySlug="521-alta-loma" />,
     background: "ink",
-    phoneHint: "For a quick text with the details",
+    phoneHint: signIn.phoneHint,
   },
   {
     name: "HomeValueFunnel",
@@ -343,9 +347,7 @@ describe("Select", () => {
   });
 });
 
-// The two shared forms' labels are in content/site/forms.ts (T-212), read here
-// as React writes them into the markup.
-const forms = load(formsSchema, formsRaw, "site/forms.ts");
+// The two shared forms' labels, as React writes them into the markup.
 const asHtml = (text: string) =>
   text
     .replace(/&/g, "&amp;")

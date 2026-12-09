@@ -1,6 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { SOLD_LISTING, VISITOR, fillAndSubmit, waitForText } from "@/storybook/fixtures";
 import { PropertySignInForm } from "./PropertySignInForm";
+import raw from "@content/templates/property";
+import { load } from "@/content/load";
+import { schema } from "@/content/schema/template-property";
+
+// The form's words, from content/templates/property.ts (T-220).
+const copy = load(schema, raw, "templates/property.ts").signIn;
 
 /**
  * The open house sign in on a property page, on a dark panel. Posts to
@@ -32,10 +38,10 @@ export const Default: Story = {};
 export const Success: Story = {
   play: async ({ canvasElement }) => {
     await fillAndSubmit(canvasElement, {
-      fields: { Name: VISITOR.name, Email: VISITOR.email },
+      fields: { [copy.name]: VISITOR.name, [copy.email]: VISITOR.email },
       consent: /Terms of Service/,
-      submit: "Sign in",
+      submit: copy.submit,
     });
-    await waitForText(canvasElement, "Thanks for stopping by.");
+    await waitForText(canvasElement, copy.done.heading);
   },
 };

@@ -20,6 +20,21 @@ const LinkLine = <L extends z.ZodType>(lead: L) => z.strictObject({ lead, link: 
 export const schema = z.strictObject({
   notFound: Text,
   geoFallback: Text,
+  /**
+   * The button under the heading. A sell page's is an address box that starts /home-value with what
+   * is typed; a buy page's is a link to its listings. {town} is the page's town; a guide, or a page
+   * with no town, gets the line without one.
+   */
+  cta: z.strictObject({
+    sell: z.strictObject({
+      /** The address box's label, read by screen readers. */
+      label: Text,
+      placeholder: Text,
+      townPlaceholder: SlotText("town"),
+      submit: Text,
+    }),
+    buy: z.strictObject({ link: Text, townLink: SlotText("town") }),
+  }),
   eyebrow: z.strictObject({
     /** On a guide; {area} is the page's place, or `buyers` or `sellers` when it has none. */
     guide: SlotText("area"),

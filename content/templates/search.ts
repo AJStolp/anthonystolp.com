@@ -3,6 +3,18 @@ import type { SearchTemplate } from "@/content/schema/template-search";
 export default {
   notFound: "Not found",
   geoFallback: "your area",
+  cta: {
+    sell: {
+      label: "Your home address",
+      placeholder: "Your home address",
+      townPlaceholder: "Your {town} address",
+      submit: "Ask for my home value",
+    },
+    buy: {
+      link: "See homes for sale",
+      townLink: "See all {town} homes for sale",
+    },
+  },
   eyebrow: {
     guide: "Seller guide · {area}",
     buyers: "Buyers",

@@ -21,6 +21,7 @@ import chromeRaw from "../../content/site/chrome";
 import formsRaw from "../../content/site/forms";
 import homeRaw from "../../content/pages/home";
 import homeValueRaw from "../../content/pages/home-value";
+import propertyRaw from "../../content/templates/property";
 import rawSignup from "../../content/newsletter/signup";
 import { load } from "../../src/content/load";
 import { fillSlots } from "../../src/content/slots";
@@ -28,12 +29,15 @@ import { schema as chromeSchema } from "../../src/content/schema/site-chrome";
 import { schema as formsSchema } from "../../src/content/schema/site-forms";
 import { schema as homeSchema } from "../../src/content/schema/home";
 import { schema as homeValueSchema } from "../../src/content/schema/home-value";
+import { schema as propertySchema } from "../../src/content/schema/template-property";
 import { schema as signupSchema } from "../../src/content/schema/newsletter-signup";
 // The words these stories show are marketing's, in content/ (T-212), so each
 // check reads its expected words from there: a copy change must not fail it.
 const chrome = load(chromeSchema, chromeRaw, "site/chrome.ts");
 const forms = load(formsSchema, formsRaw, "site/forms.ts");
 const hero = load(homeSchema, homeRaw, "pages/home.ts").hero;
+// The listing template's sign in and save forms are in content/templates/property.ts (T-220).
+const property = load(propertySchema, propertyRaw, "templates/property.ts");
 // src/components/Field.test.tsx replaces next/navigation's useSearchParams with
 // one that always returns an empty query, and Bun keeps a module mock for the
 // rest of the run. HomeValueFunnel's AddressPrefilled story needs the real one,
@@ -262,11 +266,11 @@ const SUITES: Suite[] = [
     stories: composeStories(signInStories),
     checks: {
       Default: (el) => {
-        expect((q(el).getByLabelText("Are you working with an agent?") as HTMLSelectElement).value).toBe("no");
-        expect(q(el).getByRole("button", { name: "Sign in" })).toBeTruthy();
+        expect((q(el).getByLabelText(property.signIn.hasAgent) as HTMLSelectElement).value).toBe("no");
+        expect(q(el).getByRole("button", { name: property.signIn.submit })).toBeTruthy();
       },
       Success: (el) => {
-        expect(q(el).getByRole("status").textContent).toContain("Thanks for stopping by.");
+        expect(q(el).getByRole("status").textContent).toContain(property.signIn.done.heading);
         expect(onlyLead()).toMatchObject({ source: "open-house", propertySlug: SOLD_LISTING.slug });
       },
     },
@@ -276,21 +280,21 @@ const SUITES: Suite[] = [
     stories: composeStories(saveHomeStories),
     checks: {
       Default: (el) => {
-        const button = q(el).getByRole("button", { name: "Save this home" });
+        const button = q(el).getByRole("button", { name: property.saveHome.save.button });
         expect(button.getAttribute("aria-expanded")).toBe("false");
         expect(el.querySelector(`#${CSS.escape(button.getAttribute("aria-controls")!)}`)!.hasAttribute("hidden")).toBe(true);
       },
       Similar: (el) => {
-        expect(q(el).getByRole("button", { name: "Get homes like this one" })).toBeTruthy();
+        expect(q(el).getByRole("button", { name: property.saveHome.similar.button })).toBeTruthy();
       },
       Open: (el) => {
-        const button = q(el).getByRole("button", { name: "Save this home" });
+        const button = q(el).getByRole("button", { name: property.saveHome.save.button });
         expect(button.getAttribute("aria-expanded")).toBe("true");
         expect(el.querySelector(`#${CSS.escape(button.getAttribute("aria-controls")!)}`)!.hasAttribute("hidden")).toBe(false);
-        expect(markup(doc().activeElement)).toBe(markup(q(el).getByLabelText("First name")));
+        expect(markup(doc().activeElement)).toBe(markup(q(el).getByLabelText(property.saveHome.firstName)));
       },
       Saved: (el) => {
-        expect(q(el).getByRole("status").textContent).toContain("Saved. I'll email you this home's details");
+        expect(q(el).getByRole("status").textContent).toBe(property.saveHome.save.done);
         expect(onlyLead()).toMatchObject({ source: "save-home", email: VISITOR.email });
       },
     },

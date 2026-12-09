@@ -61,6 +61,43 @@ export const schema = z.strictObject({
     openMessage: AddressText,
     soldMessage: AddressText,
   }),
+  /**
+   * The open house sign in, while the listing is on the market. The text and terms consent wording,
+   * what a field says when it is filled in wrong, and the hidden field for bots stay in the code.
+   */
+  signIn: z.strictObject({
+    eyebrow: Text,
+    heading: Text,
+    intro: Text,
+    name: Text,
+    email: Text,
+    phone: Text,
+    phoneHint: Text,
+    /** The question, and its three answers. */
+    hasAgent: Text,
+    hasAgentOptions: z.strictObject({ no: Text, yes: Text, agent: Text }),
+    submit: Text,
+    sending: Text,
+    /** Shown when the sign in fails and the server gives no reason of its own. */
+    failed: Text,
+    /** What takes the form's place once someone has signed in. */
+    done: z.strictObject({ eyebrow: Text, heading: Text, body: Text }),
+  }),
+  /**
+   * The button under the sign in that opens a short email form: `save` while the listing is on the
+   * market, `similar` once it is pending or sold. The terms consent wording, what a field says when
+   * it is filled in wrong, and the hidden field for bots stay in the code.
+   */
+  saveHome: z.strictObject({
+    save: z.strictObject({ button: Text, intro: Text, submit: Text, done: Text }),
+    similar: z.strictObject({ button: Text, intro: Text, submit: Text, done: Text }),
+    firstName: Text,
+    lastName: Text,
+    email: Text,
+    sending: Text,
+    /** Shown when the form fails and the server gives no reason of its own. */
+    failed: Text,
+  }),
 });
 
 export type PropertyTemplate = z.input<typeof schema>;
