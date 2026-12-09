@@ -27,6 +27,8 @@ const { NewsletterSignup } = await import("./NewsletterSignup");
 const { NicheCTA } = await import("./NicheCTA");
 const { ListingAlertCard } = await import("./ListingAlertCard");
 const { ALERT_TOWNS } = await import("@/lib/alert-towns");
+// The signup's zip label is marketing's copy, in content/newsletter/signup.ts (T-210).
+const signupZipLabel = (await import("@content/newsletter/signup")).default.card.zip;
 
 // ── Contrast, from the tokens in globals.css ───────────────────────────────
 
@@ -358,9 +360,9 @@ describe("forms with a dropdown", () => {
     { name: "LeadForm", file: "LeadForm", element: <LeadForm cell={CELL} />, labels: [asHtml(forms.contact.intent)] },
     {
       name: "NewsletterSignup card",
-      file: "NewsletterSignup",
+      file: "NewsletterSignupForm",
       element: <NewsletterSignup variant="card" placement="home" cell={CELL} />,
-      labels: ["Your zip (optional)"],
+      labels: [signupZipLabel],
     },
     {
       name: "ListingAlertCard",

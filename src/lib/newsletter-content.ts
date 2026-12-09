@@ -1,6 +1,7 @@
-// The shape of a River Report issue's words (T-115). Each issue's content.ts
-// is the only copy of its body: the archive page (NewsletterIssueBody) and the
-// email (newsletter-email.ts) both draw from it, so they cannot drift apart.
+// The shape of a River Report issue's words (T-115). Each issue's file in
+// content/newsletter/ is the only copy of its body (T-210): the archive page
+// (NewsletterIssueBody) and the email (newsletter-email.ts) both draw from it,
+// through getNewsletterIssueBody, so they cannot drift apart.
 
 import { SITE_URL } from "./json-ld";
 
@@ -28,9 +29,6 @@ export type IssueBlock =
   // The closing line about who writes the issue.
   | { kind: "about"; text: string }
   | { kind: "sources"; items: { label: string; href: string }[] };
-
-// An issue's body, given the agent's cell number.
-export type IssueBody = { number: number; blocks: (cell: string) => IssueBlock[] };
 
 export function issueLinkHref(link: IssueLink, medium: "web" | "email"): string {
   let href = link.href;

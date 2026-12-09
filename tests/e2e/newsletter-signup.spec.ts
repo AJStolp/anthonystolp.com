@@ -1,4 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
+import confirmed from "../../content/newsletter/confirmed";
+import signup from "../../content/newsletter/signup";
 import { testEmail } from "./test-email";
 
 // T-113: The River Report signup replaces the homepage zip report form. A
@@ -22,6 +24,22 @@ const CARD_PAGES = [
 const STREET_CTA_PAGES = ["/blog", "/blog/cedarburg-market-nov-2026"];
 const SMS = "sms:+12624837932?&body=Hi%20Anthony%2C%20my%20street%20is%20";
 const TEL = "tel:+12624837932";
+const PHONE = "(262) 483-7932";
+
+// The signup's and the confirm page's words are marketing's, in
+// content/newsletter/ (T-210), so they are read from there: a copy change must
+// not fail this spec. {cell} is filled in as the site fills it.
+const filled = (s: string) => s.replace("{cell}", PHONE);
+type Line = typeof signup.card.consent;
+const sentence = (parts: Line) => parts.map((p) => (typeof p === "string" ? p : p.text)).join("");
+const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+// A consent box, found by its label's first sentence.
+const opening = (parts: Line) => new RegExp(escape(sentence(parts).split(/[.?!]/)[0]));
+const CARD_CONSENT = opening(signup.card.consent);
+const COMPACT_CONSENT = opening(signup.compact.consent);
+const linkIn = (parts: Line) => parts.find((p) => typeof p !== "string")! as { text: string; href: string };
+// A tag is a space when markup is read as text, so "value . Questions" is "value. Questions".
+const tight = (s: string) => s.replace(/\s+/g, " ").replace(/ ([.,;:])/g, "$1").trim();
 
 type Sent = { event: string; properties?: Record<string, unknown> };
 
@@ -85,10 +103,10 @@ async function watch(page: Page, leadAnswer: { status: number; body: string } = 
   return { leads, named, gtagEvents, fbqEvents };
 }
 
-const card = (page: Page) => page.getByRole("region", { name: "The River Report", exact: true });
+const card = (page: Page) => page.getByRole("region", { name: signup.card.heading, exact: true });
 const compact = (page: Page) =>
   page.locator("footer").getByRole("region", {
-    name: "The River Report: Ozaukee and Washington County real estate, once a month.",
+    name: signup.compact.heading,
   });
 
 // TrackingInit's page_view goes out from an effect, so once it is recorded
@@ -107,25 +125,23 @@ test.describe("Where the signup appears", () => {
       await page.goto(path);
       const c = card(page);
       await expect(c).toHaveCount(1);
-      await expect(c.getByText("Monthly newsletter", { exact: true })).toBeVisible();
-      await expect(c.getByLabel("Email", { exact: true })).toBeVisible();
-      await expect(c.getByLabel("First name (optional)")).toBeVisible();
-      const zip = c.getByLabel("Your zip (optional)");
+      await expect(c.getByText(signup.card.eyebrow, { exact: true })).toBeVisible();
+      await expect(c.getByLabel(signup.card.email, { exact: true })).toBeVisible();
+      await expect(c.getByLabel(signup.card.firstName)).toBeVisible();
+      const zip = c.getByLabel(signup.card.zip);
       await expect(zip.locator("option")).toHaveText([
-        "Pick a zip for your local numbers",
+        signup.card.zipPlaceholder,
         "Cedarburg (53012)",
         "Grafton (53024)",
       ]);
-      await expect(
-        c.getByText("Pick Cedarburg (53012) or Grafton (53024) for a quick monthly read on your zip code."),
-      ).toBeVisible();
+      await expect(c.getByText(signup.card.intro)).toBeVisible();
       await expect(c.getByText("your own zip code")).toHaveCount(0);
-      await expect(c.getByRole("button", { name: "Send me The River Report" })).toBeVisible();
+      await expect(c.getByRole("button", { name: signup.card.button })).toBeVisible();
 
       const row = compact(page);
       await expect(row).toHaveCount(1);
-      await expect(row.getByPlaceholder("Your email")).toBeVisible();
-      await expect(row.getByRole("button", { name: "Sign up" })).toBeVisible();
+      await expect(row.getByPlaceholder(signup.compact.placeholder)).toBeVisible();
+      await expect(row.getByRole("button", { name: signup.compact.button })).toBeVisible();
       await expect(row.locator("select")).toHaveCount(0);
 
       // No em or en dashes, and no arrows, anywhere in the new copy.
@@ -146,9 +162,9 @@ test.describe("Where the signup appears", () => {
   }) => {
     const html = (await (await request.get("/")).text()).replace(/<!-- -->/g, "");
     expect(html.match(/id="market-report"/g)).toHaveLength(1);
-    expect(html.match(/Monthly newsletter/g)).toHaveLength(1);
-    expect(html.match(/Send me The River Report<\/button>/g)).toHaveLength(1);
-    expect(html).toMatch(/<section[^>]*id="market-report"[^>]*>[\s\S]*?The River Report<\/h2>/);
+    expect(html.split(`>${signup.card.eyebrow}<`)).toHaveLength(2);
+    expect(html.split(`${signup.card.button}</button>`)).toHaveLength(2);
+    expect(html).toMatch(new RegExp(`<section[^>]*id="market-report"[^>]*>[\\s\\S]*?${escape(signup.card.heading)}</h2>`));
     for (const old of [
       "A short monthly report on your zip code",
       "Monthly market report",
@@ -172,9 +188,9 @@ test.describe("Where the signup appears", () => {
     const address = page.getByLabel(/home address/i);
     await expect(address).toBeVisible();
     expect(await c.getByLabel(/home address/i).count()).toBe(0);
-    const order = await page.evaluate(() => {
+    const order = await page.evaluate((heading) => {
       const section = [...document.querySelectorAll("section")].find(
-        (s) => s.querySelector("h2")?.textContent === "The River Report",
+        (s) => s.querySelector("h2")?.textContent === heading,
       )!;
       const homeValue = [...document.querySelectorAll("main form")].find(
         (f) => !section.contains(f) && !f.closest("footer"),
@@ -189,7 +205,7 @@ test.describe("Where the signup appears", () => {
           (document.getElementById("faq")!.compareDocumentPosition(section) &
             Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
       };
-    });
+    }, signup.card.heading);
     expect(order).toEqual({ follows: true, above: true, afterFaq: true });
   });
 
@@ -198,14 +214,15 @@ test.describe("Where the signup appears", () => {
       await watch(page);
       await page.goto(path);
       const c = card(page);
-      await expect(c.getByRole("heading", { name: "Curious what your neighbors sold for?" })).toBeVisible();
-      const sms = c.getByRole("link", { name: "Text me your street" });
+      await expect(c.getByRole("heading", { name: signup.card.street.heading })).toBeVisible();
+      const sms = c.getByRole("link", { name: signup.card.street.text });
       await expect(sms).toHaveAttribute("href", SMS);
       await expect(sms).toHaveAttribute("data-placement", "newsletter_street_sms");
-      const call = c.getByRole("link", { name: "Call (262) 483-7932" });
+      const call = c.getByRole("link", { name: filled(signup.card.street.call) });
       await expect(call).toHaveAttribute("href", TEL);
       await expect(call).toHaveAttribute("data-placement", "newsletter_street_call");
-      await expect(c.getByRole("link", { name: "free home value" })).toHaveAttribute("href", "/home-value");
+      const homeValue = linkIn(signup.card.street.homeValue);
+      await expect(c.getByRole("link", { name: homeValue.text })).toHaveAttribute("href", homeValue.href);
     });
   }
 
@@ -213,7 +230,7 @@ test.describe("Where the signup appears", () => {
     await watch(page);
     for (const path of ["/", "/home-value"]) {
       await page.goto(path);
-      await expect(card(page).getByRole("link", { name: "Text me your street" })).toHaveCount(0);
+      await expect(card(page).getByRole("link", { name: signup.card.street.text })).toHaveCount(0);
     }
   });
 });
@@ -223,14 +240,14 @@ test.describe("Signing up", () => {
     const { leads } = await watch(page);
     await gotoHydrated(page, "/blog");
     const c = card(page);
-    await c.getByLabel("Email", { exact: true }).fill(testEmail("river-no-consent"));
-    await c.getByRole("button", { name: "Send me The River Report" }).click();
-    const consent = c.getByLabel(/Send me The River Report once a month/);
-    await expect(c.getByRole("alert")).toHaveText("Check the box so I know it's OK to email you.");
+    await c.getByLabel(signup.card.email, { exact: true }).fill(testEmail("river-no-consent"));
+    await c.getByRole("button", { name: signup.card.button }).click();
+    const consent = c.getByLabel(CARD_CONSENT);
+    await expect(c.getByRole("alert")).toHaveText(signup.errors.consent);
     await expect(consent).toHaveAttribute("aria-invalid", "true");
     const describedBy = await consent.getAttribute("aria-describedby");
     await expect(page.locator(`[id="${describedBy}"]`)).toHaveText(
-      "Check the box so I know it's OK to email you.",
+      signup.errors.consent,
     );
     expect(leads).toHaveLength(0);
   });
@@ -239,11 +256,11 @@ test.describe("Signing up", () => {
     const { leads } = await watch(page);
     await gotoHydrated(page, "/blog");
     const c = card(page);
-    await c.getByLabel("Email", { exact: true }).fill("sam@");
-    await c.getByLabel(/Send me The River Report once a month/).check();
-    await c.getByRole("button", { name: "Send me The River Report" }).click();
-    await expect(c.getByRole("alert")).toHaveText("That email doesn't look right. Mind checking it?");
-    await expect(c.getByLabel("Email", { exact: true })).toHaveAttribute("aria-invalid", "true");
+    await c.getByLabel(signup.card.email, { exact: true }).fill("sam@");
+    await c.getByLabel(CARD_CONSENT).check();
+    await c.getByRole("button", { name: signup.card.button }).click();
+    await expect(c.getByRole("alert")).toHaveText(signup.errors.email);
+    await expect(c.getByLabel(signup.card.email, { exact: true })).toHaveAttribute("aria-invalid", "true");
     expect(leads).toHaveLength(0);
   });
 
@@ -255,19 +272,17 @@ test.describe("Signing up", () => {
       .toBe(true);
     const c = card(page);
     await c.scrollIntoViewIfNeeded();
-    await c.getByLabel("Email", { exact: true }).fill(testEmail("river-card"));
-    await c.getByLabel("First name (optional)").fill("Sam");
-    await c.getByLabel("Your zip (optional)").selectOption("53012");
-    await c.getByLabel(/Send me The River Report once a month/).check();
-    await c.getByRole("button", { name: "Send me The River Report" }).click();
+    await c.getByLabel(signup.card.email, { exact: true }).fill(testEmail("river-card"));
+    await c.getByLabel(signup.card.firstName).fill("Sam");
+    await c.getByLabel(signup.card.zip).selectOption("53012");
+    await c.getByLabel(CARD_CONSENT).check();
+    await c.getByRole("button", { name: signup.card.button }).click();
 
-    await expect(c.getByRole("status")).toContainText("Almost done. Check your email.");
+    await expect(c.getByRole("status")).toContainText(signup.card.sentHeading);
     await expect(c.getByRole("status")).toContainText(
-      `I just sent a confirm link to ${testEmail("river-card")}. Click it and you're on the list. The River Report goes out the first Tuesday of the month.`,
+      `${signup.card.sentBefore}${testEmail("river-card")}${signup.card.sentAfter}`,
     );
-    await expect(c.getByRole("status")).toContainText(
-      "Don't see it? Check promotions or spam, or text me at (262) 483-7932.",
-    );
+    await expect(c.getByRole("status")).toContainText(filled(signup.card.sentHelp));
     expect(leads).toHaveLength(1);
     expect(leads[0]).toMatchObject({
       source: "market-report-subscribe",
@@ -296,14 +311,14 @@ test.describe("Signing up", () => {
     await gotoHydrated(page, "/about");
     const row = compact(page);
     await row.scrollIntoViewIfNeeded();
-    await row.getByLabel("Email", { exact: true }).fill(testEmail("river-footer"));
-    await row.getByRole("button", { name: "Sign up" }).click();
-    await expect(row.getByRole("alert")).toHaveText("Check the box so I know it's OK to email you.");
+    await row.getByLabel(signup.compact.email, { exact: true }).fill(testEmail("river-footer"));
+    await row.getByRole("button", { name: signup.compact.button }).click();
+    await expect(row.getByRole("alert")).toHaveText(signup.errors.consent);
     expect(leads).toHaveLength(0);
 
-    await row.getByLabel(/Send me the monthly newsletter/).check();
-    await row.getByRole("button", { name: "Sign up" }).click();
-    await expect(row.getByRole("status")).toHaveText("Check your email for a confirm link.");
+    await row.getByLabel(COMPACT_CONSENT).check();
+    await row.getByRole("button", { name: signup.compact.button }).click();
+    await expect(row.getByRole("status")).toHaveText(signup.compact.sent);
     expect(leads).toHaveLength(1);
     expect(leads[0]).toMatchObject({
       source: "market-report-subscribe",
@@ -320,10 +335,10 @@ test.describe("Signing up", () => {
     const { leads, named, gtagEvents } = await watch(page, { status: 200, body: '{"ok":true}' });
     await gotoHydrated(page, "/blog");
     const c = card(page);
-    await c.getByLabel("Email", { exact: true }).fill(testEmail("river-honeypot"));
-    await c.getByLabel(/Send me The River Report once a month/).check();
-    await c.getByRole("button", { name: "Send me The River Report" }).click();
-    await expect(c.getByRole("status")).toContainText("Check your email");
+    await c.getByLabel(signup.card.email, { exact: true }).fill(testEmail("river-honeypot"));
+    await c.getByLabel(CARD_CONSENT).check();
+    await c.getByRole("button", { name: signup.card.button }).click();
+    await expect(c.getByRole("status")).toContainText(signup.card.sentHeading);
     expect(leads).toHaveLength(1);
     await page.waitForTimeout(500);
     expect(await named("market_report_lead")).toEqual([]);
@@ -334,12 +349,10 @@ test.describe("Signing up", () => {
     await watch(page, { status: 502, body: '{"error":"Failed to send email"}' });
     await gotoHydrated(page, "/blog");
     const c = card(page);
-    await c.getByLabel("Email", { exact: true }).fill(testEmail("river-server-error"));
-    await c.getByLabel(/Send me The River Report once a month/).check();
-    await c.getByRole("button", { name: "Send me The River Report" }).click();
-    await expect(c.getByRole("alert")).toHaveText(
-      "Something went wrong on my end. Try again, or text me at (262) 483-7932.",
-    );
+    await c.getByLabel(signup.card.email, { exact: true }).fill(testEmail("river-server-error"));
+    await c.getByLabel(CARD_CONSENT).check();
+    await c.getByRole("button", { name: signup.card.button }).click();
+    await expect(c.getByRole("alert")).toHaveText(filled(signup.errors.server));
     await expect(c.getByRole("status")).toHaveText("");
   });
 
@@ -355,24 +368,32 @@ test.describe("Signing up", () => {
 });
 
 test.describe("/newsletter/confirmed", () => {
-  test("is noindex with its own canonical, one h1, the draft's copy and no signup", async ({ request }) => {
+  test("is noindex with its own canonical, one h1, its copy and no signup", async ({ request }) => {
     const res = await request.get("/newsletter/confirmed");
     expect(res.status()).toBe(200);
-    const html = (await res.text()).replace(/<!-- -->/g, "");
+    // The page's markup, without its scripts. The footer's signup row is handed
+    // the signup's words from content/newsletter/signup.ts (T-210), the card's
+    // included, so they ride in the page's serialized React props. Words in a
+    // script are not a signup the page offers.
+    const html = (await res.text())
+      .replace(/<!-- -->/g, "")
+      .replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, "");
     expect(html).toMatch(/<meta name="robots" content="noindex, nofollow"\/?>/);
     expect([...html.matchAll(/<link rel="canonical" href="([^"]*)"/g)].map((m) => m[1])).toEqual([
       "https://anthonystolp.com/newsletter/confirmed",
     ]);
     // T-132: "see the latest issue" links the newest issue.
-    expect(html).toMatch(/<a\b[^>]*href="\/newsletter\/2026-12"[^>]*>see the latest issue<\/a>/);
-    const h1s = [...html.matchAll(/<h1\b[^>]*>([\s\S]*?)<\/h1>/g)].map((m) => m[1]);
-    expect(h1s).toEqual(["You&#x27;re on the list."]);
-    const text = html.replace(/<[^>]+>/g, " ").replace(/&#x27;/g, "'").replace(/\s+/g, " ");
+    const { body } = confirmed;
+    const decode = (s: string) => s.replace(/&#x27;/g, "'");
+    expect(decode(html)).toMatch(new RegExp(`<a\\b[^>]*href="/newsletter/2026-12"[^>]*>${escape(body.latestIssue)}</a>`));
+    const h1s = [...html.matchAll(/<h1\b[^>]*>([\s\S]*?)<\/h1>/g)].map((m) => decode(m[1]));
+    expect(h1s).toEqual([confirmed.h1]);
+    const text = tight(decode(html.replace(/<[^>]+>/g, " ")));
     expect(text).toContain(
-      "The River Report goes out the first Tuesday of the month. While you're here, see the latest issue , or get a free home value . Questions? Call or text me at (262) 483-7932 .",
+      tight(`${body.lead}${body.latestIssue}${body.middle}${body.homeValue.text}${body.call}${PHONE}${body.tail}`),
     );
     // They just signed up, so the page offers no second signup.
-    expect(html).not.toContain("Send me The River Report");
+    expect(html).not.toContain(signup.card.button);
     const sitemap = await (await request.get("/sitemap.xml")).text();
     expect(sitemap).not.toContain("/newsletter/confirmed");
   });

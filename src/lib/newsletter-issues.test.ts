@@ -1,25 +1,28 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync, readdirSync } from "node:fs";
+import { readdirSync } from "node:fs";
 import { join } from "node:path";
-import { NEWSLETTER_ISSUES, getNewsletterIssue } from "./newsletter-issues";
+import rawIssues from "@content/newsletter/issues";
+import { ISSUE_FILES, NEWSLETTER_ISSUES, getNewsletterIssue, getNewsletterIssueBody } from "./newsletter-issues";
 
 // T-132: the /newsletter archive, the sitemap and the confirm page list issues
-// from NEWSLETTER_ISSUES, so an issue page with no entry would be reachable
-// only by its URL. An issue folder is named for its month, which keeps
-// /newsletter/confirmed, the other folder there, out of the comparison.
-const NEWSLETTER_DIR = join(import.meta.dir, "..", "app", "newsletter");
+// from NEWSLETTER_ISSUES, and /newsletter/[slug] builds a page for each (T-210),
+// so an issue body with no entry would never be published. An issue's body is
+// content/newsletter/<year>-<month>.ts, which keeps the other files there out
+// of the comparison.
+const CONTENT_DIR = join(import.meta.dir, "..", "..", "content", "newsletter");
 
-function issueFolders(): string[] {
-  return readdirSync(NEWSLETTER_DIR, { withFileTypes: true })
-    .filter((d) => d.isDirectory() && /^\d{4}-\d{2}$/.test(d.name))
-    .filter((d) => existsSync(join(NEWSLETTER_DIR, d.name, "page.tsx")))
-    .map((d) => d.name)
+function issueFiles(): string[] {
+  return readdirSync(CONTENT_DIR)
+    .filter((f) => /^\d{4}-\d{2}\.ts$/.test(f))
+    .map((f) => f.slice(0, -".ts".length))
     .sort();
 }
 
 describe("NEWSLETTER_ISSUES", () => {
-  test("every issue folder with a page.tsx has an entry, and every entry a folder", () => {
-    expect(NEWSLETTER_ISSUES.map((i) => i.slug).sort()).toEqual(issueFolders());
+  test("every issue file has an entry and is imported, and every entry has a file", () => {
+    expect(NEWSLETTER_ISSUES.map((i) => i.slug).sort()).toEqual(issueFiles());
+    expect(Object.keys(ISSUE_FILES).sort()).toEqual(issueFiles());
+    for (const slug of issueFiles()) expect(getNewsletterIssueBody(slug), slug).toBeDefined();
   });
 
   test("is newest first, by month and by publish date", () => {
@@ -38,7 +41,8 @@ describe("NEWSLETTER_ISSUES", () => {
   });
 
   test("getNewsletterIssue finds an entry by slug and throws for one that is not listed", () => {
-    expect(getNewsletterIssue("2026-12").title).toBe("The River Report: December 2026");
-    expect(() => getNewsletterIssue("1999-01")).toThrow("No entry in src/lib/newsletter-issues.ts");
+    expect(getNewsletterIssue("2026-12").title).toBe(rawIssues.issues.find((i) => i.slug === "2026-12")!.title);
+    expect(() => getNewsletterIssue("1999-01")).toThrow("No entry in content/newsletter/issues.ts");
+    expect(getNewsletterIssueBody("1999-01")).toBeUndefined();
   });
 });

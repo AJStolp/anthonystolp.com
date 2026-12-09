@@ -1,4 +1,5 @@
 import { test, expect, type APIRequestContext } from "@playwright/test";
+import signup from "../../content/newsletter/signup";
 import { RUN_STAMP, testEmail } from "./test-email";
 import { isFactoryCheckout } from "../playwright-target";
 import { chrome, escapeRegExp, fillSlots, forms, home, navLabel, sections } from "./site-copy";
@@ -14,6 +15,16 @@ const alertsLine = (town?: string) =>
 // tests of those pages take the words from there and hold the pages' shape.
 const form = homeValue.form;
 const CELL = "(262) 483-7932";
+
+// The River Report signup's words are marketing's, in content/newsletter/signup.ts
+// (T-210). Its consent box is found by its label's first sentence.
+const RIVER_CONSENT = new RegExp(
+  signup.card.consent
+    .map((p) => (typeof p === "string" ? p : p.text))
+    .join("")
+    .split(/[.?!]/)[0]
+    .replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
+);
 
 // Two groups reach production when .env.local holds the live keys: "Funnel
 // submissions" posts real leads (Supabase rows, Resend mail, saved people),
@@ -262,12 +273,12 @@ test.describe("Funnel submissions (real DB writes)", () => {
     await page.goto("/");
     const section = page.locator("section#market-report");
     await section.scrollIntoViewIfNeeded();
-    await section.getByLabel("Email", { exact: true }).fill(testEmail("marketreport"));
-    await section.getByLabel("Your zip (optional)").selectOption("53012");
-    await section.getByLabel(/Send me The River Report once a month/).check();
-    await section.getByRole("button", { name: "Send me The River Report" }).click();
+    await section.getByLabel(signup.card.email, { exact: true }).fill(testEmail("marketreport"));
+    await section.getByLabel(signup.card.zip).selectOption("53012");
+    await section.getByLabel(RIVER_CONSENT).check();
+    await section.getByRole("button", { name: signup.card.button }).click();
     await expect(
-      section.getByRole("heading", { name: /check your email/i }),
+      section.getByRole("heading", { name: signup.card.sentHeading }),
     ).toBeVisible({ timeout: 15_000 });
   });
 
@@ -898,12 +909,12 @@ test.describe("Paid-click attribution", () => {
     const body = await captureLeadPost(page, async () => {
       const section = page.locator("section#market-report");
       await section.scrollIntoViewIfNeeded();
-      await section.getByLabel("Email", { exact: true }).fill(testEmail("surface-mr"));
-      await section.getByLabel("Your zip (optional)").selectOption("53012");
-      await section.getByLabel(/Send me The River Report once a month/).check();
-      await section.getByRole("button", { name: "Send me The River Report" }).click();
+      await section.getByLabel(signup.card.email, { exact: true }).fill(testEmail("surface-mr"));
+      await section.getByLabel(signup.card.zip).selectOption("53012");
+      await section.getByLabel(RIVER_CONSENT).check();
+      await section.getByRole("button", { name: signup.card.button }).click();
       await expect(
-        section.getByRole("heading", { name: /check your email/i }),
+        section.getByRole("heading", { name: signup.card.sentHeading }),
       ).toBeVisible({ timeout: 15_000 });
     });
     expect(body.click).toMatchObject({ gclid: "pw-surface-mr" });
@@ -1012,12 +1023,12 @@ test.describe("Conversion events", () => {
       async () => {
         const section = page.locator("section#market-report");
         await section.scrollIntoViewIfNeeded();
-        await section.getByLabel("Email", { exact: true }).fill(testEmail("conv-mr"));
-        await section.getByLabel("Your zip (optional)").selectOption("53012");
-        await section.getByLabel(/Send me The River Report once a month/).check();
-        await section.getByRole("button", { name: "Send me The River Report" }).click();
+        await section.getByLabel(signup.card.email, { exact: true }).fill(testEmail("conv-mr"));
+        await section.getByLabel(signup.card.zip).selectOption("53012");
+        await section.getByLabel(RIVER_CONSENT).check();
+        await section.getByRole("button", { name: signup.card.button }).click();
         await expect(
-          section.getByRole("heading", { name: /check your email/i }),
+          section.getByRole("heading", { name: signup.card.sentHeading }),
         ).toBeVisible({ timeout: 15_000 });
       },
     );

@@ -32,10 +32,8 @@ serveTestData();
 
 const { default: sitemap } = await import("./sitemap");
 
-// Where each core page's date is kept: a content-date.ts beside the page, or
-// the `updated` field of the page's content file once its copy has moved into
-// content/ (T-207).
-const dateIn = (file: string) => async () => ((await import(file)) as { CONTENT_DATE: string }).CONTENT_DATE;
+// Where each core page's date is kept: the `updated` field of the page's
+// content file, now that every core page's copy is in content/ (T-207).
 const updatedIn = (file: string) => async () => ((await import(file)) as { default: { updated: string } }).default.updated;
 // A blog post's date is its `updated` in the post list (T-209).
 const postUpdatedIn = (file: string, slug: string) => async () =>
@@ -61,7 +59,7 @@ const CORE: [path: string, date: () => Promise<string>][] = [
   ["/terms", updatedIn("@/content/locked/terms")],
   ["/fair-housing", updatedIn("@/content/locked/fair-housing")],
   ["/blog/cedarburg-market-nov-2026", postUpdatedIn("@content/blog/posts", "cedarburg-market-nov-2026")],
-  ["/newsletter/2026-12", dateIn("./newsletter/2026-12/content-date")],
+  ["/newsletter/2026-12", updatedIn("@content/newsletter/2026-12")],
 ];
 
 const SITE = "https://anthonystolp.com";
@@ -232,10 +230,10 @@ describe("sitemap newsletter entries", () => {
   });
 
   test("/newsletter keeps its own content date when every issue is older", async () => {
-    const { CONTENT_DATE } = await import("./newsletter/content-date");
+    const { updated } = (await import("@content/newsletter/archive")).default;
     serve([issue("2000-01", "2000-01-01")]);
     try {
-      expect(entry(await sitemap(), NEWSLETTER_INDEX).lastModified).toBe(CONTENT_DATE);
+      expect(entry(await sitemap(), NEWSLETTER_INDEX).lastModified).toBe(updated);
     } finally {
       restore();
     }
