@@ -37,7 +37,7 @@ export async function checkContent({
     ...(await filesUnder(lockedDir)).map((f) => ({ name: `locked/${f}`, abs: path.join(lockedDir, f) })),
   ];
   for (const { name, abs } of files) {
-    if (name === "README.md") continue;
+    if (name === "README.md" || name === "locked/README.md") continue;
     const owners = name.endsWith(".ts") ? schemas.filter((s) => s.files.test(name)) : [];
     if (owners.length !== 1) {
       problems.push(

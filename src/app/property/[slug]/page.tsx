@@ -10,6 +10,14 @@ import { smsHref, telHref } from "@/lib/phone";
 import { PublicShell } from "@/components/PublicShell";
 import { ReviewQuote } from "@/components/ReviewQuote";
 import { reviewForProperty } from "@/lib/reviews";
+import raw from "@content/templates/property";
+import { load } from "@/content/load";
+import { schema } from "@/content/schema/template-property";
+import { fillSlots } from "@/content/slots";
+
+// The template's own words are in content/templates/property.ts (T-213). The
+// address, price, story and photos are the listing's, from the admin.
+const copy = load(schema, raw, "templates/property.ts");
 
 // Public property page: showcase + open-house sign-in. ISR so edits (price,
 // status, open-house time) refresh without a redeploy.
@@ -42,22 +50,20 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { slug } = await params;
   const p = await getPublicBySlug(slug);
-  if (!p) return { title: "Property not found" };
+  if (!p) return { title: copy.notFound };
   const sold = SOLD_STATUSES.includes(p.status);
-  const title = `${p.address} | ${sold ? STATUS_LABEL[p.status] : "Open House"}`;
+  const title = `${p.address} | ${sold ? STATUS_LABEL[p.status] : copy.openHouseTitle}`;
   const loc = [p.city, p.state].filter(Boolean).join(", ");
   const bedsBaths = [
-    p.beds != null ? `${p.beds} bed` : null,
-    p.baths != null ? `${p.baths} bath` : null,
+    p.beds != null ? fillSlots(copy.beds, { count: `${p.beds}` }) : null,
+    p.baths != null ? fillSlots(copy.baths, { count: `${p.baths}` }) : null,
   ]
     .filter(Boolean)
     .join(", ");
   const description = p.description
     ? metaDescription(p.description, 160)
     : `${p.address}${loc ? `, ${loc}` : ""}.${bedsBaths ? ` ${bedsBaths}.` : ""} ${
-        sold
-          ? "See the details and what it took to get here."
-          : "Open house details and quick sign-in."
+        sold ? copy.description.sold : copy.description.open
       }`;
   return {
     title,
@@ -121,13 +127,7 @@ function formatOpenHouse(
   return base;
 }
 
-const STATUS_LABEL: Record<string, string> = {
-  coming_soon: "Coming Soon",
-  active: "Active",
-  pending: "Sale Pending",
-  sold: "Sold",
-  closed: "Closed",
-};
+const STATUS_LABEL: Record<string, string> = copy.status;
 
 export default async function PropertyPage({
   params,
@@ -149,10 +149,10 @@ export default async function PropertyPage({
   const review = reviewForProperty(p.slug);
   const stats = (
     [
-      p.beds != null ? { label: "Beds", value: String(p.beds) } : null,
-      p.baths != null ? { label: "Baths", value: String(p.baths) } : null,
+      p.beds != null ? { label: copy.stats.beds, value: String(p.beds) } : null,
+      p.baths != null ? { label: copy.stats.baths, value: String(p.baths) } : null,
       p.sqft != null
-        ? { label: "Sq Ft", value: p.sqft.toLocaleString("en-US") }
+        ? { label: copy.stats.sqft, value: p.sqft.toLocaleString("en-US") }
         : null,
     ] as ({ label: string; value: string } | null)[]
   ).filter((s): s is { label: string; value: string } => s !== null);
@@ -170,7 +170,12 @@ export default async function PropertyPage({
     : {
         name: dl.name,
         photoUrl: null as string | null,
-        contact: `${dl.title}, ${dl.company} · NMLS #${dl.nmls} · Call or text ${dl.phone}`,
+        contact: fillSlots(copy.lender.contact, {
+          title: dl.title,
+          company: dl.company,
+          nmls: dl.nmls,
+          phone: dl.phone,
+        }),
         applyUrl: dl.applyUrl,
       };
 
@@ -232,7 +237,7 @@ export default async function PropertyPage({
   if (p.open_house_at && !sold) {
     graph.push({
       "@type": "Event",
-      name: `Open House: ${p.address}`,
+      name: fillSlots(copy.openHouseEvent, { address: p.address }),
       startDate: p.open_house_at,
       ...(p.open_house_end ? { endDate: p.open_house_end } : {}),
       eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
@@ -265,7 +270,7 @@ export default async function PropertyPage({
         ) : (
           <div className="flex h-full w-full items-center justify-center text-ink/30">
             <span className="text-[11px] uppercase tracking-[0.32em]">
-              Photos coming soon
+              {copy.noPhoto}
             </span>
           </div>
         )}
@@ -290,7 +295,7 @@ export default async function PropertyPage({
             <div className="mt-8">
               {sold && (
                 <p className="text-[11px] uppercase tracking-[0.28em] text-ink/65">
-                  List price
+                  {copy.listPrice}
                 </p>
               )}
               <p
@@ -326,7 +331,7 @@ export default async function PropertyPage({
           {openHouse && (
             <div className="mt-10 border-l-2 border-accent-soft pl-5">
               <p className="text-[11px] uppercase tracking-[0.28em] text-ink/65">
-                Open House
+                {copy.openHouse}
               </p>
               <p className="mt-2 text-lg font-medium">{openHouse}</p>
             </div>
@@ -340,7 +345,7 @@ export default async function PropertyPage({
 
           {/* What the client said about this sale, right after the story of it. */}
           {review && (
-            <section aria-label={`The ${review.role.toLowerCase()}'s review`} className="mt-12 max-w-2xl border-l-2 border-accent-soft pl-6">
+            <section aria-label={fillSlots(copy.reviewLabel, { role: review.role.toLowerCase() })} className="mt-12 max-w-2xl border-l-2 border-accent-soft pl-6">
               <ReviewQuote review={review} />
             </section>
           )}
@@ -356,7 +361,7 @@ export default async function PropertyPage({
             )}
             <div>
               <p className="text-[11px] uppercase tracking-[0.28em] text-ink/65">
-                Financing partner
+                {copy.lender.heading}
               </p>
               <p className="mt-1 text-lg font-medium">{lender.name}</p>
               {lender.contact && (
@@ -369,7 +374,7 @@ export default async function PropertyPage({
                   rel="noopener noreferrer"
                   className="mt-3 inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.24em] text-ink/70 underline underline-offset-4 transition-colors hover:text-ink"
                 >
-                  Start your preapproval
+                  {copy.lender.apply}
                 </a>
               )}
             </div>
@@ -386,22 +391,19 @@ export default async function PropertyPage({
             {sold ? (
               <div className="border border-white/15 bg-ink p-8 text-white md:p-10">
                 <p className="text-[11px] uppercase tracking-[0.28em] text-white/50">
-                  Thinking about selling?
+                  {copy.sold.eyebrow}
                 </p>
                 <p className="mt-4 font-display text-2xl font-semibold leading-[1.2] tracking-[-0.02em]">
-                  This one did not sit on the market.
+                  {copy.sold.heading}
                 </p>
                 <p className="mt-5 text-[15px] leading-[1.7] text-white/70">
-                  What a home sells for, and how fast, comes down to how it is
-                  priced against what buyers are actually paying right now.
-                  Start with an honest read on your number and the comparable
-                  sales behind it.
+                  {copy.sold.body}
                 </p>
                 <Link
                   href={`/home-value?utm_source=property&utm_campaign=${p.slug}`}
                   className="group mt-8 inline-flex items-center justify-center gap-3 border border-white/40 px-7 py-4 text-[11px] uppercase tracking-[0.32em] text-white transition-all hover:border-white hover:bg-white hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
                 >
-                  Ask for my home value
+                  {copy.sold.cta}
                   <span
                     aria-hidden
                     className="transition-transform group-hover:translate-x-1"
@@ -430,7 +432,9 @@ export default async function PropertyPage({
 // Anthony's own line, first among the ways to reach someone on a listing
 // (T-078). A home on the market offers a tour; a pending or sold one asks
 // about selling. ContactClickTracking reports the taps as call_click and
-// text_click with this placement and the property's slug.
+// text_click with this placement and the property's slug. The words name
+// {cell}, the profile's; the links dial the listing agent's `cell`. The site
+// has one agent, so the two are the same number.
 function TourLine({
   cell,
   slug,
@@ -443,34 +447,32 @@ function TourLine({
   sold: boolean;
 }) {
   const placement = sold ? "property_sell" : "property_tour";
-  const smsBody = sold
-    ? `Hi Anthony, I saw ${address} and I'm thinking about selling.`
-    : `Hi Anthony, I'd like to tour ${address}.`;
+  const smsBody = fillSlots(sold ? copy.tour.soldMessage : copy.tour.openMessage, { address });
   const button =
     "inline-flex min-h-11 items-center justify-center border border-ink px-6 py-3 text-[12px] uppercase tracking-[0.28em] text-ink transition-all hover:bg-ink hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/60 focus-visible:ring-offset-2 focus-visible:ring-offset-white";
   return (
     <div className="mt-8">
       <p className="text-[16px] font-medium text-ink">
-        {`${sold ? "Thinking about selling?" : "Want a tour?"} Call or text me at ${cell}`}
+        {sold ? copy.tour.sold : copy.tour.open}
       </p>
       <div className="mt-4 flex gap-3">
         <a
           href={telHref(cell)}
           data-placement={placement}
           data-property-slug={slug}
-          aria-label={`Call Anthony at ${cell}`}
+          aria-label={copy.tour.callLabel}
           className={button}
         >
-          Call
+          {copy.tour.call}
         </a>
         <a
           href={smsHref(cell, smsBody)}
           data-placement={placement}
           data-property-slug={slug}
-          aria-label={`Text Anthony at ${cell}`}
+          aria-label={copy.tour.textLabel}
           className={button}
         >
-          Text
+          {copy.tour.text}
         </a>
       </div>
     </div>
