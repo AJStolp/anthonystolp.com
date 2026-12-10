@@ -8,7 +8,6 @@ import {
   formatPostDate,
   getBlogPost,
   getBlogPostBody,
-  withPhoneLinks,
 } from "./blog-posts";
 
 // T-111: the /blog index, footer and sitemap list posts from BLOG_POSTS, so a
@@ -74,24 +73,6 @@ describe("getBlogPostBody", () => {
     for (const slug of ["posts", "../pages/sell", "no-such-post"]) {
       await expect(getBlogPostBody(slug)).rejects.toThrow("No entry in content/blog/posts.ts");
     }
-  });
-});
-
-describe("withPhoneLinks", () => {
-  test("makes tel:{cell} the agent's tel: link and leaves every other run alone", () => {
-    expect(
-      withPhoneLinks([
-        "Call ",
-        { text: "(262) 483-7932", href: "tel:{cell}" },
-        { text: "the office", href: "tel:+12628853310" },
-        { text: "home value", href: "/home-value" },
-      ]),
-    ).toEqual([
-      "Call ",
-      { text: "(262) 483-7932", href: "tel:+12624837932" },
-      { text: "the office", href: "tel:+12628853310" },
-      { text: "home value", href: "/home-value" },
-    ]);
   });
 });
 

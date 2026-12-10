@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import raw from "@content/pages/about";
-import { WithCellLink } from "@/content/cell-link";
+import { Runs } from "@/content/runs";
 import { load } from "@/content/load";
 import { schema } from "@/content/schema/about";
 import { OG_IMAGES } from "@/lib/og";
@@ -20,6 +20,8 @@ import { REVIEWS } from "@/lib/reviews";
 
 // Every word on this page is in content/pages/about.ts (T-211).
 const copy = load(schema, raw, "pages/about.ts");
+// A call link in the copy, drawn in the page's link style (T-221).
+const CALL_LINK = "text-ink underline underline-offset-4";
 
 export const metadata: Metadata = {
   title: copy.seo.title,
@@ -111,7 +113,7 @@ export default function AboutPage() {
           <div className="space-y-6 text-[15px] leading-[1.75] text-ink-soft md:order-1 md:text-[16px]">
             {copy.body.map((p, i) => (
               <p key={i}>
-                <WithCellLink text={p} placement="about" />
+                <Runs runs={p} linkClassName={CALL_LINK} placement="about" />
               </p>
             ))}
           </div>

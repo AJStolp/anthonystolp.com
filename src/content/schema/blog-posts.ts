@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { Text, Updated } from "./shared";
+import { SeoDescription, Text, Updated } from "./shared";
 
 /** The content files this schema reads (`content:check` holds every file to exactly one). */
 export const files = /^blog\/posts\.ts$/;
@@ -16,7 +16,7 @@ export const Slug = z
 const Post = z.strictObject({
   slug: Slug,
   title: Text,
-  description: Text,
+  description: SeoDescription,
   published: Updated,
   updated: Updated,
   footerLabel: Text,

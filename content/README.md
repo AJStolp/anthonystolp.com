@@ -41,13 +41,22 @@ than being quietly ignored. A file is never renamed or deleted, because a page i
 - **`updated`** is the day the page's copy last changed, `YYYY-MM-DD`. The sitemap tells search
   engines it, so change it whenever you change the page's words.
 - **`seo.description`** is what a search result shows under the title. Keep it under 160
-  characters with its tokens filled; the check warns past 160 and fails past 230.
+  characters with its tokens filled; the check warns past 160 and fails past 230. The same holds
+  for each post's description in `blog/posts.ts` and each issue's in `newsletter/issues.ts`. A
+  few are held tighter, and the check fails outside them: `/buy` and `/northwoods` at 70 to 160,
+  each issue at 160, and the site's own in `site/seo.ts`, which is the home page's, under 160.
 - **`seo.shareTitle`**, where a page has one, is the title a link preview shows.
 - **A link** is `{ text: "...", href: "/sell" }`. An `href` to a page of ours must name a page the
-  site has, or the check fails. It starts with `/`, `https://`, `mailto:` or `tel:`.
+  site has, or the check fails; a post or an issue must be one its list names. It starts with `/`,
+  `https://`, `mailto:`, `tel:` or `sms:`.
 - **A paragraph with a link inside it** is a list of runs, read in order:
   `["Ready for a number? ", { text: "Get my free home value", href: "/home-value" }, "."]`. A run may
   also be `{ text: "...", strong: true }` or `{ text: "...", em: true }`.
+- **A phone link** is written one way, as a link in a list of runs:
+  `["Call or text me at ", { text: "{cell}", href: "tel:{cell}" }, "."]`. A text link is
+  `{ text: "{cell}", href: "sms:{cell}" }`, and `sms:{cell}?body=Hi Anthony, ` starts the message
+  with those words. `{office}` works the same way. A `{cell}` anywhere else is the number as words,
+  never a link.
 - **Never invent or change market, MLS or review figures.** Market numbers come from their sources;
   reviews are quoted word for word and are not in this folder.
 
@@ -98,8 +107,8 @@ description and share image.
 |---|---|---|
 | `pages/sell.ts` | Title, share title, description, eyebrow, heading, the two intro paragraphs, the two buttons, the six steps, the recent sale, the guides heading, the FAQ (which also feeds the page's structured data) and the closing line. The list of seller guides is computed from the town pages | `/sell` |
 | `pages/buy.ts` | Title, share title, description, eyebrow, heading, intro, the search button, the three reasons to buy with Anthony, the "Explore by area" heading and the words before each town's name, the FAQ (which also feeds the page's structured data), the "Need to sell first?" line and the breadcrumb. The towns, the listing alert card and the "Get alerts" line are not in it | `/buy` |
-| `pages/home-value.ts` | Title, share title, description, eyebrow, the two line heading, both intros (one shows while the instant estimate is live, the other while Anthony prepares each value by hand; the code picks), the towns covered, the FAQ (which also feeds the structured data), the "Home values by town" headings, the structured data's service, the breadcrumb, and the home value form's words under `form`. A `{cell}` in the towns covered or an answer becomes a call link. The town lists, the timeframe choices, the form's error messages and its consent lines stay in the code | `/home-value` |
-| `pages/about.ts` | Title, share title, description, eyebrow, heading, the photo's alt text and caption, the six paragraphs (a `{cell}` in one becomes a call link), the two buttons, the structured data's page name and topics, and the breadcrumb. The client review is locked | `/about` |
+| `pages/home-value.ts` | Title, share title, description, eyebrow, the two line heading, both intros (one shows while the instant estimate is live, the other while Anthony prepares each value by hand; the code picks), the towns covered, the FAQ (which also feeds the structured data), the "Home values by town" headings, the structured data's service, the breadcrumb, and the home value form's words under `form`. The towns covered and each answer are lists of runs, so either can hold a phone link. The town lists, the timeframe choices, the form's error messages and its consent lines stay in the code | `/home-value` |
+| `pages/about.ts` | Title, share title, description, eyebrow, heading, the photo's alt text and caption, the six paragraphs (each a list of runs, so one can hold a phone link), the two buttons, the structured data's page name and topics, and the breadcrumb. The client review is locked | `/about` |
 
 ### Blog
 
@@ -112,14 +121,14 @@ description and share image.
 **A new post** is two changes and no code: an entry at the top of `blog/posts.ts`, and its own
 file, `blog/<slug>.ts`, named for the entry's slug. The slug is the end of the post's URL,
 lowercase words joined by hyphens. When a post's words change, change its `updated` in
-`blog/posts.ts` too. A phone link in a paragraph is `{ text: "{cell}", href: "tel:{cell}" }`.
+`blog/posts.ts` too. A phone link in a paragraph is written as on every other page.
 
 ### Newsletter (The River Report)
 
 | File | What it holds | Page |
 |---|---|---|
 | `newsletter/issues.ts` | Every issue, newest first: its address (`slug`, the year and month), title, description and publish date, and its email's subject line and preview line. Also the line above each issue's title, "The River Report, Issue 1", on the page and in the email | `/newsletter`, each issue, `/newsletter/confirmed` and every issue's email |
-| `newsletter/2026-12.ts` | Issue 1's body: the number, the paragraphs, headings, table and sources, the day its copy last changed, and the last breadcrumb. The page and the email are drawn from this one file. `{ insert: "cell" }` is Anthony's number as a call link and `{ insert: "cellSms" }` as a text link; `{ kind: "zip" }` is where the email puts a subscriber's zip section. This issue has been sent, so its words are a record of what went out | `/newsletter/2026-12` and its email |
+| `newsletter/2026-12.ts` | Issue 1's body: the number, the paragraphs, headings, table and sources, the day its copy last changed, and the last breadcrumb. The page and the email are drawn from this one file. Its call and text links are written as on every other page; `{ kind: "zip" }` is where the email puts a subscriber's zip section. This issue has been sent, so its words are a record of what went out | `/newsletter/2026-12` and its email |
 | `newsletter/archive.ts` | Title, description, heading, the intro paragraph, the "Past issues" heading and the breadcrumb name, which each issue's page uses too | `/newsletter` |
 | `newsletter/confirmed.ts` | Title, heading and the paragraph, in its pieces around the latest issue's link and Anthony's number | `/newsletter/confirmed` |
 | `newsletter/unsubscribe.ts` | Title, description, heading, the paragraph and button for a working link, and the paragraph for a link missing its details | `/unsubscribe` |
@@ -156,4 +165,10 @@ What stays out of this folder, and why:
 ## Checking a change
 
 `bun run content:check` reads every file here against its schema and prints each problem with its
-file. The build runs it first, so a file that fails it cannot ship.
+file. The build runs it first, so a file that fails it cannot ship, and a content pull request runs
+it before it can merge.
+
+Beside each schema, it refuses an em or en dash, a link to a page, post or issue the site does not
+have, a description outside its length (above), and words a page has promised not to say:
+"instant" or "address-aware" on `/about`, and "instant" (outside what shows only while the instant
+estimate is live) or "southeast Wisconsin" on `/home-value`.

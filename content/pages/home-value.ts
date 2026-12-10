@@ -15,22 +15,31 @@ export default {
     manual:
       "Tell me the address and I'll email you an honest range within 24 hours, based on what is actually selling nearby. No algorithm guess, no pressure.",
   },
-  coverage:
-    "I cover Cedarburg, Mequon, Thiensville, Grafton, Port Washington, Saukville, and nearby Washington County towns like West Bend, Hartford, Germantown, Jackson, and Slinger. Rather talk it through? Call or text me at {cell}.",
+  coverage: [
+    "I cover Cedarburg, Mequon, Thiensville, Grafton, Port Washington, Saukville, and nearby Washington County towns like West Bend, Hartford, Germantown, Jackson, and Slinger. Rather talk it through? Call or text me at ",
+    { text: "{cell}", href: "tel:{cell}" },
+    ".",
+  ],
   faq: {
     heading: "Questions",
     items: [
       {
         q: "Is the home value really free?",
-        a: "Yes. No cost and no obligation. You get a price range and the nearby sales I based it on.",
+        a: ["Yes. No cost and no obligation. You get a price range and the nearby sales I based it on."],
       },
       {
         q: "How is this different from an online estimate?",
-        a: "Online estimates are an algorithm guessing from public records. I look at what actually sold near you, plus the condition and updates you tell me about, and I send a range with the reasons behind it.",
+        a: [
+          "Online estimates are an algorithm guessing from public records. I look at what actually sold near you, plus the condition and updates you tell me about, and I send a range with the reasons behind it.",
+        ],
       },
       {
         q: "Do I have to list with you?",
-        a: "No. Use the number however you want. If you ever want to talk about selling, call or text me at {cell}.",
+        a: [
+          "No. Use the number however you want. If you ever want to talk about selling, call or text me at ",
+          { text: "{cell}", href: "tel:{cell}" },
+          ".",
+        ],
       },
     ],
   },

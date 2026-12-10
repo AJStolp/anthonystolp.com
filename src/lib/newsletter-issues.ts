@@ -9,10 +9,7 @@ import rawIssues from "@content/newsletter/issues";
 import { load } from "@/content/load";
 import { schema as issueSchema } from "@/content/schema/newsletter-issue";
 import { schema as issuesSchema } from "@/content/schema/newsletter-issues";
-import { TOKENS } from "@/content/tokens";
-import { STREET_SMS_BODY } from "./newsletter";
 import type { Inline, IssueBlock } from "./newsletter-content";
-import { smsHref, telHref } from "./phone";
 
 // Each issue's body, by slug. One line per issue: the bundler needs each file imported by name.
 export const ISSUE_FILES: Record<string, unknown> = { "2026-12": raw2026_12 };
@@ -60,7 +57,7 @@ export function getNewsletterIssue(slug: string): NewsletterIssue {
   return issue;
 }
 
-/** An issue's body with its cell number links filled in, or undefined for a slug with none. */
+/** An issue's body with its call and text links tagged for click tracking, or undefined for a slug with none. */
 export function getNewsletterIssueBody(slug: string): NewsletterIssueBody | undefined {
   const file = bodies.get(slug);
   if (!file) return undefined;
@@ -73,12 +70,11 @@ export function getNewsletterIssueBody(slug: string): NewsletterIssueBody | unde
   };
 }
 
-// Anthony's cell, the same number the {cell} token gives, as a text or a call link with the
-// placement click tracking reads.
-function inline(run: Inline | { insert: "cell" | "cellSms" }): Inline {
-  if (typeof run === "string" || !("insert" in run)) return run;
-  const cell = TOKENS.cell;
-  return run.insert === "cellSms"
-    ? { text: cell, href: smsHref(cell, STREET_SMS_BODY), placement: "newsletter_street_sms" }
-    : { text: cell, href: telHref(cell), placement: "newsletter_street_call" };
+// A call or text link in an issue, with the placement click tracking reads. `load()` has already
+// written its number out.
+function inline(run: Inline): Inline {
+  if (typeof run === "string" || !("href" in run)) return run;
+  if (run.href.startsWith("tel:")) return { ...run, placement: "newsletter_street_call" };
+  if (run.href.startsWith("sms:")) return { ...run, placement: "newsletter_street_sms" };
+  return run;
 }

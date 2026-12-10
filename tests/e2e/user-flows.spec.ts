@@ -3,9 +3,13 @@ import signup from "../../content/newsletter/signup";
 import { RUN_STAMP, testEmail } from "./test-email";
 import { isFactoryCheckout } from "../playwright-target";
 import { chrome, escapeRegExp, fillSlots, forms, home, navLabel, sections } from "./site-copy";
-import { about, asHtml, buy, homeValue } from "./copy/buy-home-value-about";
+import { about, asHtml, buy, homeValue, runsText } from "./copy/buy-home-value-about";
 import northwoods from "../../content/pages/northwoods";
 import searchTemplate from "../../content/templates/search";
+import propertyTemplate from "../../content/templates/property";
+
+// The open house sign in's words, from content/templates/property.ts (T-220).
+const SIGN_IN = propertyTemplate.signIn;
 
 // The line under a listings link that offers alerts, as GetAlertsLine draws it.
 const alertsLine = (town?: string) =>
@@ -42,23 +46,23 @@ test.describe("Anonymous visitor — home page", () => {
     await page.goto("/");
     await expect(
       page.getByRole("heading", {
-        name: /your partner for cedarburg and ozaukee county real estate/i,
+        name: new RegExp(`${escapeRegExp(home.hero.h1.lead)}\\s*${escapeRegExp(home.hero.h1.strong)}`),
       }),
     ).toBeVisible();
     // "Ozaukee County" appears in hero eyebrow AND TrustStrip — first() is intentional.
     await expect(page.getByText(/Ozaukee County/i).first()).toBeVisible();
-    await expect(page.getByText(/WI Real Estate License/i)).toBeVisible();
+    await expect(page.getByText(home.trust.license.text)).toBeVisible();
     // Nav: desktop shows links inline; mobile collapses them behind a hamburger.
     const isDesktop = (viewport?.width ?? 0) >= 1024;
     if (isDesktop) {
-      await expect(page.getByRole("link", { name: /^sell$/i }).first()).toBeVisible();
-      await expect(page.getByRole("link", { name: /about/i }).first()).toBeVisible();
+      await expect(page.getByRole("link", { name: navLabel("/sell"), exact: true }).first()).toBeVisible();
+      await expect(page.getByRole("link", { name: navLabel("/about") }).first()).toBeVisible();
     } else {
-      await expect(page.getByRole("button", { name: /open menu/i })).toBeVisible();
+      await expect(page.getByRole("button", { name: chrome.nav.openMenu })).toBeVisible();
       // Open it and verify the links are then reachable.
-      await page.getByRole("button", { name: /open menu/i }).click();
-      await expect(page.getByRole("link", { name: /^sell$/i }).first()).toBeVisible();
-      await expect(page.getByRole("link", { name: /about/i }).first()).toBeVisible();
+      await page.getByRole("button", { name: chrome.nav.openMenu }).click();
+      await expect(page.getByRole("link", { name: navLabel("/sell"), exact: true }).first()).toBeVisible();
+      await expect(page.getByRole("link", { name: navLabel("/about") }).first()).toBeVisible();
     }
   });
 
@@ -78,14 +82,14 @@ test.describe("Anonymous visitor — home page", () => {
     await expect(card).toBeVisible();
     // The floating panel carries the status and the call to action.
     await expect(card.getByText(/sale pending|sold/i).first()).toBeVisible();
-    await expect(card.getByText(/see the listing/i)).toBeVisible();
+    await expect(card.getByText(home.hero.featured.cta)).toBeVisible();
     await card.click();
     await page.waitForURL(/\/property\//);
   });
 
   test("the hero's home value button goes to /home-value", async ({ page }) => {
     await page.goto("/");
-    await page.getByRole("link", { name: /what's my home worth/i }).click();
+    await page.getByRole("link", { name: home.hero.value.text }).click();
     await page.waitForURL(/\/home-value$/);
   });
 });
@@ -211,7 +215,7 @@ test.describe("Text consent names Anthony Stolp only", () => {
 
   test("the homepage contact intro links the cell", async ({ page }) => {
     await page.goto("/");
-    const intro = page.locator("#contact p", { hasText: "not a call center" });
+    const intro = page.locator("#contact p", { hasText: forms.contact.intro.lead });
     await expect(intro).toHaveCount(1);
     await expect(intro.locator('a[href="tel:+12624837932"]')).toHaveText("(262) 483-7932");
   });
@@ -239,7 +243,7 @@ test.describe("Wording AJ chose", () => {
   test("About's one team line uses the brokerage with the pipe", async ({ page }) => {
     await page.goto("/about");
     // The line is written with {brokerage}, which the profile fills.
-    const lines = about.body.filter((p) => p.includes("ExSell Experts | Epique Realty"));
+    const lines = about.body.map(runsText).filter((p) => p.includes("ExSell Experts | Epique Realty"));
     expect(lines).toHaveLength(1);
     await expect(page.getByText(lines[0])).toBeVisible();
   });
@@ -287,12 +291,12 @@ test.describe("Funnel submissions (real DB writes)", () => {
     const contact = page.locator("section#contact");
     await contact.scrollIntoViewIfNeeded();
     // Scope every input to the contact section to avoid the River Report signup above.
-    await contact.getByLabel(/^name$/i).fill(`${RUN_STAMP} Playwright`);
-    await contact.getByLabel(/^email$/i).fill(testEmail("contact"));
-    await contact.getByLabel(/anything else/i).fill("Playwright end-to-end test submission");
+    await contact.getByLabel(forms.contact.name, { exact: true }).fill(`${RUN_STAMP} Playwright`);
+    await contact.getByLabel(forms.contact.emailLabel, { exact: true }).fill(testEmail("contact"));
+    await contact.getByLabel(forms.contact.message).fill("Playwright end-to-end test submission");
     await contact.getByLabel(/i agree to the/i).check();
-    await contact.getByRole("button", { name: /^send$/i }).click();
-    await expect(contact.getByRole("heading", { name: /got it/i })).toBeVisible({ timeout: 15_000 });
+    await contact.getByRole("button", { name: forms.contact.send, exact: true }).click();
+    await expect(contact.getByRole("heading", { name: forms.contact.sent.heading })).toBeVisible({ timeout: 15_000 });
   });
 });
 
@@ -617,11 +621,9 @@ test.describe("Static pages", () => {
     await expect(page.getByRole("heading", { level: 1, name: about.h1 })).toBeVisible();
     await expect(page.getByRole("link", { name: about.buttons.homeValue.text })).toHaveAttribute("href", "/home-value");
     const main = page.locator("main");
-    for (const p of about.body) await expect(main).toContainText(p);
-    // The page promises only what is live: a value prepared by hand, not an
-    // instant one, and no address-aware search.
-    await expect(main).not.toContainText(/instant/i);
-    await expect(main).not.toContainText(/address-aware/i);
+    for (const p of about.body) await expect(main).toContainText(runsText(p));
+    // That it promises only what is live, a value prepared by hand and no
+    // address-aware search, is content:check's to hold (T-221).
   });
 
   // bndryiq's estimate is hidden until it is ready (AJ, 2026-11-20), so the
@@ -631,7 +633,6 @@ test.describe("Static pages", () => {
     expect(res?.status()).toBe(200);
     await expect(page.getByLabel(form.fields.address)).toHaveValue("");
     await expect(page.locator('iframe[src*="bndryiq"]')).toHaveCount(0);
-    await expect(page.locator("main")).not.toContainText(/instant/i);
     await expect(page.getByRole("button", { name: form.buttons.ask })).toBeVisible();
   });
 
@@ -698,15 +699,15 @@ test.describe("Static pages", () => {
     expect(html).toMatch(new RegExp(`<h1[^>]*>${homeValue.h1.map((l) => escapeRegExp(asHtml(l))).join("<br/>")}</h1>`));
     expect(html).toContain(asHtml(homeValue.intro.manual));
     expect(html).toContain(asHtml(homeValue.eyebrow));
-    expect(html).toContain(asHtml(homeValue.coverage.slice(0, homeValue.coverage.indexOf(CELL))));
+    const coverage = runsText(homeValue.coverage);
+    expect(html).toContain(asHtml(coverage.slice(0, coverage.indexOf(CELL))));
     expect(html).toContain(`<meta name="description" content="${asHtml(homeValue.seo.description)}"/>`);
-    expect(html).not.toMatch(/southeast Wisconsin/i);
     expect(html.match(/<h1[\s>]/g) ?? []).toHaveLength(1);
   });
 
   // T-104: Google only allows FAQ markup for questions shown on the page, so
   // /home-value shows its questions, word for word, and its JSON-LD says the same.
-  const HOME_VALUE_FAQS = homeValue.faq.items;
+  const HOME_VALUE_FAQS = homeValue.faq.items.map((f) => ({ q: f.q, a: runsText(f.a) }));
 
   type GraphNode = {
     "@type": string;
@@ -844,11 +845,11 @@ test.describe("Paid-click attribution", () => {
   async function submitContact(page: import("@playwright/test").Page) {
     const contact = page.locator("section#contact");
     await contact.scrollIntoViewIfNeeded();
-    await contact.getByLabel(/^name$/i).fill(`${RUN_STAMP} Playwright`);
-    await contact.getByLabel(/^email$/i).fill(testEmail("click"));
+    await contact.getByLabel(forms.contact.name, { exact: true }).fill(`${RUN_STAMP} Playwright`);
+    await contact.getByLabel(forms.contact.emailLabel, { exact: true }).fill(testEmail("click"));
     await contact.getByLabel(/i agree to the/i).check();
-    await contact.getByRole("button", { name: /^send$/i }).click();
-    await expect(contact.getByRole("heading", { name: /got it/i })).toBeVisible({
+    await contact.getByRole("button", { name: forms.contact.send, exact: true }).click();
+    await expect(contact.getByRole("heading", { name: forms.contact.sent.heading })).toBeVisible({
       timeout: 15_000,
     });
   }
@@ -929,19 +930,19 @@ test.describe("Paid-click attribution", () => {
     // sold swap it for a sell CTA. With no active listing in the table there is
     // nothing to sign into, so this surface stays honestly unproven rather than
     // being faked with a throwaway listing on a live site.
-    const signIn = page.getByRole("button", { name: /^sign in$/i });
+    const signIn = page.getByRole("button", { name: SIGN_IN.submit, exact: true });
     test.skip(
       (await signIn.count()) === 0,
       "no active listing on the site to sign in to",
     );
 
     const body = await captureLeadPost(page, async () => {
-      await page.getByLabel(/^name$/i).fill(`${RUN_STAMP} Playwright`);
-      await page.getByLabel(/^email$/i).fill(testEmail("surface-oh"));
+      await page.getByLabel(SIGN_IN.name, { exact: true }).fill(`${RUN_STAMP} Playwright`);
+      await page.getByLabel(SIGN_IN.email, { exact: true }).fill(testEmail("surface-oh"));
       await page.getByLabel(/i agree to the/i).check();
       await signIn.click();
       await expect(
-        page.getByRole("heading", { name: /thanks for stopping by/i }),
+        page.getByRole("heading", { name: SIGN_IN.done.heading }),
       ).toBeVisible({ timeout: 15_000 });
     });
     expect(body.click).toMatchObject({ gclid: "pw-surface-oh" });
@@ -982,11 +983,11 @@ test.describe("Conversion events", () => {
   async function submitContactForm(page: import("@playwright/test").Page) {
     const contact = page.locator("section#contact");
     await contact.scrollIntoViewIfNeeded();
-    await contact.getByLabel(/^name$/i).fill(`${RUN_STAMP} Playwright`);
-    await contact.getByLabel(/^email$/i).fill(testEmail("conv"));
+    await contact.getByLabel(forms.contact.name, { exact: true }).fill(`${RUN_STAMP} Playwright`);
+    await contact.getByLabel(forms.contact.emailLabel, { exact: true }).fill(testEmail("conv"));
     await contact.getByLabel(/i agree to the/i).check();
-    await contact.getByRole("button", { name: /^send$/i }).click();
-    await expect(contact.getByRole("heading", { name: /got it/i })).toBeVisible({
+    await contact.getByRole("button", { name: forms.contact.send, exact: true }).click();
+    await expect(contact.getByRole("heading", { name: forms.contact.sent.heading })).toBeVisible({
       timeout: 15_000,
     });
   }

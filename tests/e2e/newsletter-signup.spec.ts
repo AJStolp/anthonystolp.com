@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import confirmed from "../../content/newsletter/confirmed";
 import signup from "../../content/newsletter/signup";
+import { homeValue } from "./copy/buy-home-value-about";
 import { testEmail } from "./test-email";
 
 // T-113: The River Report signup replaces the homepage zip report form. A
@@ -185,9 +186,9 @@ test.describe("Where the signup appears", () => {
     const c = card(page);
     await expect(c).toBeVisible();
     // The home value form renders in the browser, inside a Suspense boundary.
-    const address = page.getByLabel(/home address/i);
+    const address = page.getByLabel(homeValue.form.fields.address);
     await expect(address).toBeVisible();
-    expect(await c.getByLabel(/home address/i).count()).toBe(0);
+    expect(await c.getByLabel(homeValue.form.fields.address).count()).toBe(0);
     const order = await page.evaluate((heading) => {
       const section = [...document.querySelectorAll("section")].find(
         (s) => s.querySelector("h2")?.textContent === heading,

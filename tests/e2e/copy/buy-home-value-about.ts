@@ -6,6 +6,8 @@ import { schema as aboutSchema } from "../../../src/content/schema/about";
 import { schema as buySchema } from "../../../src/content/schema/buy";
 import { schema as homeValueSchema } from "../../../src/content/schema/home-value";
 
+export { runsText } from "../../../src/content/schema/shared";
+
 // The words of /buy, /home-value and /about, read from content/ with their
 // tokens filled, as the pages read them (T-211). They are marketing's, so the
 // specs take the expected words from here and hold the pages' shape: a copy

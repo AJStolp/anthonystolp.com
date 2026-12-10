@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { Text } from "./shared";
+import { SeoDescription, Text } from "./shared";
 
 /** The content files this schema reads. */
 export const files = /^newsletter\/issues\.ts$/;
@@ -17,7 +17,7 @@ export const schema = z.strictObject({
         // The issue's year and month, the last part of its URL: /newsletter/2026-12.
         slug: z.string().regex(/^\d{4}-\d{2}$/),
         title: Text,
-        description: Text,
+        description: SeoDescription,
         datePublished: z.iso.date(),
         // The email's subject line and the preview line an inbox shows after it. Never on the page.
         subject: Text,

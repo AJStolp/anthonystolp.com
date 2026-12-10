@@ -8,7 +8,6 @@ import {
   blogPostPath,
   findBlogPost,
   getBlogPostBody,
-  withPhoneLinks,
 } from "@/lib/blog-posts";
 import { AGENT_ID, SITE_URL } from "@/lib/json-ld";
 import { OG_IMAGES } from "@/lib/og";
@@ -103,7 +102,7 @@ export default async function BlogPostPage({ params }: Props) {
               </h2>
             ) : (
               <p key={i}>
-                <Runs runs={withPhoneLinks(block.paragraph)} linkClassName={link} />
+                <Runs runs={block.paragraph} linkClassName={link} />
               </p>
             ),
           )}

@@ -15,16 +15,15 @@ const IssueLink = z.strictObject({
 });
 
 /**
- * A run of a paragraph: words, bold words, a line break, a link, or Anthony's cell number put in by
- * the site. `{ insert: "cell" }` is his number as a call link and `{ insert: "cellSms" }` as a text
- * link that starts "Hi Anthony, my street is ".
+ * A run of a paragraph: words, bold words, a line break, or a link. A call link is
+ * `{ text: "{cell}", href: "tel:{cell}" }` and a text link `{ text: "{cell}", href: "sms:{cell}" }`,
+ * with `?body=` and the words the text starts with, as on every other page (T-221).
  */
 const Inline = z.union([
   Text,
   z.strictObject({ strong: Text }),
   z.strictObject({ br: z.literal(true) }),
   IssueLink,
-  z.strictObject({ insert: z.enum(["cell", "cellSms"]) }),
 ]);
 
 const Block = z.discriminatedUnion("kind", [

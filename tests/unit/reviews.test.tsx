@@ -1,6 +1,14 @@
 import { describe, expect, mock, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { PropertyRow } from "@/lib/properties";
+import sellRaw from "@content/pages/sell";
+import { load } from "@/content/load";
+import { schema as sellSchema } from "@/content/schema/sell";
+
+const sell = load(sellSchema, sellRaw, "pages/sell.ts");
+/** Text as React writes it into markup. */
+const asHtml = (text: string) =>
+  text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#x27;");
 
 // T-147: the verified RealSatisfied review from the 521 Alta Loma sale gets a
 // /reviews page, and an attributed excerpt on the homepage, /about and the 521
@@ -206,7 +214,10 @@ describe("the excerpt on other pages", () => {
 
     test("under the 521 Alta Loma sale, linking the full review", () => {
       expectExcerpt(body);
-      expect(body.indexOf("<blockquote")).toBeGreaterThan(body.indexOf("accepted offer by Sunday"));
+      // The sale's words are marketing's, in content/pages/sell.ts (T-221).
+      const sale = body.indexOf(asHtml(sell.sale.body));
+      expect(sale).toBeGreaterThanOrEqual(0);
+      expect(body.indexOf("<blockquote")).toBeGreaterThan(sale);
     });
 
     test("the same words the homepage shows, credited to the sale and the date", async () => {

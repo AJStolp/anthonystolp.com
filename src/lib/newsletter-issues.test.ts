@@ -33,13 +33,6 @@ describe("NEWSLETTER_ISSUES", () => {
     expect(dates).toEqual([...dates].sort().reverse());
   });
 
-  test("each description fits a search snippet and has no en or em dash", () => {
-    for (const i of NEWSLETTER_ISSUES) {
-      expect(i.description.length, i.slug).toBeLessThanOrEqual(160);
-      expect(`${i.title} ${i.description} ${i.subject} ${i.preheader}`).not.toMatch(/[–—]/);
-    }
-  });
-
   test("getNewsletterIssue finds an entry by slug and throws for one that is not listed", () => {
     expect(getNewsletterIssue("2026-12").title).toBe(rawIssues.issues.find((i) => i.slug === "2026-12")!.title);
     expect(() => getNewsletterIssue("1999-01")).toThrow("No entry in content/newsletter/issues.ts");
