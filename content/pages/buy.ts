@@ -1,7 +1,7 @@
 import type { BuyPage } from "@/content/schema/buy";
 
 export default {
-  updated: "2026-11-26",
+  updated: "2026-12-09",
   seo: {
     title: "Buy a Home in Cedarburg and Ozaukee County",
     shareTitle: "Buy a Home in Cedarburg and Ozaukee County · Anthony Stolp",
@@ -18,7 +18,7 @@ export default {
     items: [
       {
         title: "New listings sent to you",
-        body: "New listings sent to you from the MLS as they come on, matched to what you told me you want. When the right one shows up, you hear about it fast and we can see it fast.",
+        body: "New listings sent to you from the MLS as they come on, matched to what you told me you want. When the right one shows up, you hear about it fast and we can see it soon.",
       },
       {
         title: "A real read on each block",
