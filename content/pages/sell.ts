@@ -1,12 +1,12 @@
 import type { SellPage } from "@/content/schema/sell";
 
 export default {
-  updated: "2026-12-01",
+  updated: "2026-12-09",
   seo: {
     title: "Sell Your Home in Cedarburg and Ozaukee County",
     shareTitle: "Sell Your Home in Cedarburg and Ozaukee County · Anthony Stolp",
     description:
-      "Selling in Cedarburg, Mequon, Grafton or anywhere in Ozaukee County? Honest pricing from local sales within 24 hours, prep, photos, and negotiation. Call or text {cell}.",
+      "Selling in Cedarburg, Mequon, Germantown or anywhere in Ozaukee or Washington County? Honest pricing from local sales in 24 hours. Call {cell}.",
   },
   eyebrow: "Sellers",
   h1: "Selling a home in Cedarburg, Ozaukee County, or nearby?",
@@ -29,7 +29,7 @@ export default {
       },
       {
         title: "Photography that sells",
-        body: "Photos taken to sell the house, because the photos are the first showing every buyer gets.",
+        body: "Photos taken to sell your house, because the photos are the first showing every buyer gets.",
       },
       {
         title: "Listing and showings",
