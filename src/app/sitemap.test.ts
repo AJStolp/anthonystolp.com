@@ -32,19 +32,34 @@ serveTestData();
 
 const { default: sitemap } = await import("./sitemap");
 
-const CORE: [path: string, file: string][] = [
-  ["/", "./content-date"],
-  ["/buy", "./buy/content-date"],
-  ["/sell", "./sell/content-date"],
-  ["/home-value", "./home-value/content-date"],
-  ["/about", "./about/content-date"],
-  ["/reviews", "./reviews/content-date"],
-  ["/northwoods", "./northwoods/content-date"],
-  ["/privacy", "./privacy/content-date"],
-  ["/terms", "./terms/content-date"],
-  ["/fair-housing", "./fair-housing/content-date"],
-  ["/blog/cedarburg-market-nov-2026", "./blog/cedarburg-market-nov-2026/content-date"],
-  ["/newsletter/2026-12", "./newsletter/2026-12/content-date"],
+// Where each core page's date is kept: the `updated` field of the page's
+// content file, now that every core page's copy is in content/ (T-207).
+const updatedIn = (file: string) => async () => ((await import(file)) as { default: { updated: string } }).default.updated;
+// A blog post's date is its `updated` in the post list (T-209).
+const postUpdatedIn = (file: string, slug: string) => async () =>
+  ((await import(file)) as { default: { posts: { slug: string; updated: string }[] } }).default.posts.find(
+    (p) => p.slug === slug,
+  )!.updated;
+// /reviews' copy and its reviews each carry a date, and the page changes when
+// either does, so its lastmod is the later of the two (T-213).
+const reviewsUpdated = async () => {
+  const [page, locked] = [await updatedIn("@content/pages/reviews")(), await updatedIn("@/content/locked/reviews")()];
+  return page > locked ? page : locked;
+};
+
+const CORE: [path: string, date: () => Promise<string>][] = [
+  ["/", updatedIn("@content/pages/home")],
+  ["/buy", updatedIn("@content/pages/buy")],
+  ["/sell", updatedIn("@content/pages/sell")],
+  ["/home-value", updatedIn("@content/pages/home-value")],
+  ["/about", updatedIn("@content/pages/about")],
+  ["/reviews", reviewsUpdated],
+  ["/northwoods", updatedIn("@content/pages/northwoods")],
+  ["/privacy", updatedIn("@/content/locked/privacy")],
+  ["/terms", updatedIn("@/content/locked/terms")],
+  ["/fair-housing", updatedIn("@/content/locked/fair-housing")],
+  ["/blog/cedarburg-market-nov-2026", postUpdatedIn("@content/blog/posts", "cedarburg-market-nov-2026")],
+  ["/newsletter/2026-12", updatedIn("@content/newsletter/2026-12")],
 ];
 
 const SITE = "https://anthonystolp.com";
@@ -69,9 +84,9 @@ describe("sitemap lastModified", () => {
   test("each core page carries the content date kept beside it, not the build time", async () => {
     const started = Date.now();
     const entries = await sitemap();
-    for (const [path, file] of CORE) {
-      const { CONTENT_DATE } = (await import(file)) as { CONTENT_DATE: string };
-      expect(CONTENT_DATE, `${file} is a calendar date`).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    for (const [path, date] of CORE) {
+      const CONTENT_DATE = await date();
+      expect(CONTENT_DATE, `${path}'s date is a calendar date`).toMatch(/^\d{4}-\d{2}-\d{2}$/);
       const modified = entry(entries, path).lastModified;
       expect(modified, path).toBe(CONTENT_DATE);
       expect(Math.abs(Date.parse(String(modified)) - started), `${path} is not now`).toBeGreaterThan(60_000);
@@ -158,10 +173,10 @@ describe("sitemap blog entries", () => {
   });
 
   test("/blog keeps its own content date when every post is older", async () => {
-    const { CONTENT_DATE } = await import("./blog/content-date");
+    const { default: blogIndex } = await import("@content/pages/blog-index");
     serve([post("old", "2000-01-01")]);
     try {
-      expect(entry(await sitemap(), BLOG_INDEX).lastModified).toBe(CONTENT_DATE);
+      expect(entry(await sitemap(), BLOG_INDEX).lastModified).toBe(blogIndex.updated);
     } finally {
       restore();
     }
@@ -215,10 +230,10 @@ describe("sitemap newsletter entries", () => {
   });
 
   test("/newsletter keeps its own content date when every issue is older", async () => {
-    const { CONTENT_DATE } = await import("./newsletter/content-date");
+    const { updated } = (await import("@content/newsletter/archive")).default;
     serve([issue("2000-01", "2000-01-01")]);
     try {
-      expect(entry(await sitemap(), NEWSLETTER_INDEX).lastModified).toBe(CONTENT_DATE);
+      expect(entry(await sitemap(), NEWSLETTER_INDEX).lastModified).toBe(updated);
     } finally {
       restore();
     }

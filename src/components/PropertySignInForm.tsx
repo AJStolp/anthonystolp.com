@@ -8,6 +8,15 @@ import { captureAttribution, type Attribution } from "@/lib/attribution";
 import { track } from "@/lib/track";
 import { Field } from "@/components/Field";
 import { Honeypot } from "@/components/Honeypot";
+import raw from "@content/templates/property";
+import { load } from "@/content/load";
+import { schema as templateSchema } from "@/content/schema/template-property";
+
+// The form's words are in content/templates/property.ts, the listing
+// template's own copy, since only that template draws it (T-220). What a field
+// says when it is filled in wrong, and the text and terms consent wording,
+// stay below.
+const copy = load(templateSchema, raw, "templates/property.ts").signIn;
 
 const HAS_AGENT = ["no", "yes", "agent"] as const;
 
@@ -68,7 +77,7 @@ export function PropertySignInForm({ propertySlug }: { propertySlug: string }) {
       });
       if (!res.ok) {
         const data = (await res.json().catch(() => ({}))) as { error?: string };
-        throw new Error(data.error ?? "Something went wrong. Try again?");
+        throw new Error(data.error ?? copy.failed);
       }
       const data = (await res.json().catch(() => ({}))) as { accepted?: boolean };
       // See LeadForm: the honeypot answers 200 too, so gate on `accepted`.
@@ -81,9 +90,7 @@ export function PropertySignInForm({ propertySlug }: { propertySlug: string }) {
       setSubmitted(true);
       reset();
     } catch (err) {
-      setSubmitError(
-        err instanceof Error ? err.message : "Something went wrong. Try again?",
-      );
+      setSubmitError(err instanceof Error ? err.message : copy.failed);
     }
   };
 
@@ -95,14 +102,13 @@ export function PropertySignInForm({ propertySlug }: { propertySlug: string }) {
         className="flex min-h-[420px] flex-col items-start justify-center border border-white/15 bg-ink p-10 text-white"
       >
         <p className="text-[11px] font-medium uppercase tracking-[0.38em] text-accent-soft">
-          Signed in
+          {copy.done.eyebrow}
         </p>
         <h3 className="mt-4 font-display text-3xl font-semibold tracking-[-0.02em]">
-          Thanks for stopping by.
+          {copy.done.heading}
         </h3>
         <p className="mt-4 max-w-sm text-[15px] leading-[1.7] text-white/70">
-          I will send the full details your way shortly. Grab a coffee and enjoy
-          the home.
+          {copy.done.body}
         </p>
       </div>
     );
@@ -116,14 +122,13 @@ export function PropertySignInForm({ propertySlug }: { propertySlug: string }) {
     >
       <div>
         <p className="text-[11px] font-medium uppercase tracking-[0.38em] text-white/60">
-          Welcome
+          {copy.eyebrow}
         </p>
         <h3 className="mt-3 font-display text-3xl font-semibold tracking-[-0.02em]">
-          Sign in
+          {copy.heading}
         </h3>
         <p className="mt-3 text-[14px] leading-[1.6] text-white/60">
-          The owners like to know who came through, and I will send you the full
-          details.
+          {copy.intro}
         </p>
       </div>
 
@@ -131,7 +136,7 @@ export function PropertySignInForm({ propertySlug }: { propertySlug: string }) {
 
       <Field
         tone="dark"
-        label="Name"
+        label={copy.name}
         autoComplete="name"
         required
         error={errors.name?.message}
@@ -139,7 +144,7 @@ export function PropertySignInForm({ propertySlug }: { propertySlug: string }) {
       />
       <Field
         tone="dark"
-        label="Email"
+        label={copy.email}
         type="email"
         autoComplete="email"
         inputMode="email"
@@ -149,11 +154,11 @@ export function PropertySignInForm({ propertySlug }: { propertySlug: string }) {
       />
       <Field
         tone="dark"
-        label="Phone"
+        label={copy.phone}
         type="tel"
         autoComplete="tel"
         inputMode="tel"
-        hint="For a quick text with the details"
+        hint={copy.phoneHint}
         error={errors.phone?.message}
         {...register("phone")}
       />
@@ -163,7 +168,7 @@ export function PropertySignInForm({ propertySlug }: { propertySlug: string }) {
           htmlFor={agentId}
           className="block text-[11px] uppercase tracking-[0.32em] text-white/60"
         >
-          Are you working with an agent?
+          {copy.hasAgent}
         </label>
         <div className="relative mt-3">
           <select
@@ -171,15 +176,11 @@ export function PropertySignInForm({ propertySlug }: { propertySlug: string }) {
             {...register("hasAgent")}
             className="w-full appearance-none border-0 border-b border-white/20 bg-transparent py-3 pr-8 text-lg text-white outline-none focus-visible:border-accent-soft focus-visible:ring-2 focus-visible:ring-accent-soft/50"
           >
-            <option value="no" className="bg-ink">
-              No, I am not
-            </option>
-            <option value="yes" className="bg-ink">
-              Yes, I am
-            </option>
-            <option value="agent" className="bg-ink">
-              I am an agent
-            </option>
+            {HAS_AGENT.map((value) => (
+              <option key={value} value={value} className="bg-ink">
+                {copy.hasAgentOptions[value]}
+              </option>
+            ))}
           </select>
           <svg
             aria-hidden
@@ -260,7 +261,7 @@ export function PropertySignInForm({ propertySlug }: { propertySlug: string }) {
           aria-describedby={submitError ? formErrorId : undefined}
           className="group inline-flex items-center justify-center gap-3 border border-white/40 px-7 py-4 text-[11px] uppercase tracking-[0.32em] text-white transition-all hover:border-white hover:bg-white hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:ring-offset-2 focus-visible:ring-offset-ink disabled:opacity-50"
         >
-          {isSubmitting ? "Signing in…" : "Sign in"}
+          {isSubmitting ? copy.sending : copy.submit}
           <span
             aria-hidden
             className="transition-transform group-hover:translate-x-1"

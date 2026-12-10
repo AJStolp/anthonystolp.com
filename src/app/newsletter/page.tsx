@@ -1,23 +1,28 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import raw from "@content/newsletter/archive";
+import { load } from "@/content/load";
+import { schema } from "@/content/schema/newsletter-archive";
 import { NewsletterSignup } from "@/components/NewsletterSignup";
 import { getAgentProfile } from "@/lib/agent-profile";
 import { formatPostDate } from "@/lib/blog-posts";
 import { AGENT_ID, SITE_URL } from "@/lib/json-ld";
-import { NEWSLETTER_NAME } from "@/lib/newsletter";
 import { NEWSLETTER_ISSUES, newsletterIssuePath } from "@/lib/newsletter-issues";
 import { OG_IMAGES } from "@/lib/og";
 import { PublicShell } from "@/components/PublicShell";
 
 // The River Report archive (T-132): every issue, newest first, with the signup
 // card at the top so a reader who likes what they see can get the next one.
+// Its words are in content/newsletter/archive.ts, and the issues' in
+// content/newsletter/issues.ts (T-210).
+const copy = load(schema, raw, "newsletter/archive.ts");
+
 const PATH = "/newsletter";
 const PAGE_URL = `${SITE_URL}${PATH}`;
 // The layout appends " · Anthony Stolp".
-const TITLE = `${NEWSLETTER_NAME} Newsletter Archive`;
-const HEADING = NEWSLETTER_NAME;
-const DESCRIPTION =
-  "Every issue of The River Report, Anthony Stolp's monthly email on Ozaukee and Washington County real estate: local news, sourced numbers, what they mean.";
+const TITLE = copy.seo.title;
+const HEADING = copy.h1;
+const DESCRIPTION = copy.seo.description;
 
 export const metadata: Metadata = {
   title: TITLE,
@@ -56,7 +61,7 @@ const jsonLd = {
       "@id": `${PAGE_URL}#breadcrumb`,
       itemListElement: [
         { "@type": "ListItem", position: 1, name: "Home", item: SITE_URL },
-        { "@type": "ListItem", position: 2, name: "Newsletter", item: PAGE_URL },
+        { "@type": "ListItem", position: 2, name: copy.breadcrumb, item: PAGE_URL },
       ],
     },
   ],
@@ -80,17 +85,14 @@ export default function NewsletterArchivePage() {
           {HEADING}
         </h1>
         <p className="mt-8 text-[15px] leading-[1.75] text-ink-soft md:text-[16px]">
-          Once a month I send what&apos;s actually happening in Ozaukee and
-          Washington County real estate: a little local news, the numbers
-          that matter, and what they mean for your house. Every number has a
-          source. Every past issue is below.
+          {copy.intro}
         </p>
 
         <div className="mt-12">
           <NewsletterSignup variant="card" placement="newsletter_archive" cell={cell} />
         </div>
 
-        <h2 className={h2}>Past issues</h2>
+        <h2 className={h2}>{copy.issuesHeading}</h2>
         <ul className="mt-6 space-y-6">
           {NEWSLETTER_ISSUES.map((i) => (
             <li key={i.slug}>

@@ -1,20 +1,21 @@
 import type { MetadataRoute } from "next";
 import { listAll } from "@/lib/niche-pages";
 import { getPublicPages } from "@/lib/properties";
-import { CONTENT_DATE as HOME_DATE } from "./content-date";
-import { CONTENT_DATE as BUY_DATE } from "./buy/content-date";
-import { CONTENT_DATE as SELL_DATE } from "./sell/content-date";
-import { CONTENT_DATE as HOME_VALUE_DATE } from "./home-value/content-date";
-import { CONTENT_DATE as ABOUT_DATE } from "./about/content-date";
-import { CONTENT_DATE as REVIEWS_DATE } from "./reviews/content-date";
-import { CONTENT_DATE as NORTHWOODS_DATE } from "./northwoods/content-date";
-import { CONTENT_DATE as PRIVACY_DATE } from "./privacy/content-date";
-import { CONTENT_DATE as TERMS_DATE } from "./terms/content-date";
-import { CONTENT_DATE as FAIR_HOUSING_DATE } from "./fair-housing/content-date";
-import { CONTENT_DATE as BLOG_DATE } from "./blog/content-date";
-import { CONTENT_DATE as NEWSLETTER_DATE } from "./newsletter/content-date";
+import home from "@content/pages/home";
+import buy from "@content/pages/buy";
+import sell from "@content/pages/sell";
+import homeValue from "@content/pages/home-value";
+import about from "@content/pages/about";
+import reviews from "@content/pages/reviews";
+import northwoods from "@content/pages/northwoods";
+import privacy from "@/content/locked/privacy";
+import terms from "@/content/locked/terms";
+import fairHousing from "@/content/locked/fair-housing";
+import blogIndex from "@content/pages/blog-index";
+import newsletterArchive from "@content/newsletter/archive";
 import { BLOG_POSTS, blogPostPath } from "@/lib/blog-posts";
 import { NEWSLETTER_ISSUES, newsletterIssuePath } from "@/lib/newsletter-issues";
+import { REVIEWS_UPDATED } from "@/lib/reviews";
 
 const SITE_URL = "https://anthonystolp.com";
 
@@ -30,15 +31,21 @@ function listingModified(updatedAt: string | null | undefined): Date | undefined
 }
 
 // /blog changes when its own copy does or when a post is added to it, so its
-// lastmod is the later of its content date and its newest post's publish date.
-// Calendar dates in YYYY-MM-DD order the same as strings.
+// lastmod is the later of its copy's updated date and its newest post's
+// publish date. Calendar dates in YYYY-MM-DD order the same as strings.
 function blogIndexModified(): string {
-  return laterOf(BLOG_DATE, BLOG_POSTS[0]?.datePublished);
+  return laterOf(blogIndex.updated, BLOG_POSTS[0]?.datePublished);
 }
 
 // /newsletter the same way, from its newest issue.
 function newsletterIndexModified(): string {
-  return laterOf(NEWSLETTER_DATE, NEWSLETTER_ISSUES[0]?.datePublished);
+  return laterOf(newsletterArchive.updated, NEWSLETTER_ISSUES[0]?.datePublished);
+}
+
+// /reviews changes when its own copy does or when a review is added to
+// src/content/locked/reviews.ts, so its lastmod is the later of the two.
+function reviewsModified(): string {
+  return laterOf(reviews.updated, REVIEWS_UPDATED);
 }
 
 function laterOf(own: string, newest: string | undefined): string {
@@ -68,7 +75,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const homeValueEntry: MetadataRoute.Sitemap = [
     {
       url: `${SITE_URL}/home-value`,
-      lastModified: HOME_VALUE_DATE,
+      lastModified: homeValue.updated,
       changeFrequency: "monthly",
       priority: 0.9,
     },
@@ -77,38 +84,38 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   return [
     {
       url: `${SITE_URL}/`,
-      lastModified: HOME_DATE,
+      lastModified: home.updated,
       changeFrequency: "monthly",
       priority: 1,
     },
     {
       url: `${SITE_URL}/buy`,
-      lastModified: BUY_DATE,
+      lastModified: buy.updated,
       changeFrequency: "monthly",
       priority: 0.9,
     },
     {
       url: `${SITE_URL}/sell`,
-      lastModified: SELL_DATE,
+      lastModified: sell.updated,
       changeFrequency: "monthly",
       priority: 0.9,
     },
     ...homeValueEntry,
     {
       url: `${SITE_URL}/about`,
-      lastModified: ABOUT_DATE,
+      lastModified: about.updated,
       changeFrequency: "monthly",
       priority: 0.7,
     },
     {
       url: `${SITE_URL}/reviews`,
-      lastModified: REVIEWS_DATE,
+      lastModified: reviewsModified(),
       changeFrequency: "monthly",
       priority: 0.7,
     },
     {
       url: `${SITE_URL}/northwoods`,
-      lastModified: NORTHWOODS_DATE,
+      lastModified: northwoods.updated,
       changeFrequency: "monthly",
       priority: 0.8,
     },
@@ -140,19 +147,19 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...propertyEntries,
     {
       url: `${SITE_URL}/privacy`,
-      lastModified: PRIVACY_DATE,
+      lastModified: privacy.updated,
       changeFrequency: "yearly",
       priority: 0.3,
     },
     {
       url: `${SITE_URL}/terms`,
-      lastModified: TERMS_DATE,
+      lastModified: terms.updated,
       changeFrequency: "yearly",
       priority: 0.3,
     },
     {
       url: `${SITE_URL}/fair-housing`,
-      lastModified: FAIR_HOUSING_DATE,
+      lastModified: fairHousing.updated,
       changeFrequency: "yearly",
       priority: 0.4,
     },

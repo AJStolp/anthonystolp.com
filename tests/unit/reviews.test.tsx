@@ -1,6 +1,14 @@
 import { describe, expect, mock, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { PropertyRow } from "@/lib/properties";
+import sellRaw from "@content/pages/sell";
+import { load } from "@/content/load";
+import { schema as sellSchema } from "@/content/schema/sell";
+
+const sell = load(sellSchema, sellRaw, "pages/sell.ts");
+/** Text as React writes it into markup. */
+const asHtml = (text: string) =>
+  text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#x27;");
 
 // T-147: the verified RealSatisfied review from the 521 Alta Loma sale gets a
 // /reviews page, and an attributed excerpt on the homepage, /about and the 521
@@ -61,7 +69,8 @@ const { default: SellPage } = await import("@/app/sell/page");
 
 // Copied from https://www.realsatisfied.com/real-estate-agent/anthony-stolp on
 // 2026-12-01 and written out, not imported, so a word changed in
-// src/lib/reviews.ts cannot also change what is expected.
+// src/content/locked/reviews.ts cannot also change what is expected. Reviews
+// are the client's words, never copy, so this file holds them byte for byte.
 const PROFILE = "https://www.realsatisfied.com/real-estate-agent/anthony-stolp";
 const FIRST =
   "Tony was professional, courteous, and extremely knowledgeable throughout the entire process. He was always responsive, returned phone calls in a timely manner, and kept me well informed every step of the way. His communication was excellent, and I always felt that I was in good hands.";
@@ -205,7 +214,10 @@ describe("the excerpt on other pages", () => {
 
     test("under the 521 Alta Loma sale, linking the full review", () => {
       expectExcerpt(body);
-      expect(body.indexOf("<blockquote")).toBeGreaterThan(body.indexOf("accepted offer by Sunday"));
+      // The sale's words are marketing's, in content/pages/sell.ts (T-221).
+      const sale = body.indexOf(asHtml(sell.sale.body));
+      expect(sale).toBeGreaterThanOrEqual(0);
+      expect(body.indexOf("<blockquote")).toBeGreaterThan(sale);
     });
 
     test("the same words the homepage shows, credited to the sale and the date", async () => {

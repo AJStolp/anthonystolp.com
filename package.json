@@ -4,7 +4,8 @@
   "private": true,
   "scripts": {
     "dev": "bun tools/ensure-local-deps.mjs && next dev",
-    "build": "bun tools/ensure-local-deps.mjs && next build",
+    "build": "bun tools/ensure-local-deps.mjs && bun run content:check && next build",
+    "content:check": "bun tools/content-check.ts",
     "start": "next start",
     "type-check": "tsc --noEmit -p tsconfig.type-check.json",
     "test": "bun test ./src ./tests/unit",

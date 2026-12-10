@@ -1,44 +1,78 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync, readdirSync } from "node:fs";
+import { readdirSync } from "node:fs";
 import { join } from "node:path";
-import { BLOG_POSTS, formatPostDate, getBlogPost } from "./blog-posts";
+import raw from "@content/blog/posts";
+import {
+  BLOG_POSTS,
+  blogPostPath,
+  formatPostDate,
+  getBlogPost,
+  getBlogPostBody,
+} from "./blog-posts";
 
 // T-111: the /blog index, footer and sitemap list posts from BLOG_POSTS, so a
-// post page with no entry would be reachable only by its URL. These read the
-// folders on disk, the same ones Next routes, and compare them with the list.
-const BLOG_DIR = join(import.meta.dir, "..", "app", "blog");
+// post with no entry would be reachable only by its URL. Since T-209 a post is
+// its entry in content/blog/posts.ts and its words in content/blog/<slug>.ts,
+// and /blog/[slug] draws any post in the list. These compare the files on disk
+// with the list.
+const CONTENT_BLOG = join(import.meta.dir, "..", "..", "content", "blog");
 
-function postFolders(): string[] {
-  return readdirSync(BLOG_DIR, { withFileTypes: true })
-    .filter((d) => d.isDirectory() && existsSync(join(BLOG_DIR, d.name, "page.tsx")))
-    .map((d) => d.name)
+function postFiles(): string[] {
+  return readdirSync(CONTENT_BLOG)
+    .filter((f) => f.endsWith(".ts") && f !== "posts.ts")
+    .map((f) => f.slice(0, -".ts".length))
     .sort();
 }
 
 describe("BLOG_POSTS", () => {
-  test("every post folder with a page.tsx has an entry", () => {
+  test("is the list in content/blog/posts.ts, in its order", () => {
+    expect(BLOG_POSTS.map((p) => p.slug)).toEqual(raw.posts.map((p) => p.slug));
+  });
+
+  test("every post file has an entry", () => {
     const slugs = new Set(BLOG_POSTS.map((p) => p.slug));
-    const missing = postFolders().filter((f) => !slugs.has(f));
-    expect(missing, "post folders with no entry in src/lib/blog-posts.ts").toEqual([]);
+    const missing = postFiles().filter((f) => !slugs.has(f));
+    expect(missing, "post files with no entry in content/blog/posts.ts").toEqual([]);
   });
 
-  test("every entry has a post folder with a page.tsx", () => {
-    const folders = new Set(postFolders());
-    const orphans = BLOG_POSTS.map((p) => p.slug).filter((s) => !folders.has(s));
-    expect(orphans, "entries with no src/app/blog/<slug>/page.tsx").toEqual([]);
+  test("every entry has a post file", () => {
+    const files = new Set(postFiles());
+    const orphans = BLOG_POSTS.map((p) => p.slug).filter((s) => !files.has(s));
+    expect(orphans, "entries with no content/blog/<slug>.ts").toEqual([]);
   });
 
-  test("is newest first", () => {
+  test("is newest first, and no post is updated before it was published", () => {
     const dates = BLOG_POSTS.map((p) => p.datePublished);
     for (const d of dates) expect(d).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(dates).toEqual([...dates].sort().reverse());
+    for (const p of BLOG_POSTS) expect(p.dateModified >= p.datePublished, p.slug).toBe(true);
   });
 
   test("getBlogPost finds an entry by slug and throws for one that is not listed", () => {
-    expect(getBlogPost("cedarburg-market-nov-2026").title).toBe(
-      "Cedarburg Market Update: November 2026",
-    );
-    expect(() => getBlogPost("no-such-post")).toThrow("No entry in src/lib/blog-posts.ts");
+    const [first] = BLOG_POSTS;
+    expect(getBlogPost(first.slug)).toEqual(first);
+    expect(() => getBlogPost("no-such-post")).toThrow("No entry in content/blog/posts.ts");
+  });
+
+  test("blogPostPath is /blog/<slug>", () => {
+    expect(blogPostPath("cedarburg-market-nov-2026")).toBe("/blog/cedarburg-market-nov-2026");
+  });
+});
+
+describe("getBlogPostBody", () => {
+  test("reads every listed post's own file", async () => {
+    for (const p of BLOG_POSTS) {
+      const body = await getBlogPostBody(p.slug);
+      expect(body.body.length, p.slug).toBeGreaterThan(0);
+    }
+  });
+
+  // The list is the only way in, so a slug cannot reach the list itself or a
+  // file outside content/blog/.
+  test("refuses a slug that is not in the list", async () => {
+    for (const slug of ["posts", "../pages/sell", "no-such-post"]) {
+      await expect(getBlogPostBody(slug)).rejects.toThrow("No entry in content/blog/posts.ts");
+    }
   });
 });
 

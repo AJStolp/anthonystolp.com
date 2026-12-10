@@ -1,6 +1,14 @@
 import { describe, expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import SellPage from "@/app/sell/page";
+import raw from "@content/pages/sell";
+import { load } from "@/content/load";
+import { schema } from "@/content/schema/sell";
+
+// The page's words are marketing's, in content/pages/sell.ts (T-207), so the
+// expected text is read from there: a copy change must not fail this file.
+// What it holds is the page's shape: which links, in what order, where.
+const copy = load(schema, raw, "pages/sell.ts");
 
 // T-148: /sell is the seller landing page. It explains how selling with
 // Anthony works and hands the visitor to the home value form or his phone. It
@@ -44,9 +52,10 @@ describe("/sell, inside main", () => {
 
   test("the first link is the home value form and the second calls or texts Anthony", () => {
     const [first, second] = links();
-    expect(first).toEqual({ href: HOME_VALUE, text: "Get my free home value" });
+    expect(first).toEqual({ href: HOME_VALUE, text: copy.primary.text });
     expect(second.href).toBe(CELL_TEL);
-    expect(second.text).toBe("Call or text (262) 483-7932");
+    expect(second.text).toBe(copy.call);
+    expect(second.text).toContain("(262) 483-7932");
   });
 
   test("the phone link says where it sits, so a tap is attributed to /sell", () => {
@@ -70,6 +79,6 @@ describe("/sell, inside main", () => {
   test("has one h1, about selling", () => {
     const h1s = main.match(/<h1\b[^>]*>[\s\S]*?<\/h1>/g) ?? [];
     expect(h1s).toHaveLength(1);
-    expect(h1s[0]).toMatch(/Selling a home/);
+    expect(h1s[0]?.replace(/<[^>]+>/g, "").replace(/&#x27;|&apos;/g, "'")).toBe(copy.h1);
   });
 });

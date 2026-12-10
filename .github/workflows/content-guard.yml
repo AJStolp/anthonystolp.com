@@ -1,0 +1,61 @@
+name: Content guard
+
+# The check the marketing bot waits for before it merges a copy change into dev (T-208,
+# docs/agents/content-lane.md). dev has no branch protection, so this is the lane's fence: on a
+# PR from marketing-content/T-<id>-<slug> it fails anything but plain copy in content/ and
+# drafts/. The policy and its reasons live in tools/content-guard.mjs, ported from BNDRY IQ's.
+#
+# pull_request_target, not pull_request, so the guard that runs is the base branch's copy: a PR
+# that edits the guard or this file cannot change its own verdict. That trigger is only safe
+# because nothing from the PR head is ever checked out, installed, built or run here. The guard
+# reads the changed files, their modes and each copy file's text from the API as data, and never
+# imports a copy file. Keep it that way: no head ref or head sha in any checkout, no install step,
+# and no PR text in a run line. security-exceptions.json records zizmor's dangerous-triggers
+# finding on this file, and the five guardrails that finding depends on.
+on:
+  pull_request_target:
+    branches: [dev]
+    # edited: a PR retargeted onto dev, or renamed, is checked again.
+    types: [opened, synchronize, reopened, edited]
+    # Only a PR that touches the lane's folders starts a run. A content PR that touches neither
+    # folder gets no check at all, and the bot merges only on a green one.
+    paths:
+      - "content/**"
+      - "drafts/**"
+
+# Read only. contents to check out the base and read the head tree and blobs, pull-requests to
+# list the PR's changed files. No secrets.
+permissions:
+  contents: read
+  pull-requests: read
+
+# A newer push to the same PR replaces the run for the older one.
+concurrency:
+  group: content-guard-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  content-guard:
+    # The check is named content-guard, exactly. headspace's poller and its release bar
+    # (boardlib/content_lane.py and boardlib/autoapprove.py) look for a check of that name on the
+    # PR's head, and so does the bot before it merges. Renaming the job or this name breaks the lane.
+    name: content-guard
+    # A PR from any other branch is not the lane's, and its job is skipped, which costs nothing.
+    if: startsWith(github.event.pull_request.head.ref, 'marketing-content/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # Pinned to a commit SHA, since a tag can be moved to other code. The same pin ci.yml uses.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The base commit, never the head, and only the guard itself.
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+          sparse-checkout: tools/content-guard.mjs
+          sparse-checkout-cone-mode: false
+      # Install free: the runner's own Node runs the guard.
+      - run: node tools/content-guard.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          # The kill switch: Settings > Secrets and variables > Actions > Variables.
+          CONTENT_AUTOMERGE: ${{ vars.CONTENT_AUTOMERGE }}

@@ -49,6 +49,18 @@ jobs:
       - name: Type check
         run: bun run type-check
 
+      # Every file under content/ against its schema (T-207). The build runs it
+      # too; this step names it, so a copy problem reads as one.
+      - name: Content check
+        run: bun run content:check
+
+      # content-guard's own tests (T-208). The guard runs from dev's copy on
+      # pull_request_target, so a change that breaks it would otherwise only
+      # show on the next content PR. These run each PR's copy, and also check
+      # that every file under content/ is still one the guard passes.
+      - name: Content guard tests
+        run: bun test ./tools/test-content-guard*.mjs
+
       - name: Build
         run: bun run build
 

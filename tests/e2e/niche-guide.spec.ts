@@ -1,4 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
+import { fillSlots, forms } from "./site-copy";
+import T from "../../content/templates/search";
 
 // A city page with body copy keeps its city treatment; only a page marked
 // is_guide gets the guide treatment (Article schema, "Common questions", the
@@ -12,7 +14,10 @@ import { test, expect, type Page } from "@playwright/test";
 const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:3000";
 const isLocal = /^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(baseURL);
 
-const DISCLAIMER = /not legal or tax advice/i;
+// The template's words are marketing's, in content/templates/search.ts
+// (T-213), so the expected words are read from there.
+const DISCLAIMER = T.guideDisclaimer;
+const CITY_QUESTIONS = fillSlots(T.faq.heading, { geo: "" }).trim();
 
 async function schemaTypes(page: Page): Promise<string[]> {
   const scripts = await page
@@ -48,12 +53,12 @@ test.describe("Niche pages: city page with body vs guide", () => {
     expect(h2s.slice(0, 5)).toEqual([
       "Fixture city body heading",
       "Fixture city second heading",
-      "Cedarburg market snapshot",
-      "Get new Cedarburg listings first",
-      "Cedarburg questions, answered",
+      fillSlots(T.snapshot.heading, { area: "Cedarburg" }),
+      fillSlots(forms.listingAlert.heading, { town: "Cedarburg" }),
+      fillSlots(T.faq.heading, { geo: "Cedarburg" }),
     ]);
     const buttonBeforeBody = await main
-      .getByRole("link", { name: "See all Cedarburg homes for sale", exact: true })
+      .getByRole("link", { name: fillSlots(T.cta.buy.townLink, { town: "Cedarburg" }), exact: true })
       .evaluate((btn) => {
         const h = [...document.querySelectorAll("main h2")].find(
           (e) => e.textContent?.trim() === "Fixture city body heading",
@@ -64,7 +69,7 @@ test.describe("Niche pages: city page with body vs guide", () => {
       });
     expect(buttonBeforeBody).toBe(true);
 
-    await expect(main.getByRole("heading", { name: "Common questions" })).toHaveCount(0);
+    await expect(main.getByRole("heading", { name: T.faq.guideHeading })).toHaveCount(0);
     await expect(main.getByText(DISCLAIMER)).toHaveCount(0);
 
     const types = await schemaTypes(page);
@@ -86,10 +91,10 @@ test.describe("Niche pages: city page with body vs guide", () => {
     await expect(main.getByText("Fixture guide body paragraph.")).toBeVisible();
 
     await expect(
-      main.getByRole("heading", { level: 2, name: "Common questions" }),
+      main.getByRole("heading", { level: 2, name: T.faq.guideHeading }),
     ).toBeVisible();
     await expect(
-      main.getByRole("heading", { name: /questions, answered/i }),
+      main.getByRole("heading", { name: CITY_QUESTIONS }),
     ).toHaveCount(0);
     await expect(main.getByText("Fixture guide question?")).toBeVisible();
     await expect(main.getByText(DISCLAIMER)).toBeVisible();

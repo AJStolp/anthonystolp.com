@@ -1,15 +1,19 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
-import RiverReportDecember2026Page from "@/app/newsletter/2026-12/page";
+import rawSignup from "@content/newsletter/signup";
+import NewsletterIssuePage from "@/app/newsletter/[slug]/page";
+import { load } from "@/content/load";
+import { schema as signupSchema } from "@/content/schema/newsletter-signup";
 import { getAgentProfile } from "@/lib/agent-profile";
 import { unsubscribeToken } from "@/lib/email-compliance";
 import { renderIssueEmail } from "@/lib/newsletter-email";
-import { NEWSLETTER_ISSUES, getNewsletterIssue } from "@/lib/newsletter-issues";
+import { NEWSLETTER_ISSUES, getNewsletterIssue, getNewsletterIssueBody } from "@/lib/newsletter-issues";
 import type { ZipSection } from "@/lib/newsletter-zip-sections";
 
 // T-115: the Issue 1 email carries the same words as its archive page, with
 // full links, email link tags and its own unsubscribe. The words themselves
-// are pinned by newsletter-2026-12.test.tsx.
+// are marketing's, in content/newsletter/ (T-210), so every expected word here
+// is read from there or from the page: a copy change must not fail this file.
 
 const env = { ...process.env };
 beforeAll(() => {
@@ -41,8 +45,11 @@ function body(html: string): string {
   return html.slice(start, end);
 }
 // The page's article, up to the signup card.
+const pageHtml = renderToStaticMarkup(
+  await NewsletterIssuePage({ params: Promise.resolve({ slug: "2026-12" }) }),
+);
 function pageBody(): string {
-  const html = renderToStaticMarkup(<RiverReportDecember2026Page />);
+  const html = pageHtml;
   const start = html.indexOf("<article");
   const end = html.indexOf('<div class="mt-16">', start);
   expect(start).toBeGreaterThan(-1);
@@ -98,13 +105,15 @@ describe("the Issue 1 email", () => {
 
   test("has no signup card, no dropped paragraph and no long dashes", () => {
     const { html, text } = render();
+    const signup = load(signupSchema, rawSignup, "newsletter/signup.ts");
     for (const copy of [html, text, pageBody()]) {
       expect(copy).not.toContain("<form");
-      expect(copy).not.toContain("Send me The River Report");
+      expect(copy).not.toContain(signup.card.button);
       expect(copy).not.toContain("Already getting");
       expect(copy).not.toMatch(/[–—]/);
     }
-    expect(words(html)).toContain("ExSell Experts | Epique Realty");
+    const about = body2026.blocks.find((b) => b.kind === "about");
+    expect(about && words(html)).toContain(about!.text);
   });
 
   test("styles are inline: no classes, style blocks or scripts", () => {
@@ -137,13 +146,24 @@ describe("the Issue 1 email", () => {
   });
 });
 
+// The words either side of the zip section's place in the issue: the end of
+// the paragraph before it and the heading after it.
+const body2026 = getNewsletterIssueBody("2026-12")!;
+const zipAt = body2026.blocks.findIndex((b) => b.kind === "zip");
+const before = body2026.blocks[zipAt - 1];
+const after = body2026.blocks.slice(zipAt).find((b) => b.kind === "h2");
+const lastWords = before?.kind === "p" && typeof before.content.at(-1) === "string" ? (before.content.at(-1) as string).slice(-20) : "";
+
 describe("the zip section", () => {
   test("goes in after the introduction under the zip's name, with its Redfin link", () => {
+    expect(lastWords).not.toBe("");
+    expect(after?.kind).toBe("h2");
     const { html, text } = render(SECTION);
     const all = words(body(html));
     const at = all.indexOf("Your zip: Mequon / Thiensville (53092) The median was $612,000.");
-    expect(at).toBeGreaterThan(all.indexOf("No sales pitch."));
-    expect(at).toBeLessThan(all.indexOf("Around the two counties"));
+    expect(at).toBeGreaterThan(all.indexOf(lastWords));
+    expect(all.indexOf(lastWords)).toBeGreaterThan(-1);
+    expect(at).toBeLessThan(all.indexOf(after?.kind === "h2" ? after.text : "(no heading)"));
     expect(hrefs(html)).toContain("https://www.redfin.com/news/data-center/");
     expect(text).toContain("Your zip: Mequon / Thiensville (53092)\n\nThe median was $612,000.");
   });

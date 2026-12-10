@@ -2,6 +2,12 @@ import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { userEvent, within } from "storybook/test";
 import { SOLD_LISTING, VISITOR, fillAndSubmit, waitForText } from "@/storybook/fixtures";
 import { SaveHomeForm } from "./SaveHomeForm";
+import raw from "@content/templates/property";
+import { load } from "@/content/load";
+import { schema } from "@/content/schema/template-property";
+
+// The form's words, from content/templates/property.ts (T-220).
+const copy = load(schema, raw, "templates/property.ts").saveHome;
 
 /**
  * A button on every property page that opens a small inline email form,
@@ -40,23 +46,23 @@ export const Similar: Story = {
 /** The button pressed: the form opens below it with focus in First name. */
 export const Open: Story = {
   play: async ({ canvasElement }) => {
-    await userEvent.click(within(canvasElement).getByRole("button", { name: "Save this home" }));
+    await userEvent.click(within(canvasElement).getByRole("button", { name: copy.save.button }));
   },
 };
 
 /** Saved: the button and form give way to the confirmation line. */
 export const Saved: Story = {
   play: async ({ canvasElement }) => {
-    await userEvent.click(within(canvasElement).getByRole("button", { name: "Save this home" }));
+    await userEvent.click(within(canvasElement).getByRole("button", { name: copy.save.button }));
     await fillAndSubmit(canvasElement, {
       fields: {
-        "First name": VISITOR.firstName,
-        "Last name": VISITOR.lastName,
-        Email: VISITOR.email,
+        [copy.firstName]: VISITOR.firstName,
+        [copy.lastName]: VISITOR.lastName,
+        [copy.email]: VISITOR.email,
       },
       consent: /Terms/,
-      submit: "Save",
+      submit: copy.save.submit,
     });
-    await waitForText(canvasElement, /^Saved\. I'll email you this home's details/);
+    await waitForText(canvasElement, copy.save.done);
   },
 };

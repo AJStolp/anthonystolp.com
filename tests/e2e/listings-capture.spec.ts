@@ -1,5 +1,13 @@
 import { test, expect, type Page } from "@playwright/test";
 import { testEmail } from "./test-email";
+import { fillSlots, forms } from "./site-copy";
+import propertyTemplate from "../../content/templates/property";
+
+// The listing template's words are marketing's, in content/templates/property.ts
+// (T-213), so the expected words are read from there, with Anthony's cell in them.
+const TOUR = propertyTemplate.tour;
+const SAVE = propertyTemplate.saveHome;
+const cell = (text: string) => fillSlots(text, { cell: "(262) 483-7932" });
 
 // T-078, from the 2026-11-24 handoff: a listing alert on each buy town page,
 // Save this home (or Get homes like this one) and Anthony's call or text line
@@ -43,11 +51,12 @@ async function watch(page: Page) {
 test.describe("Listing alert on a town page", () => {
   test("is in the server HTML twice, on buy town pages only", async ({ request }) => {
     const town = await (await request.get("/search/cedarburg-homes-for-sale")).text();
-    expect(town.match(/Get new Cedarburg listings first/g)?.length).toBe(2);
+    const heading = fillSlots(forms.listingAlert.heading, { town: "Cedarburg" });
+    expect(town.split(heading).length - 1).toBe(2);
     expect(town).not.toContain('role="dialog"');
 
     const sell = await (await request.get("/search/cedarburg-home-value")).text();
-    expect(sell).not.toContain("listings first");
+    expect(sell).not.toContain(heading);
   });
 
   test("signs up with the town, price and beds, and says so on the page", async ({ page }) => {
@@ -55,19 +64,19 @@ test.describe("Listing alert on a town page", () => {
     await page.goto("/search/cedarburg-homes-for-sale");
 
     const card = page
-      .getByRole("region", { name: "Get new Cedarburg listings first" })
+      .getByRole("region", { name: fillSlots(forms.listingAlert.heading, { town: "Cedarburg" }) })
       .first();
     await card.scrollIntoViewIfNeeded();
-    await card.getByLabel("First name").fill("Jamie");
-    await card.getByLabel("Last name").fill("Rivera");
-    await card.getByLabel("Email", { exact: true }).fill(testEmail("cedarburg-alert"));
-    await card.getByLabel("Price range (optional)").selectOption("300k-500k");
-    await card.getByLabel("Beds (optional)").selectOption("3");
+    await card.getByLabel(forms.listingAlert.firstName).fill("Jamie");
+    await card.getByLabel(forms.listingAlert.lastName).fill("Rivera");
+    await card.getByLabel(forms.listingAlert.email, { exact: true }).fill(testEmail("cedarburg-alert"));
+    await card.getByLabel(forms.listingAlert.price).selectOption("300k-500k");
+    await card.getByLabel(forms.listingAlert.beds).selectOption("3");
     await card.getByLabel(/I agree to the/).check();
-    await card.getByRole("button", { name: "Get Cedarburg listings" }).click();
+    await card.getByRole("button", { name: fillSlots(forms.listingAlert.submit, { town: "Cedarburg" }) }).click();
 
-    await expect(card.getByRole("status")).toContainText(
-      "You're set. I'll set up your Cedarburg alert myself",
+    await expect(card.getByRole("status")).toHaveText(
+      fillSlots(forms.listingAlert.done, { town: "Cedarburg" }),
     );
     expect(leads).toHaveLength(1);
     expect(leads[0]).toMatchObject({
@@ -96,11 +105,11 @@ test.describe("Listing alert on a town page", () => {
   test("needs the terms box before it sends anything", async ({ page }) => {
     const { leads } = await watch(page);
     await page.goto("/search/mequon-homes-for-sale");
-    const card = page.getByRole("region", { name: "Get new Mequon listings first" }).first();
-    await card.getByLabel("First name").fill("Jamie");
-    await card.getByLabel("Last name").fill("Rivera");
-    await card.getByLabel("Email", { exact: true }).fill(testEmail("mequon-no-terms"));
-    await card.getByRole("button", { name: "Get Mequon listings" }).click();
+    const card = page.getByRole("region", { name: fillSlots(forms.listingAlert.heading, { town: "Mequon" }) }).first();
+    await card.getByLabel(forms.listingAlert.firstName).fill("Jamie");
+    await card.getByLabel(forms.listingAlert.lastName).fill("Rivera");
+    await card.getByLabel(forms.listingAlert.email, { exact: true }).fill(testEmail("mequon-no-terms"));
+    await card.getByRole("button", { name: fillSlots(forms.listingAlert.submit, { town: "Mequon" }) }).click();
     await expect(card.getByRole("alert")).toContainText("You must agree to continue");
     expect(leads).toHaveLength(0);
   });
@@ -108,13 +117,13 @@ test.describe("Listing alert on a town page", () => {
   test("needs a first and last name, because the lead is filed under them", async ({ page }) => {
     const { leads } = await watch(page);
     await page.goto("/search/grafton-homes-for-sale");
-    const card = page.getByRole("region", { name: "Get new Grafton listings first" }).first();
-    await card.getByLabel("Email", { exact: true }).fill(testEmail("grafton-no-name"));
+    const card = page.getByRole("region", { name: fillSlots(forms.listingAlert.heading, { town: "Grafton" }) }).first();
+    await card.getByLabel(forms.listingAlert.email, { exact: true }).fill(testEmail("grafton-no-name"));
     await card.getByLabel(/I agree to the/).check();
-    await card.getByRole("button", { name: "Get Grafton listings" }).click();
+    await card.getByRole("button", { name: fillSlots(forms.listingAlert.submit, { town: "Grafton" }) }).click();
     await expect(card.getByText("First name is required")).toBeVisible();
     await expect(card.getByText("Last name is required")).toBeVisible();
-    await expect(card.getByLabel("First name")).toHaveAttribute("aria-invalid", "true");
+    await expect(card.getByLabel(forms.listingAlert.firstName)).toHaveAttribute("aria-invalid", "true");
     expect(leads).toHaveLength(0);
   });
 });
@@ -125,13 +134,13 @@ test.describe("A listing on the market", () => {
   test("offers a tour by call or text, on Anthony's cell", async ({ page }) => {
     const { events } = await watch(page);
     await page.goto(PATH);
-    await expect(page.getByText("Want a tour? Call or text me at (262) 483-7932")).toBeVisible();
-    const call = page.getByRole("link", { name: "Call Anthony at (262) 483-7932" }).first();
-    const text = page.getByRole("link", { name: "Text Anthony at (262) 483-7932" }).first();
+    await expect(page.getByText(cell(TOUR.open))).toBeVisible();
+    const call = page.getByRole("link", { name: cell(TOUR.callLabel) }).first();
+    const text = page.getByRole("link", { name: cell(TOUR.textLabel) }).first();
     await expect(call).toHaveAttribute("href", "tel:+12624837932");
     await expect(text).toHaveAttribute(
       "href",
-      `sms:+12624837932?&body=${encodeURIComponent("Hi Anthony, I'd like to tour 100 Fixture Lane.")}`,
+      `sms:+12624837932?&body=${encodeURIComponent(fillSlots(TOUR.openMessage, { address: "100 Fixture Lane" }))}`,
     );
     await page.locator('a[data-placement="property_tour"][href^="tel:"]').click();
     await expect
@@ -143,16 +152,16 @@ test.describe("A listing on the market", () => {
     const { leads, events } = await watch(page);
     await page.goto(PATH);
     await expect(page.getByRole("dialog")).toHaveCount(0);
-    await page.getByRole("button", { name: "Save this home" }).click();
-    await expect(page.getByText("I'll email you this home's details, plus similar homes nearby.")).toBeVisible();
-    await expect(page.getByLabel("First name").last()).toBeFocused();
-    await page.getByLabel("First name").last().fill("Pat");
-    await page.getByLabel("Last name").last().fill("Lee");
-    await page.locator("main").getByLabel("Email", { exact: true }).last().fill(testEmail("save-home"));
+    await page.getByRole("button", { name: SAVE.save.button }).click();
+    await expect(page.getByText(SAVE.save.intro)).toBeVisible();
+    await expect(page.getByLabel(SAVE.firstName).last()).toBeFocused();
+    await page.getByLabel(SAVE.firstName).last().fill("Pat");
+    await page.getByLabel(SAVE.lastName).last().fill("Lee");
+    await page.locator("main").getByLabel(SAVE.email, { exact: true }).last().fill(testEmail("save-home"));
     await page.getByLabel(/I agree to the/).last().check();
-    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await page.getByRole("button", { name: SAVE.save.submit, exact: true }).click();
 
-    await expect(page.getByText(/^Saved\. I'll email you this home's details soon/)).toBeVisible();
+    await expect(page.getByText(cell(SAVE.save.done))).toBeVisible();
     expect(leads).toHaveLength(1);
     expect(leads[0]).toMatchObject({
       source: "save-home",
@@ -178,26 +187,26 @@ test.describe("A sold listing", () => {
     const html = await res.text();
     expect(html).not.toContain('role="dialog"');
     expect(html).not.toMatch(/<meta name="robots" content="[^"]*noindex/);
-    expect(html).toContain("Thinking about selling? Call or text me at (262) 483-7932");
-    expect(html).toContain("Get homes like this one");
+    expect(html).toContain(cell(TOUR.sold));
+    expect(html).toContain(SAVE.similar.button);
   });
 
   test("asks about selling, and sends homes like this one", async ({ page }) => {
     const { leads, events } = await watch(page);
     await page.goto(PATH);
     await expect(
-      page.getByText("Thinking about selling? Call or text me at (262) 483-7932"),
+      page.getByText(cell(TOUR.sold)),
     ).toBeVisible();
-    await expect(page.getByRole("button", { name: "Save this home" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: SAVE.save.button })).toHaveCount(0);
 
-    await page.getByRole("button", { name: "Get homes like this one" }).click();
-    await page.getByLabel("First name").last().fill("Sam");
-    await page.getByLabel("Last name").last().fill("Ortiz");
-    await page.locator("main").getByLabel("Email", { exact: true }).last().fill(testEmail("similar-homes"));
+    await page.getByRole("button", { name: SAVE.similar.button }).click();
+    await page.getByLabel(SAVE.firstName).last().fill("Sam");
+    await page.getByLabel(SAVE.lastName).last().fill("Ortiz");
+    await page.locator("main").getByLabel(SAVE.email, { exact: true }).last().fill(testEmail("similar-homes"));
     await page.getByLabel(/I agree to the/).last().check();
-    await page.getByRole("button", { name: "Send them to me" }).click();
+    await page.getByRole("button", { name: SAVE.similar.submit }).click();
 
-    await expect(page.getByText(/^You're set\. I'll send homes like this one/)).toBeVisible();
+    await expect(page.getByText(cell(SAVE.similar.done))).toBeVisible();
     expect(leads[0]).toMatchObject({
       source: "similar-homes",
       firstName: "Sam",

@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import type { Result } from "axe-core";
+import { chrome, navLabel } from "./site-copy";
 
 // The accessibility lane: axe-core against the rendered pages, tagged to
 // WCAG 2.2 AA, which is what headspace's `gates.yml` says this lane must
@@ -206,19 +207,19 @@ test.describe("The mobile menu works from a keyboard", () => {
   test("the menu button names its state and the panel it controls", async ({ page }) => {
     const button = page.locator('header button[aria-controls="mobile-nav"]');
     const panel = page.locator("#mobile-nav");
-    await expect(button).toHaveAccessibleName("Open menu");
+    await expect(button).toHaveAccessibleName(chrome.nav.openMenu);
     await expect(button).toHaveAttribute("aria-expanded", "false");
     await expect(panel).toHaveCount(1);
     await expect(panel).toBeHidden();
 
     await button.click();
-    await expect(button).toHaveAccessibleName("Close menu");
+    await expect(button).toHaveAccessibleName(chrome.nav.closeMenu);
     await expect(button).toHaveAttribute("aria-expanded", "true");
     await expect(panel).toBeVisible();
   });
 
   test("opening the menu puts focus on its first link", async ({ page }) => {
-    await page.getByRole("button", { name: "Open menu" }).focus();
+    await page.getByRole("button", { name: chrome.nav.openMenu }).focus();
     await page.keyboard.press("Enter");
     await expect(page.locator("#mobile-nav a").first()).toBeFocused();
   });
@@ -232,13 +233,13 @@ test.describe("The mobile menu works from a keyboard", () => {
     await page.keyboard.press("Escape");
     await expect(page.locator("#mobile-nav")).toBeHidden();
     await expect(button).toBeFocused();
-    await expect(button).toHaveAccessibleName("Open menu");
+    await expect(button).toHaveAccessibleName(chrome.nav.openMenu);
   });
 
   test("picking a link closes the menu and focus goes back to the button", async ({ page }) => {
     const button = page.locator('header button[aria-controls="mobile-nav"]');
     await button.click();
-    await page.locator("#mobile-nav").getByRole("link", { name: "Contact" }).click();
+    await page.locator("#mobile-nav").getByRole("link", { name: navLabel("/#contact") }).click();
     await expect(page.locator("#mobile-nav")).toBeHidden();
     await expect(button).toBeFocused();
     await expect(page.locator("#main")).not.toHaveAttribute("inert");
@@ -248,7 +249,7 @@ test.describe("The mobile menu works from a keyboard", () => {
   test("while the menu is open the page behind is inert and does not scroll", async ({ page }) => {
     const main = page.locator("#main");
     const footer = page.locator("footer").first();
-    await page.getByRole("button", { name: "Open menu" }).click();
+    await page.getByRole("button", { name: chrome.nav.openMenu }).click();
     await expect(main).toHaveAttribute("inert", "");
     await expect(footer).toHaveAttribute("inert", "");
 
@@ -276,7 +277,7 @@ test.describe("The mobile menu works from a keyboard", () => {
   });
 
   test("widening the window to lg closes the menu and frees the page", async ({ page }) => {
-    await page.getByRole("button", { name: "Open menu" }).click();
+    await page.getByRole("button", { name: chrome.nav.openMenu }).click();
     await expect(page.locator("#main")).toHaveAttribute("inert", "");
     await page.setViewportSize({ width: 1280, height: 900 });
     await expect(page.locator("#main")).not.toHaveAttribute("inert");
@@ -310,7 +311,7 @@ test.describe("The desktop header hides on scroll down, unless it should not", (
     const header = page.locator("header").first();
     await expect(header).not.toBeInViewport();
 
-    await header.getByRole("link", { name: "Buy", exact: true }).focus();
+    await header.getByRole("link", { name: navLabel("/buy"), exact: true }).focus();
     await expect(header).toBeInViewport({ ratio: 1 });
     await page.evaluate(() => window.scrollTo(0, 2400));
     await page.waitForTimeout(600);

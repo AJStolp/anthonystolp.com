@@ -1,4 +1,5 @@
 import { test, expect, type APIRequestContext } from "@playwright/test";
+import { home, seo } from "./site-copy";
 
 // What a crawler sees: the raw server HTML, before any client JS runs. Every
 // check here reads the response body of a plain GET, so a tag that only
@@ -49,33 +50,26 @@ test.describe("Homepage targets Cedarburg and Ozaukee County", () => {
   test("title is the Cedarburg and Ozaukee County title", async ({ request }) => {
     const doc = await html(request, "/");
     const titles = [...doc.matchAll(/<title>([^<]*)<\/title>/g)].map((m) => decode(m[1]));
-    expect(titles).toEqual(["Cedarburg and Ozaukee County Realtor · Anthony Stolp"]);
+    expect(titles).toEqual([`${seo.tagline} · ${seo.siteName}`]);
   });
 
-  test("meta description is the new copy and under 160 characters", async ({ request }) => {
+  // That it stays under 160 characters is content:check's to hold (T-221).
+  test("meta description is the site's description, once", async ({ request }) => {
     const doc = await html(request, "/");
-    const [description, ...extra] = meta(doc, "name", "description");
-    expect(extra).toEqual([]);
-    expect(description).toBe(
-      "Buying or selling in Cedarburg, Mequon, Grafton, or anywhere in Ozaukee County? Straight answers, real local comps, and a free home value from Anthony Stolp.",
-    );
-    expect(description.length).toBeLessThan(160);
+    expect(meta(doc, "name", "description")).toEqual([seo.description]);
   });
 
   test("social title, description and image alt name Cedarburg and Ozaukee County", async ({ request }) => {
     const doc = await html(request, "/");
-    const socialTitle = "Anthony Stolp · Cedarburg and Ozaukee County Realtor";
-    const socialDescription =
-      "Straight answers, real local comps, and a free home value for Cedarburg, Mequon, Grafton, Port Washington, and the rest of Ozaukee County.";
+    const socialTitle = `${seo.siteName} · ${seo.tagline}`;
+    const socialDescription = seo.socialDescription;
     expect(meta(doc, "property", "og:title")).toEqual([socialTitle]);
     expect(meta(doc, "name", "twitter:title")).toEqual([socialTitle]);
     expect(meta(doc, "property", "og:description")).toEqual([socialDescription]);
     expect(meta(doc, "name", "twitter:description")).toEqual([socialDescription]);
     // OG_IMAGES still spread, so a share still carries the generated card.
     expect(meta(doc, "property", "og:image")[0]).toMatch(/\/opengraph-image/);
-    expect(meta(doc, "property", "og:image:alt")).toEqual([
-      "Anthony Stolp · Cedarburg and Ozaukee County Realtor · Find where you belong.",
-    ]);
+    expect(meta(doc, "property", "og:image:alt")).toEqual([seo.shareImage.alt]);
   });
 
   test("there is exactly one h1", async ({ request }) => {
@@ -87,7 +81,7 @@ test.describe("Homepage targets Cedarburg and Ozaukee County", () => {
     const doc = await html(request, "/");
     const inner = /<h1[^>]*>([\s\S]*?)<\/h1>/.exec(doc)?.[1] ?? "";
     const text = decode(inner.replace(/<[^>]+>/g, "")).replace(/\s+/g, " ").trim();
-    expect(text).toBe("Your partner for Cedarburg and Ozaukee County real estate.");
+    expect(text).toBe(`${home.hero.h1.lead} ${home.hero.h1.strong}`);
   });
 
   test("homepage JSON-LD parses and the agent lists the nine towns ahead of the counties", async ({ request }) => {

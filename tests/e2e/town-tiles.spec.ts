@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { test, expect, type Locator, type Page } from "@playwright/test";
+import { escapeRegExp, fillSlots, sections } from "./site-copy";
 
 // T-094: "[Town] homes for sale now" on the ten /search/*-homes-for-sale
 // pages. The page's own town is one big tile, its neighbors smaller tiles
@@ -126,7 +127,7 @@ test.describe("Town tiles, in the server HTML", () => {
     }) => {
       const html = await (await request.get(`/search/${town}-homes-for-sale`)).text();
       // Counted in the whole response, so a copy in the RSC payload counts too.
-      expect(count(html, `${NAME[town]} homes for sale now`)).toBe(1);
+      expect(count(html, fillSlots(sections.townTiles.townHeading, { town: NAME[town] }))).toBe(1);
       expect(count(html, "utm_term=town_tiles")).toBe(neighbors.length + 1);
       expect(html).not.toMatch(COUNT_COPY);
       // The hero button keeps its own placement, and the alert card its id.
@@ -141,7 +142,9 @@ test.describe("Town tiles, in the server HTML", () => {
       expect(res.status()).toBe(200);
       const html = await res.text();
       expect(count(html, "utm_term=town_tiles")).toBe(0);
-      expect(html).not.toContain("homes for sale now");
+      for (const name of Object.values(NAME)) {
+        expect(html).not.toContain(fillSlots(sections.townTiles.townHeading, { town: name }));
+      }
       expect(html).not.toContain("town-tiles-heading");
     });
   }
@@ -156,7 +159,7 @@ test.describe("Town tiles, with JavaScript off", () => {
       const section = tiles(page);
       await expect(page.locator("h1")).toHaveCount(1);
       await expect(section.getByRole("heading", { level: 2 })).toHaveText(
-        `${NAME[town]} homes for sale now`,
+        fillSlots(sections.townTiles.townHeading, { town: NAME[town] }),
       );
       // Above the first content section: no other h2 on the page comes first.
       await expect(page.locator("main h2").first()).toHaveAttribute("id", "town-tiles-heading");
@@ -170,7 +173,9 @@ test.describe("Town tiles, with JavaScript off", () => {
       for (let i = 0; i < order.length; i++) {
         const link = links.nth(i);
         expectSearch(await link.getAttribute("href"), order[i]);
-        await expect(link).toHaveText(new RegExp(`^${NAME[order[i]]}\\s*See homes$`));
+        await expect(link).toHaveText(
+          new RegExp(`^${NAME[order[i]]}\\s*${escapeRegExp(sections.townTiles.seeHomes)}$`),
+        );
         await expect(link.locator("img")).toHaveCount(0);
       }
 

@@ -1,40 +1,53 @@
-// Every post under /blog, newest first. The /blog index, the footer, the
-// sitemap and each post's own page read their title, description and dates
-// from here, so a post's details live in one place. A post's dateModified is
-// the content date kept beside its page (the T-092 pattern), which owns it.
-// src/lib/blog-posts.test.ts fails when a post folder has no entry here.
+// Every post under /blog, newest first, read from content/blog/posts.ts
+// (T-209). The /blog index, the footer, the sitemap and each post's own page
+// read a post's title, description and dates from there, and a post's words
+// from content/blog/<slug>.ts. What stays here is code: how a post's URL is
+// built, how a date is written out, and finding a post by its slug.
 
-import { CONTENT_DATE as CEDARBURG_NOV_2026_MODIFIED } from "@/app/blog/cedarburg-market-nov-2026/content-date";
+import raw from "@content/blog/posts";
+import { load } from "@/content/load";
+import { schema as postSchema } from "@/content/schema/blog-post";
+import { schema as listSchema } from "@/content/schema/blog-posts";
 
 export type BlogPost = {
-  // The folder under src/app/blog/, and the last part of the URL.
+  // The post's file under content/blog/, and the last part of the URL.
   slug: string;
   title: string;
   description: string;
   datePublished: string;
+  // The day the post's words last changed: its `updated` in the list.
   dateModified: string;
   // The link text in the footer's "Market updates" list.
   footerLabel: string;
 };
 
-export const BLOG_POSTS: BlogPost[] = [
-  {
-    slug: "cedarburg-market-nov-2026",
-    title: "Cedarburg Market Update: November 2026",
-    description:
-      "Cedarburg still favors sellers, but buyers have more listings than a year ago. Anthony Stolp breaks down October and November 2026 market numbers.",
-    datePublished: "2026-11-26",
-    dateModified: CEDARBURG_NOV_2026_MODIFIED,
-    footerLabel: "Cedarburg market, November 2026",
-  },
-];
+export const BLOG_POSTS: BlogPost[] = load(listSchema, raw, "blog/posts.ts").posts.map((p) => ({
+  slug: p.slug,
+  title: p.title,
+  description: p.description,
+  datePublished: p.published,
+  dateModified: p.updated,
+  footerLabel: p.footerLabel,
+}));
 
 export const blogPostPath = (slug: string) => `/blog/${slug}`;
 
+export function findBlogPost(slug: string): BlogPost | undefined {
+  return BLOG_POSTS.find((p) => p.slug === slug);
+}
+
 export function getBlogPost(slug: string): BlogPost {
-  const post = BLOG_POSTS.find((p) => p.slug === slug);
-  if (!post) throw new Error(`No entry in src/lib/blog-posts.ts for /blog/${slug}`);
+  const post = findBlogPost(slug);
+  if (!post) throw new Error(`No entry in content/blog/posts.ts for /blog/${slug}`);
   return post;
+}
+
+// A post's own words, from content/blog/<slug>.ts. Only a slug in the list is
+// read, so a URL can never name some other file.
+export async function getBlogPostBody(slug: string) {
+  getBlogPost(slug);
+  const mod = (await import(`@content/blog/${slug}`)) as { default: unknown };
+  return load(postSchema, mod.default, `blog/${slug}.ts`);
 }
 
 // "2026-11-26" → "November 26, 2026". Read as UTC so a reader's time zone

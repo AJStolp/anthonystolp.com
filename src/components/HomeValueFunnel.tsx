@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Fragment,
   useCallback,
   useEffect,
   useId,
@@ -19,6 +20,7 @@ import { track } from "@/lib/track";
 import { Field, FIELD_TONES } from "@/components/Field";
 import { Honeypot } from "@/components/Honeypot";
 import { BNDRYIQ_LIVE } from "@/lib/home-value";
+import type { HomeValueForm } from "@/content/schema/home-value";
 
 // ── Bndryiq embed contract ─────────────────────────────────────────────────
 
@@ -84,7 +86,9 @@ const addressSchema = contactSchema.extend({
 // ── Component ──────────────────────────────────────────────────────────────
 
 // `cell` is Anthony's cell, shown in the bndryiq frame as the number to call.
-export function HomeValueFunnel({ cell }: { cell: string }) {
+// `copy` is the form's words, from content/pages/home-value.ts (T-211); the
+// page passes them in, so the content file is read on the server only.
+export function HomeValueFunnel({ cell, copy }: { cell: string; copy: HomeValueForm }) {
   const sectionRef = useRef<HTMLDivElement | null>(null);
   const attributionRef = useRef<Attribution | null>(null);
   const searchParams = useSearchParams();
@@ -262,12 +266,13 @@ export function HomeValueFunnel({ cell }: { cell: string }) {
                       height={iframeHeight}
                       style={{ border: "none", display: "block" }}
                       loading="lazy"
-                      title="Free instant home value estimate"
+                      title={copy.frameTitle}
                     />
                   )}
                 </div>
-                <PoweredBy />
+                <PoweredBy copy={copy} />
                 <PersonalAnalysisBlock
+                  copy={copy}
                   address={address}
                   estimate={estimate}
                   onSubmit={handleSubmit}
@@ -275,6 +280,7 @@ export function HomeValueFunnel({ cell }: { cell: string }) {
               </>
             ) : (
               <ContactFormInline
+                copy={copy}
                 address={null}
                 askAddress={presetAddress?.address ?? ""}
                 estimate={null}
@@ -283,7 +289,7 @@ export function HomeValueFunnel({ cell }: { cell: string }) {
             )}
           </>
         ) : (
-          <DoneStep address={address} estimate={estimate} />
+          <DoneStep copy={copy} address={address} estimate={estimate} />
         )}
     </div>
   );
@@ -291,53 +297,44 @@ export function HomeValueFunnel({ cell }: { cell: string }) {
 
 // ── Personal analysis ask (gated step) ─────────────────────────────────────
 
-function PoweredBy() {
+function PoweredBy({ copy }: { copy: HomeValueForm }) {
   return (
     <p className="hv-fade mt-3 text-right text-[10px] uppercase tracking-[0.28em] text-ink-soft/70">
-      estimate by bndryiq
+      {copy.poweredBy}
     </p>
   );
 }
 
 function PersonalAnalysisBlock({
+  copy,
   address,
   estimate,
   onSubmit,
 }: {
+  copy: HomeValueForm;
   address: BndryiqAddress | null;
   estimate: BndryiqEstimate | null;
   onSubmit: (v: ContactValues) => Promise<void>;
 }) {
-  const hasAddress = !!address;
+  const a = copy.analysis;
 
   return (
     <div className="hv-fade mt-20 border-t border-ink/10 pt-16">
       <p className="text-[11px] font-medium uppercase tracking-[0.38em] text-accent">
-        Next
+        {a.eyebrow}
       </p>
       <h2 className="mt-4 font-display text-[clamp(2rem,4vw,3rem)] font-semibold leading-[1.05] tracking-[-0.02em] text-ink">
-        {hasAddress ? (
-          <>
-            Talk to Anthony
-            <br />
-            about {address.address.split(",")[0]}.
-          </>
-        ) : (
-          <>
-            Talk to Anthony
-            <br />
-            about your home.
-          </>
-        )}
+        {a.heading}
+        <br />
+        {a.lead} {address ? address.address.split(",")[0] : a.yourHome}
+        {a.tail}
       </h2>
       <p className="mt-6 max-w-md text-[15px] leading-[1.7] text-ink-soft/80">
-        The instant estimate above is a good range. A personal analysis is
-        better. I look at your specific finishes, recent upgrades, and the
-        condition of comps that the algorithm cannot see, then email you a
-        tighter number plus a strategy if you are considering selling.
+        {a.body}
       </p>
 
       <ContactFormInline
+        copy={copy}
         address={address}
         estimate={estimate}
         onSubmit={onSubmit}
@@ -349,17 +346,20 @@ function PersonalAnalysisBlock({
 // `askAddress` is set (to the prefill, often "") when the form must ask for
 // the address itself, because bndryiq is hidden.
 function ContactFormInline({
+  copy,
   address,
   askAddress,
   estimate,
   onSubmit,
 }: {
+  copy: HomeValueForm;
   address: BndryiqAddress | null;
   askAddress?: string;
   estimate: BndryiqEstimate | null;
   onSubmit: (v: ContactValues) => Promise<void>;
 }) {
   const asking = askAddress !== undefined;
+  const f = copy.fields;
   const {
     register,
     handleSubmit,
@@ -418,7 +418,7 @@ function ContactFormInline({
       {address && (
         <div className="border border-ink/10 bg-cream-deep/40 px-4 py-3 text-[12px] text-ink-soft">
           <span className="uppercase tracking-[0.24em] text-ink-soft/70">
-            About
+            {copy.about}
           </span>{" "}
           <span className="font-medium text-ink">{address.address}</span>
         </div>
@@ -427,17 +427,17 @@ function ContactFormInline({
       {asking && (
         <Field
           tone="light"
-          label="Home address"
+          label={f.address}
           autoComplete="street-address"
           required
-          placeholder="Street, city"
+          placeholder={f.addressPlaceholder}
           error={errors.homeAddress?.message}
           {...register("homeAddress")}
         />
       )}
       <Field
         tone="light"
-        label="Name"
+        label={f.name}
         autoComplete="name"
         required
         error={errors.name?.message}
@@ -445,7 +445,7 @@ function ContactFormInline({
       />
       <Field
         tone="light"
-        label="Email"
+        label={f.email}
         type="email"
         autoComplete="email"
         inputMode="email"
@@ -455,11 +455,11 @@ function ContactFormInline({
       />
       <Field
         tone="light"
-        label="Phone (optional)"
+        label={f.phone}
         type="tel"
         autoComplete="tel"
         inputMode="tel"
-        hint="Only if you'd like a text follow-up"
+        hint={f.phoneHint}
         error={errors.phone?.message}
         {...register("phone")}
       />
@@ -469,7 +469,7 @@ function ContactFormInline({
           htmlFor={timeframeId}
           className="block text-[11px] uppercase tracking-[0.32em] text-ink-soft/70"
         >
-          Thinking about selling
+          {f.timeframe}
         </label>
         <select
           id={timeframeId}
@@ -480,7 +480,7 @@ function ContactFormInline({
           className="mt-3 w-full appearance-none border-0 border-b border-ink/20 bg-transparent py-3 text-lg text-ink outline-none focus-visible:border-ink"
         >
           <option value="" disabled className="bg-white">
-            Pick one
+            {f.timeframePrompt}
           </option>
           {TIMEFRAMES.map((t) => (
             <option key={t.value} value={t.value} className="bg-white">
@@ -500,13 +500,13 @@ function ContactFormInline({
           htmlFor={messageId}
           className="block text-[11px] uppercase tracking-[0.32em] text-ink-soft/70"
         >
-          Recent upgrades or notes (optional)
+          {f.notes}
         </label>
         <textarea
           id={messageId}
           {...register("message")}
           rows={3}
-          placeholder="New roof, kitchen reno, anything that affects value."
+          placeholder={f.notesPlaceholder}
           className={`mt-3 w-full resize-none border-0 border-b border-ink/20 bg-transparent py-3 text-lg text-ink outline-none ${FIELD_TONES.light.placeholder} focus-visible:border-ink`}
         />
       </div>
@@ -575,7 +575,7 @@ function ContactFormInline({
             {...register("riverReport")}
             className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-ink"
           />
-          <span>Also send me The River Report, Anthony&apos;s monthly market email.</span>
+          <span>{f.riverReport}</span>
         </label>
       </div>
 
@@ -586,10 +586,10 @@ function ContactFormInline({
           className="group inline-flex items-center gap-3 self-start border border-ink/40 px-7 py-4 text-[11px] uppercase tracking-[0.32em] text-ink transition-all hover:border-ink hover:bg-ink hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/60 focus-visible:ring-offset-2 focus-visible:ring-offset-white disabled:opacity-50"
         >
           {isSubmitting
-            ? "Sending..."
+            ? copy.buttons.sending
             : asking
-              ? "Ask for my home value"
-              : "Talk to Anthony"}
+              ? copy.buttons.ask
+              : copy.buttons.talk}
           <span
             aria-hidden
             className="transition-transform group-hover:translate-x-1"
@@ -610,46 +610,49 @@ function ContactFormInline({
 // ── Done state ─────────────────────────────────────────────────────────────
 
 function DoneStep({
+  copy,
   address,
   estimate,
 }: {
+  copy: HomeValueForm;
   address: BndryiqAddress | null;
   estimate: BndryiqEstimate | null;
 }) {
+  const d = copy.done;
   return (
     <div role="status" aria-live="polite">
       <p className="hv-fade text-[11px] font-medium uppercase tracking-[0.38em] text-accent">
-        Sent
+        {d.eyebrow}
       </p>
       <h2 className="hv-fade mt-6 font-display text-[clamp(2.5rem,5.5vw,4.5rem)] font-semibold leading-[1.02] tracking-[-0.025em] text-ink">
-        Got it.
-        <br />
-        Check your inbox.
+        {d.heading.map((line, i) => (
+          <Fragment key={i}>
+            {i > 0 ? <br /> : null}
+            {line}
+          </Fragment>
+        ))}
       </h2>
       <p className="hv-fade mt-8 max-w-md text-[15px] leading-[1.7] text-ink-soft/80">
-        {estimate
-          ? "I'll personally email you a tighter, more strategic analysis"
-          : "I'll personally email you an honest range"}
+        {estimate ? d.withEstimate : d.withoutEstimate}
         {address ? (
           <>
-            {" "}for{" "}
+            {" "}{d.forAddress}{" "}
             <strong className="font-semibold text-ink">{address.address}</strong>
           </>
         ) : null}{" "}
-        within 24 hours. If you have a moment, reply to that email with any
-        upgrades or context I should know about.
+        {d.tail}
       </p>
 
       {estimate && (
         <div className="hv-fade mt-10 border border-ink/10 bg-cream-deep/40 p-6">
           <p className="text-[10px] uppercase tracking-[0.32em] text-ink-soft/70">
-            Instant range
+            {d.range}
           </p>
           <p className="mt-2 font-display text-2xl font-semibold text-ink">
-            {formatPrice(estimate.low)} to {formatPrice(estimate.high)}
+            {formatPrice(estimate.low)} {d.rangeJoin} {formatPrice(estimate.high)}
           </p>
           <p className="mt-2 text-[11px] uppercase tracking-[0.24em] text-ink-soft/70">
-            {estimate.compsUsed} comparable sales · by bndryiq
+            {estimate.compsUsed} {d.comps}
           </p>
         </div>
       )}
