@@ -3,6 +3,7 @@ import archive from "../../content/newsletter/archive";
 import rawIssue from "../../content/newsletter/2026-12";
 import issueList from "../../content/newsletter/issues";
 import signup from "../../content/newsletter/signup";
+import { fillHref } from "../../src/content/load";
 import type { NewsletterIssueContent } from "../../src/content/schema/newsletter-issue";
 
 // T-132: Issue 1 of The River Report at /newsletter/2026-12, and the archive at
@@ -40,7 +41,9 @@ const BLOCK_TEXT = issueFile.blocks.flatMap((b) =>
 const TABLE = issueFile.blocks.find((b) => b.kind === "table")!;
 const TABLE_CELLS = TABLE.kind === "table" ? [...TABLE.columns.slice(1), ...TABLE.rows.flat()] : [];
 const HEADINGS = issueFile.blocks.flatMap((b) => (b.kind === "h2" ? [b.text] : []));
-// Every link the file puts in the issue, as the page writes it.
+// Every link the file puts in the issue, as the page writes it. The file's call and text links
+// are `tel:{cell}` and `sms:{cell}?body=...`, which load() fills, so each href goes through the
+// same fillHref the page's copy does.
 const LINKS = issueFile.blocks.flatMap((b) =>
   b.kind === "p"
     ? b.content.flatMap((c) =>
@@ -48,12 +51,12 @@ const LINKS = issueFile.blocks.flatMap((b) =>
           ? [
               c.utm
                 ? `${c.href}?utm_source=river-report&utm_medium=web&utm_campaign=${c.utm.campaign}&utm_content=${c.utm.content}`
-                : c.href,
+                : fillHref(c.href),
             ]
           : [],
       )
     : b.kind === "sources"
-      ? b.items.map((s) => s.href)
+      ? b.items.map((s) => fillHref(s.href))
       : [],
 );
 const INTERNAL_LINKS = [...new Set(LINKS.filter((h) => h.startsWith("/")).map((h) => h.split("?")[0]))];
