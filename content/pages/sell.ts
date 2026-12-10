@@ -1,7 +1,7 @@
 import type { SellPage } from "@/content/schema/sell";
 
 export default {
-  updated: "2026-12-01",
+  updated: "2026-12-09",
   seo: {
     title: "Sell Your Home in Cedarburg and Ozaukee County",
     shareTitle: "Sell Your Home in Cedarburg and Ozaukee County · Anthony Stolp",
@@ -29,7 +29,7 @@ export default {
       },
       {
         title: "Photography that sells",
-        body: "Photos taken to sell the house, because the photos are the first showing every buyer gets.",
+        body: "Photos taken to sell your house, because the photos are the first showing every buyer gets.",
       },
       {
         title: "Listing and showings",
