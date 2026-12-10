@@ -17,6 +17,13 @@
     {
       "tool": "opengrep",
       "rule": "typescript.react.security.audit.react-dangerouslysetinnerhtml",
+      "path": "src/app/blog/[slug]/page.tsx",
+      "ticket": "T-234",
+      "reason": "Deliberate: the call writes a JSON-LD script tag. Its data comes from content/blog/ files checked into this repo, not from visitors or admin-edited rows, and JSON.stringify plus escaping < as \\u003c means the content cannot close the script tag early."
+    },
+    {
+      "tool": "opengrep",
+      "rule": "typescript.react.security.audit.react-dangerouslysetinnerhtml",
       "path": "src/app/newsletter/[slug]/page.tsx",
       "ticket": "T-235",
       "reason": "Deliberate: the call writes a JSON-LD script tag. Its data comes from committed content files (content/newsletter/issues.ts, the issue's content/newsletter/<slug>.ts and archive.ts) and SITE_URL, never from a visitor or the database, and JSON.stringify plus escaping < as \\u003c means the content cannot close the script tag early."
