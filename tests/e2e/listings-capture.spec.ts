@@ -6,6 +6,7 @@ import propertyTemplate from "../../content/templates/property";
 // The listing template's words are marketing's, in content/templates/property.ts
 // (T-213), so the expected words are read from there, with Anthony's cell in them.
 const TOUR = propertyTemplate.tour;
+const SAVE = propertyTemplate.saveHome;
 const cell = (text: string) => fillSlots(text, { cell: "(262) 483-7932" });
 
 // T-078, from the 2026-11-24 handoff: a listing alert on each buy town page,
@@ -151,16 +152,16 @@ test.describe("A listing on the market", () => {
     const { leads, events } = await watch(page);
     await page.goto(PATH);
     await expect(page.getByRole("dialog")).toHaveCount(0);
-    await page.getByRole("button", { name: "Save this home" }).click();
-    await expect(page.getByText("I'll email you this home's details, plus similar homes nearby.")).toBeVisible();
-    await expect(page.getByLabel("First name").last()).toBeFocused();
-    await page.getByLabel("First name").last().fill("Pat");
-    await page.getByLabel("Last name").last().fill("Lee");
-    await page.locator("main").getByLabel("Email", { exact: true }).last().fill(testEmail("save-home"));
+    await page.getByRole("button", { name: SAVE.save.button }).click();
+    await expect(page.getByText(SAVE.save.intro)).toBeVisible();
+    await expect(page.getByLabel(SAVE.firstName).last()).toBeFocused();
+    await page.getByLabel(SAVE.firstName).last().fill("Pat");
+    await page.getByLabel(SAVE.lastName).last().fill("Lee");
+    await page.locator("main").getByLabel(SAVE.email, { exact: true }).last().fill(testEmail("save-home"));
     await page.getByLabel(/I agree to the/).last().check();
-    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await page.getByRole("button", { name: SAVE.save.submit, exact: true }).click();
 
-    await expect(page.getByText(/^Saved\. I'll email you this home's details soon/)).toBeVisible();
+    await expect(page.getByText(cell(SAVE.save.done))).toBeVisible();
     expect(leads).toHaveLength(1);
     expect(leads[0]).toMatchObject({
       source: "save-home",
@@ -187,7 +188,7 @@ test.describe("A sold listing", () => {
     expect(html).not.toContain('role="dialog"');
     expect(html).not.toMatch(/<meta name="robots" content="[^"]*noindex/);
     expect(html).toContain(cell(TOUR.sold));
-    expect(html).toContain("Get homes like this one");
+    expect(html).toContain(SAVE.similar.button);
   });
 
   test("asks about selling, and sends homes like this one", async ({ page }) => {
@@ -196,16 +197,16 @@ test.describe("A sold listing", () => {
     await expect(
       page.getByText(cell(TOUR.sold)),
     ).toBeVisible();
-    await expect(page.getByRole("button", { name: "Save this home" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: SAVE.save.button })).toHaveCount(0);
 
-    await page.getByRole("button", { name: "Get homes like this one" }).click();
-    await page.getByLabel("First name").last().fill("Sam");
-    await page.getByLabel("Last name").last().fill("Ortiz");
-    await page.locator("main").getByLabel("Email", { exact: true }).last().fill(testEmail("similar-homes"));
+    await page.getByRole("button", { name: SAVE.similar.button }).click();
+    await page.getByLabel(SAVE.firstName).last().fill("Sam");
+    await page.getByLabel(SAVE.lastName).last().fill("Ortiz");
+    await page.locator("main").getByLabel(SAVE.email, { exact: true }).last().fill(testEmail("similar-homes"));
     await page.getByLabel(/I agree to the/).last().check();
-    await page.getByRole("button", { name: "Send them to me" }).click();
+    await page.getByRole("button", { name: SAVE.similar.submit }).click();
 
-    await expect(page.getByText(/^You're set\. I'll send homes like this one/)).toBeVisible();
+    await expect(page.getByText(cell(SAVE.similar.done))).toBeVisible();
     expect(leads[0]).toMatchObject({
       source: "similar-homes",
       firstName: "Sam",

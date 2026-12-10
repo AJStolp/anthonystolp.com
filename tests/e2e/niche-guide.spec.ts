@@ -58,7 +58,7 @@ test.describe("Niche pages: city page with body vs guide", () => {
       fillSlots(T.faq.heading, { geo: "Cedarburg" }),
     ]);
     const buttonBeforeBody = await main
-      .getByRole("link", { name: "See all Cedarburg homes for sale", exact: true })
+      .getByRole("link", { name: fillSlots(T.cta.buy.townLink, { town: "Cedarburg" }), exact: true })
       .evaluate((btn) => {
         const h = [...document.querySelectorAll("main h2")].find(
           (e) => e.textContent?.trim() === "Fixture city body heading",

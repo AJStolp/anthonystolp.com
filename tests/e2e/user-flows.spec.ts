@@ -300,10 +300,10 @@ test.describe("Niche landing pages", () => {
   test("a home value city page's address box carries the address and UTM to /home-value", async ({ page }) => {
     await page.goto("/search/cedarburg-home-value");
     await expect(page.getByRole("heading", { name: /what is my cedarburg home worth/i })).toBeVisible();
-    const address = page.getByLabel("Your home address");
-    await expect(address).toHaveAttribute("placeholder", "Your Cedarburg address");
+    const address = page.getByLabel(searchTemplate.cta.sell.label);
+    await expect(address).toHaveAttribute("placeholder", fillSlots(searchTemplate.cta.sell.townPlaceholder, { town: "Cedarburg" }));
     await address.fill("123 Main St Cedarburg");
-    await page.getByRole("button", { name: /ask for my home value/i }).click();
+    await page.getByRole("button", { name: searchTemplate.cta.sell.submit }).click();
     await page.waitForURL(/\/home-value\?/);
     const url = new URL(page.url());
     expect(url.searchParams.get("address")).toBe("123 Main St Cedarburg");
@@ -342,7 +342,7 @@ const LISTING_LINKS: {
     ] as const
   ).map(([key, town, place]) => ({
     path: `/search/${key}-homes-for-sale`,
-    text: `See all ${town} homes for sale`,
+    text: fillSlots(searchTemplate.cta.buy.townLink, { town }),
     pathname: `/properties/${place},%20WI/`,
     listingType: "Residential" as const,
     key,
@@ -592,7 +592,7 @@ test.describe("Listings links record the click and never gate it", () => {
   test("a tracking error does not stop the link", async ({ page }) => {
     const watch = await watchClicks(page, { gtagThrows: true });
     await gotoHydrated(page, "/search/grafton-homes-for-sale");
-    const link = page.getByRole("link", { name: "See all Grafton homes for sale", exact: true });
+    const link = page.getByRole("link", { name: fillSlots(searchTemplate.cta.buy.townLink, { town: "Grafton" }), exact: true });
     const outbound = page.waitForRequest((r) => r.url().startsWith("https://exsellexperts.com/"), {
       timeout: 10_000,
     });
