@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Fragment, Suspense } from "react";
+import { Fragment } from "react";
 import raw from "@content/pages/home-value";
 import { Runs } from "@/content/runs";
 import { load } from "@/content/load";
@@ -108,9 +108,9 @@ const jsonLd = {
   ],
 };
 
-// The heading and intro are rendered here, on the server, so they are in the
-// HTML Google fetches. Only the form waits on the browser: it reads an address
-// typed elsewhere through useSearchParams, which needs a Suspense boundary.
+// The heading, the intro and the form are rendered here, on the server, so
+// they are in the HTML Google fetches. An address typed on a town page fills
+// the form once the browser has it (T-250).
 export default function HomeValuePage() {
   const cell = CELL;
   return (
@@ -140,9 +140,7 @@ export default function HomeValuePage() {
           <p className="mt-4 max-w-md text-[15px] leading-[1.7] text-ink-soft/80">
             <Runs runs={copy.coverage} linkClassName={CALL_LINK} placement="home_value" />
           </p>
-          <Suspense fallback={<div className="min-h-[60vh]" aria-hidden />}>
-            <HomeValueFunnel cell={cell} copy={copy.form} />
-          </Suspense>
+          <HomeValueFunnel cell={cell} copy={copy.form} />
         </div>
       </section>
       <section

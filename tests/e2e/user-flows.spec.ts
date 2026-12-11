@@ -301,18 +301,28 @@ test.describe("Funnel submissions (real DB writes)", () => {
 });
 
 test.describe("Niche landing pages", () => {
-  test("a home value city page's address box carries the address and UTM to /home-value", async ({ page }) => {
+  // GA4 and the Ahrefs script record every page URL, so the typed address
+  // goes to /home-value through sessionStorage and never through the URL
+  // (T-250). Every URL the browser loads on the way is checked, not just the
+  // last one, so a redirect that dropped it later would still fail here.
+  test("a home value city page's address box carries the address to /home-value, out of the URL", async ({ page }) => {
+    const loaded: string[] = [];
+    page.on("framenavigated", (f) => { if (f === page.mainFrame()) loaded.push(f.url()); });
     await page.goto("/search/cedarburg-home-value");
     await expect(page.getByRole("heading", { name: /what is my cedarburg home worth/i })).toBeVisible();
     const address = page.getByLabel(searchTemplate.cta.sell.label);
     await expect(address).toHaveAttribute("placeholder", fillSlots(searchTemplate.cta.sell.townPlaceholder, { town: "Cedarburg" }));
     await address.fill("123 Main St Cedarburg");
     await page.getByRole("button", { name: searchTemplate.cta.sell.submit }).click();
-    await page.waitForURL(/\/home-value\?/);
+    await page.waitForURL(/\/home-value(\?|$)/);
+    await expect(page.getByLabel(form.fields.address)).toHaveValue("123 Main St Cedarburg");
     const url = new URL(page.url());
-    expect(url.searchParams.get("address")).toBe("123 Main St Cedarburg");
     expect(url.searchParams.get("utm_source")).toBe("niche");
     expect(url.searchParams.get("utm_campaign")).toBe("cedarburg-home-value");
+    for (const u of loaded) {
+      const q = new URL(u).searchParams;
+      expect({ url: u, keys: ["address", "lat", "lng"].filter((k) => q.has(k)) }).toEqual({ url: u, keys: [] });
+    }
   });
 
   test("unknown niche slug → 404", async ({ page }) => {
@@ -636,9 +646,12 @@ test.describe("Static pages", () => {
     await expect(page.getByRole("button", { name: form.buttons.ask })).toBeVisible();
   });
 
-  test("/home-value starts the form with an address typed elsewhere", async ({ page }) => {
-    await page.goto("/home-value?address=123%20Main%20St%20Cedarburg&utm_campaign=test");
+  // An old link, or the town page's box with JavaScript off, still brings
+  // ?address=. The form starts with it, and the address bar loses it (T-250).
+  test("/home-value starts the form with an address typed elsewhere, and cuts it from the URL", async ({ page }) => {
+    await page.goto("/home-value?address=123%20Main%20St%20Cedarburg&lat=43.29&lng=-87.98&utm_campaign=test");
     await expect(page.getByLabel(form.fields.address)).toHaveValue("123 Main St Cedarburg");
+    await expect.poll(() => new URL(page.url()).search).toBe("?utm_campaign=test");
   });
 
   test("/home-value refuses a send without an address", async ({ page }) => {

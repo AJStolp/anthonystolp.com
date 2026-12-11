@@ -5,15 +5,14 @@ import {
   useCallback,
   useEffect,
   useId,
-  useMemo,
   useRef,
   useState,
 } from "react";
-import { useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import gsap from "gsap";
+import { takeHandedAddress } from "@/lib/address-handoff";
 import { captureAttribution, type Attribution } from "@/lib/attribution";
 import { getOrCreateVisitorId } from "@/lib/visitor";
 import { track } from "@/lib/track";
@@ -91,33 +90,32 @@ const addressSchema = contactSchema.extend({
 export function HomeValueFunnel({ cell, copy }: { cell: string; copy: HomeValueForm }) {
   const sectionRef = useRef<HTMLDivElement | null>(null);
   const attributionRef = useRef<Attribution | null>(null);
-  const searchParams = useSearchParams();
-
-  // An address typed elsewhere (a city page's address box) arrives as
-  // ?address=, with lat and lng only when something geocoded it. Either way
-  // it is kept and forwarded to bndryiq, so the seller never types it twice.
-  const presetAddress = useMemo<BndryiqAddress | null>(() => {
-    const addr = searchParams?.get("address")?.trim();
-    if (!addr) return null;
-    const lat = parseFloat(searchParams?.get("lat") ?? "");
-    const lng = parseFloat(searchParams?.get("lng") ?? "");
-    return Number.isNaN(lat) || Number.isNaN(lng)
-      ? { address: addr }
-      : { address: addr, lat, lng };
-  }, [searchParams]);
+  // An address typed elsewhere (a town page's address box) is handed over
+  // through sessionStorage, or arrives as ?address= from an old link, with lat
+  // and lng only when something geocoded it. It is read once, on the first
+  // effect, which also cuts it from the address bar (T-250), and kept so the
+  // seller never types it twice. The ref holds it through React's second
+  // effect run in development, which would otherwise find it already taken.
+  const presetRef = useRef<BndryiqAddress | null | undefined>(undefined);
+  const [presetAddress, setPresetAddress] = useState<BndryiqAddress | null>(null);
 
   const [iframeSrc, setIframeSrc] = useState<string>("");
   // Initial height fits just the address input + powered-by row. Bndryiq is
   // expected to push a taller value via the `bndryiq:height` postMessage
   // when the estimate result renders (see message handler below).
   const [iframeHeight, setIframeHeight] = useState<number>(340);
-  const [address, setAddress] = useState<BndryiqAddress | null>(presetAddress);
+  const [address, setAddress] = useState<BndryiqAddress | null>(null);
   const [estimate, setEstimate] = useState<BndryiqEstimate | null>(null);
   const [submitted, setSubmitted] = useState(false);
   const [honeypot, setHoneypot] = useState("");
 
-  // Mint visitor id + build the iframe URL on first mount.
+  // Take the handed over address, mint the visitor id and build the iframe
+  // URL, on first mount.
   useEffect(() => {
+    if (presetRef.current === undefined) presetRef.current = takeHandedAddress();
+    const preset = presetRef.current;
+    setPresetAddress(preset);
+    if (preset) setAddress((current) => current ?? preset);
     attributionRef.current = captureAttribution();
     const visitorId = getOrCreateVisitorId();
     track({ event: "home_value_view" });
@@ -131,13 +129,13 @@ export function HomeValueFunnel({ cell, copy }: { cell: string; copy: HomeValueF
       return_url: typeof window !== "undefined" ? window.location.href : "",
     });
     // bndryiq reads ?address= (and lat, lng when known) on load and opens its
-    // property questions for it. Address PII in the URL is the tradeoff:
-    // the alternative is making the seller retype the address they just gave.
-    if (presetAddress) {
-      params.set("address", presetAddress.address);
-      if (presetAddress.lat !== undefined && presetAddress.lng !== undefined) {
-        params.set("lat", presetAddress.lat.toString());
-        params.set("lng", presetAddress.lng.toString());
+    // property questions for it. That is the frame's own URL, sent to bndryiq
+    // alone: the page's URL, which the analytics scripts record, never has it.
+    if (preset) {
+      params.set("address", preset.address);
+      if (preset.lat !== undefined && preset.lng !== undefined) {
+        params.set("lat", preset.lat.toString());
+        params.set("lng", preset.lng.toString());
       }
     }
     if (BNDRYIQ_LIVE) {
@@ -280,6 +278,9 @@ export function HomeValueFunnel({ cell, copy }: { cell: string; copy: HomeValueF
               </>
             ) : (
               <ContactFormInline
+                // Mounted again once the handed over address is read, so the
+                // field starts with it.
+                key={presetAddress?.address ?? ""}
                 copy={copy}
                 address={null}
                 askAddress={presetAddress?.address ?? ""}

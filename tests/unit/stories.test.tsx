@@ -1,5 +1,5 @@
 import { bunFetch } from "./stories-dom";
-import { afterAll, describe, expect, mock, test } from "bun:test";
+import { afterAll, describe, expect, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import {
   composeStories,
@@ -12,8 +12,18 @@ import {
   PathnameContext,
   SearchParamsContext,
 } from "next/dist/shared/lib/hooks-client-context.shared-runtime";
-import * as realNavigation from "next/dist/client/components/navigation";
 import preview from "../../.storybook/preview";
+import * as footerStories from "../../src/components/Footer.stories";
+import * as heroStories from "../../src/components/Hero.stories";
+import * as homeValueStories from "../../src/components/HomeValueFunnel.stories";
+import * as leadFormStories from "../../src/components/LeadForm.stories";
+import * as listingAlertStories from "../../src/components/ListingAlertCard.stories";
+import * as mobileBarStories from "../../src/components/MobileContactBar.stories";
+import * as navStories from "../../src/components/Nav.stories";
+import * as newsletterStories from "../../src/components/NewsletterSignup.stories";
+import * as signInStories from "../../src/components/PropertySignInForm.stories";
+import * as publicShellStories from "../../src/components/PublicShell.stories";
+import * as saveHomeStories from "../../src/components/SaveHomeForm.stories";
 import { FAILED_MESSAGE, leadPosts } from "../../src/storybook/site-api";
 import { CELL, SOLD_LISTING, VISITOR } from "../../src/storybook/fixtures";
 import { REQUIRED_STORIES } from "../../src/storybook/required-stories";
@@ -31,6 +41,7 @@ import { schema as homeSchema } from "../../src/content/schema/home";
 import { schema as homeValueSchema } from "../../src/content/schema/home-value";
 import { schema as propertySchema } from "../../src/content/schema/template-property";
 import { schema as signupSchema } from "../../src/content/schema/newsletter-signup";
+
 // The words these stories show are marketing's, in content/ (T-212), so each
 // check reads its expected words from there: a copy change must not fail it.
 const chrome = load(chromeSchema, chromeRaw, "site/chrome.ts");
@@ -38,23 +49,6 @@ const forms = load(formsSchema, formsRaw, "site/forms.ts");
 const hero = load(homeSchema, homeRaw, "pages/home.ts").hero;
 // The listing template's sign in and save forms are in content/templates/property.ts (T-220).
 const property = load(propertySchema, propertyRaw, "templates/property.ts");
-// src/components/Field.test.tsx replaces next/navigation's useSearchParams with
-// one that always returns an empty query, and Bun keeps a module mock for the
-// rest of the run. HomeValueFunnel's AddressPrefilled story needs the real one,
-// which reads the router context below, so the real module is put back before
-// any story loads. That is why the stories are imported here, not at the top.
-mock.module("next/navigation", () => ({ ...realNavigation }));
-const footerStories = await import("../../src/components/Footer.stories");
-const heroStories = await import("../../src/components/Hero.stories");
-const homeValueStories = await import("../../src/components/HomeValueFunnel.stories");
-const leadFormStories = await import("../../src/components/LeadForm.stories");
-const listingAlertStories = await import("../../src/components/ListingAlertCard.stories");
-const mobileBarStories = await import("../../src/components/MobileContactBar.stories");
-const navStories = await import("../../src/components/Nav.stories");
-const newsletterStories = await import("../../src/components/NewsletterSignup.stories");
-const signInStories = await import("../../src/components/PropertySignInForm.stories");
-const publicShellStories = await import("../../src/components/PublicShell.stories");
-const saveHomeStories = await import("../../src/components/SaveHomeForm.stories");
 
 // The River Report signup's words are marketing's, in content/newsletter/signup.ts
 // (T-210), so its checks read them from there.
