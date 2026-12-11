@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
-import { userEvent, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 import raw from "@content/pages/home-value";
 import { load } from "@/content/load";
+import { handOffAddress } from "@/lib/address-handoff";
 import { schema } from "@/content/schema/home-value";
 import { CELL, VISITOR, fillAndSubmit, waitForText } from "@/storybook/fixtures";
 import { HomeValueFunnel } from "./HomeValueFunnel";
@@ -38,10 +39,18 @@ type Story = StoryObj<typeof meta>;
 /** Straight to /home-value: the address field starts empty. */
 export const Default: Story = {};
 
-/** From a city page's address box, `?address=`: the field arrives filled. */
+/**
+ * From a town page's address box, which hands the address over in
+ * sessionStorage rather than the URL (T-250): the field arrives filled.
+ */
 export const AddressPrefilled: Story = {
-  parameters: {
-    nextjs: { navigation: { pathname: "/home-value", query: { address: VISITOR.address } } },
+  beforeEach: () => {
+    handOffAddress(VISITOR.address);
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(within(canvasElement).getByLabelText(form.fields.address)).toHaveValue(VISITOR.address),
+    );
   },
 };
 

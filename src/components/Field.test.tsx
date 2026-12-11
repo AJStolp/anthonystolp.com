@@ -1,10 +1,16 @@
-import { describe, expect, mock, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import * as realNavigation from "next/dist/client/components/navigation";
 import { Field, FIELD_TONES, Select, type FieldTone } from "./Field";
+import { HomeValueFunnel } from "./HomeValueFunnel";
+import { LeadForm } from "./LeadForm";
+import { ListingAlertCard } from "./ListingAlertCard";
+import { NewsletterSignup } from "./NewsletterSignup";
+import { NicheCTA } from "./NicheCTA";
+import { PropertySignInForm } from "./PropertySignInForm";
+import { ALERT_TOWNS } from "@/lib/alert-towns";
 import formsRaw from "@content/site/forms";
 import homeValueRaw from "@content/pages/home-value";
 import propertyRaw from "@content/templates/property";
@@ -13,22 +19,6 @@ import { schema as formsSchema } from "@/content/schema/site-forms";
 import { schema as homeValueSchema } from "@/content/schema/home-value";
 import { schema as propertySchema } from "@/content/schema/template-property";
 
-// HomeValueFunnel reads ?address= through useSearchParams, which needs the
-// Next router outside of a test. An empty query is the plain /home-value load.
-// The rest of the module stays real: Bun keeps this mock for every test file
-// after this one, tests/unit/stories.test.tsx renders usePathname, and the
-// property page there imports notFound.
-mock.module("next/navigation", () => ({
-  ...realNavigation,
-  useSearchParams: () => new URLSearchParams(),
-}));
-const { LeadForm } = await import("./LeadForm");
-const { PropertySignInForm } = await import("./PropertySignInForm");
-const { HomeValueFunnel } = await import("./HomeValueFunnel");
-const { NewsletterSignup } = await import("./NewsletterSignup");
-const { NicheCTA } = await import("./NicheCTA");
-const { ListingAlertCard } = await import("./ListingAlertCard");
-const { ALERT_TOWNS } = await import("@/lib/alert-towns");
 // The signup's zip label is marketing's copy, in content/newsletter/signup.ts (T-210).
 const signupZipLabel = (await import("@content/newsletter/signup")).default.card.zip;
 // The contact form's and the listing alert card's words are in content/site/forms.ts
