@@ -17,11 +17,13 @@
  *
  * How it runs, and why it is safe to run on an untrusted PR:
  *
- *   .github/workflows/content-guard.yml fires on `pull_request_target` and checks out the PR's
- *   BASE commit, so the copy of this file that runs is the one already on `dev`. A PR that edits
- *   this file or the workflow cannot change its own verdict. Nothing from the PR head is checked
- *   out, installed, built or run: the changed files, their modes and each copy file's text come
- *   from the GitHub API as data, and a copy file's text is only tokenized here, never imported.
+ *   The headspace factory runs it every minute on each open marketing-content/ PR into `dev`, from
+ *   the PR's BASE commit, alone in an empty folder, and posts the verdict as the `content-guard`
+ *   commit status (headspace T-600, T-615; this repo's T-255). So the copy of this file that runs
+ *   is the one already on `dev`, and a PR that edits it cannot change its own verdict. Nothing from
+ *   the PR head is checked out, installed, built or run: the changed files, their modes and each
+ *   copy file's text come from the GitHub API as data, and a copy file's text is only tokenized
+ *   here, never imported.
  *
  * It needs no install, only Node 18 or later for `fetch`, which the runner image already has.
  *

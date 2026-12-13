@@ -130,10 +130,13 @@ poller reads the ticket id in the branch name and moves the ticket to `done`, la
 `content-lane`, as long as every file the pull request changed is inside the lane's paths. A file
 outside them sends the ticket to `qa` for a person instead.
 
-Two hours after a content ticket reaches `done`, the factory drafts a release by itself and
-approves it once `content-guard` passed on that pull request (headspace T-552), so copy goes live
-the same day even when engineering is quiet. The promotion to `main` still runs this repo's full
-gate first, and Vercel deploys `main`.
+Ten minutes after the first content ticket reaches `done`, the factory ships the copy on a
+release of its own, never behind engineering's (headspace T-607, T-615): it cuts
+`content-release/<version>` from `main`, puts each content ticket's commit on it, and approves that
+release once `content-guard` passed on each pull request and Vercel built the branch (`vercel.json`
+builds `content-release/**` for exactly this, T-255). The promotion to `main` still runs this repo's
+full gate first, and Vercel deploys `main`. Copy that cannot go that way goes with the next ordinary
+release instead.
 
 ## The kill switch
 
@@ -145,9 +148,10 @@ wait; do not retry in a loop.
 
 ## What checks a change
 
-- **`content-guard`**: `tools/content-guard.mjs`, run by `.github/workflows/content-guard.yml` on
-  every pull request into `dev` that touches `content/` or `drafts/`, for a branch under
-  `marketing-content/`. It refuses any path outside the lane, deletes, renames of a copy file,
+- **`content-guard`**: `tools/content-guard.mjs`, run by the headspace factory every minute on each
+  open pull request into `dev` from a branch under `marketing-content/`, and posted as the
+  `content-guard` commit status (headspace T-600, T-615; T-255 here, which retired the Actions
+  workflow that used to run it). It refuses any path outside the lane, deletes, renames of a copy file,
   symlinks, executables, submodules, any file mode but a plain file, a branch without a ticket id,
   a title that does not name the branch's ticket, and a copy file that is anything but the shape
   above. It reads the files through GitHub's API and never runs them. It runs the copy of itself
