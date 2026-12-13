@@ -1,4 +1,12 @@
 {
+  "git": {
+    "deploymentEnabled": {
+      "**": false,
+      "main": true,
+      "dev": true,
+      "preview/**": true
+    }
+  },
   "crons": [
     {
       "path": "/api/cron/market-stats",
