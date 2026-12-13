@@ -2,8 +2,9 @@
 
 How the marketing bot changes anthonystolp.com's copy by itself, and what the Engineering Lead
 needs to know about it (T-208). The marketing bot changes words, never code. Each change is one
-ticket, one branch and one pull request into `dev`, and the bot merges it itself once the
-`content-guard` check and the CI job are both green.
+ticket, one branch and one pull request into `dev`. The bot opens the pull request and stops; the
+headspace factory checks the copy against this repo's full release check and merges the pull
+request itself when it passes.
 
 `dev` has no branch protection, so these rules and the checks are the protection. The lane copies
 BNDRY IQ's, where it ran first.
@@ -72,34 +73,34 @@ backticks, no parentheses, no `+`, no names standing for values, and no import e
    gh pr create --base dev --title "Content: The sell page has a shorter heading (T-230)" --body "Refs T-230"
    ```
 
-6. **Wait for both checks to pass**: `content-guard`, and `Lint, type-check, build`, which reads
-   every copy file against its schema and builds the site. Both usually finish within a few
-   minutes.
+6. **Stop.** Once the pull request is open, the bot's work is done. Do not wait for it and do not
+   merge it yourself.
 
-   ```sh
-   sha=$(gh pr view --json headRefOid --jq .headRefOid)
-   gh pr checks --watch
-   gh pr checks --json name,bucket --jq '.[] | select(.name == "content-guard" or .name == "Lint, type-check, build") | "\(.name): \(.bucket)"'
-   ```
+   `content-guard` shows `pending` straight away while the factory checks the copy: the guard
+   first, then this repo's full release check, its `gate` lane (`bun run lint && bun run
+   type-check`), run as a promotion runs it. That takes several minutes, longer than the bot
+   should wait. When it passes, the factory merges the pull request itself, squashed at the
+   commit that passed, with the pull request's title as the subject and the same `Refs` line as
+   the body. Those carry the ticket id into the one commit that lands on `dev`, because a release
+   refuses any ticket whose id it cannot find in that commit.
 
-   Merge only when the last command prints two lines, both ending in `pass`. A `skipping` or
-   `fail`, or a missing line, is not a pass. If no `content-guard` check has appeared five minutes
-   after opening the PR, the PR touches neither `content/` nor `drafts/`: do not merge, and tell
-   the Engineering Lead.
-7. **Merge it**, squashed, and only at the commit the checks passed on:
+   Anything pushed to the branch later is checked afresh, and only that newer commit can merge.
 
-   ```sh
-   gh pr merge --squash --match-head-commit "$sha" --subject "Content: The sell page has a shorter heading (T-230)" --body "Refs T-230"
-   ```
+## When the check fails
 
-   The subject and body carry the ticket id into the one commit that lands on `dev`, because a
-   release refuses any ticket whose id it cannot find in that commit.
+A failed `content-guard` says one of two things. `gh pr checks --json name,description` prints
+it.
 
-   If anything was pushed after the checks started, wait for the new checks and take the new
-   `sha`.
+- **It names a file the guard refused, and why.** Fix that file on the branch and push again. The
+  factory checks the new commit.
+- **It says `the release check fails with this copy`.** The factory also comments on the pull
+  request, naming the failing test and what it expected. That means the copy changed wording a
+  test guards as approved. Either put the approved words back and push, or file an engineering
+  ticket through the intake to approve the new wording, and leave the pull request open. When the
+  engineering change merges, the factory checks the pull request again and merges it if it
+  passes.
 
-**When a check fails**, its log says which file and why. Fix the branch and push again, and the
-checks run again. Never work around them.
+Never work around the check.
 
 ## Never
 
@@ -107,8 +108,8 @@ checks run again. Never work around them.
 - Never touch a path outside the two above, not even to fix something obviously broken. File a
   ticket for engineering instead.
 - Never delete or rename a copy file.
-- Never merge a pull request that is not your own content branch, and never merge on anything but
-  both checks passing.
+- Never merge a pull request, including your own content pull requests. The factory merges those
+  when the check passes.
 
 ## Rolling back
 
@@ -118,7 +119,8 @@ There is no undo button. A rollback is a new change carrying the earlier words:
 2. Branch `marketing-content/T-<new ticket number>-revert-<slug>` from `origin/dev`.
 3. Put the earlier text back by hand in the same files. `git log -p -- content/pages/sell.ts`
    shows what it said before.
-4. Open, check and merge it exactly as above.
+4. Open the pull request exactly as above and stop. The factory checks and merges it like any
+   other.
 
 It reaches production on the next release, like any change. In an emergency Anthony can roll the
 whole site back in Vercel at once.
@@ -165,5 +167,5 @@ wait; do not retry in a loop.
 - **The build again**, before Vercel deploys `main`, which runs `content:check` first, so a copy
   file that fails it cannot ship.
 
-A pull request from any other branch that touches those folders shows `content-guard` as skipped,
-which is not a pass.
+A pull request from any other branch that touches those folders shows `content-guard` as skipped.
+That is not a pass, and the factory does not merge it.
