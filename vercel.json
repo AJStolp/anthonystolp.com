@@ -4,7 +4,8 @@
       "**": false,
       "main": true,
       "dev": true,
-      "preview/**": true
+      "preview/**": true,
+      "content-release/**": true
     }
   },
   "crons": [
