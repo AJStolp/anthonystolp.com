@@ -1,9 +1,9 @@
 import type { HomeValuePage } from "@/content/schema/home-value";
 
 export default {
-  updated: "2026-11-26",
+  updated: "2026-12-14",
   seo: {
-    title: "What's your home worth?",
+    title: "What's your Cedarburg home worth?",
     shareTitle: "What's your home worth? · Anthony Stolp",
     description:
       "Free home value for Cedarburg, Ozaukee County, and nearby Washington County. An honest range from Anthony Stolp, sent within 24 hours.",
