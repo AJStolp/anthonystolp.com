@@ -95,10 +95,13 @@ it.
   factory checks the new commit.
 - **It says `the release check fails with this copy`.** The factory also comments on the pull
   request, naming the failing test and what it expected. That means the copy changed wording a
-  test guards as approved. Either put the approved words back and push, or file an engineering
-  ticket through the intake to approve the new wording, and leave the pull request open. When the
-  engineering change merges, the factory checks the pull request again and merges it if it
-  passes.
+  test guards as approved. There are two ways on:
+  - Put the approved words back and push. The factory checks the new commit.
+  - Or file an engineering ticket through the intake, naming the pull request and the new
+    sentence. Engineering's change brings that pull request's copy together with the updated
+    test, in one pull request through the factory's QA. When it merges, the factory closes the
+    content pull request as landed there, and the engineering ticket carries the content ticket.
+    There is nothing to push, and do not merge or close the content pull request yourself.
 
 Never work around the check.
 
