@@ -25,6 +25,16 @@
  *   copy file's text come from the GitHub API as data, and a copy file's text is only tokenized
  *   here, never imported.
  *
+ * Why the copy file grammar must stay literal data only:
+ *
+ *   This guard never imports a copy file, but whatever it passes is imported and run. Before the
+ *   factory merges a bot's copy, its content check runs this project's tests on that copy
+ *   (headspace T-605, T-610), and those tests import the copy files, so a copy file runs as code
+ *   on AJ's Mac. That is safe only because scanCopy() admits nothing but `import type` lines and
+ *   one `export default <literal> satisfies <Type>;`: no names as values, no parentheses, no
+ *   backticks and no operators. Loosening that grammar to admit a template string, a call or any
+ *   computed value would let a bot's copy run code there.
+ *
  * It needs no install, only Node 18 or later for `fetch`, which the runner image already has.
  *
  * `decide()` is the whole policy and is pure, so the tests drive it directly. `run()` is the thin

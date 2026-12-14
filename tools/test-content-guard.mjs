@@ -312,6 +312,7 @@ export default {
     ["a template string", "{ a: `x` }", "a template string (backtick) at line 2"],
     ["a dynamic import", '{ a: import ("x") }', "a dynamic `import(` at line 2"],
     ["a call", '{ a: f() }', "a parenthesis at line 2, which a call needs; a copy file holds values only"],
+    ["a getter", "{ get a() { return 1; } }", "a parenthesis at line 2, which a call needs; a copy file holds values only"],
     ["an arrow", '{ a: x => 1 }', 'an unexpected character "=" at line 2; a copy file has no operators'],
     ["a spread", '{ ...x }', 'an unexpected character "." at line 2; a copy file has no operators'],
     ["concatenation", '{ a: "x" + "y" }', 'an unexpected character "+" at line 2; a copy file has no operators'],
