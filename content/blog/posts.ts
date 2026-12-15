@@ -3,6 +3,15 @@ import type { BlogPosts } from "@/content/schema/blog-posts";
 export default {
   posts: [
     {
+      slug: "new-construction-west-bend-port-washington",
+      title: "New Construction in West Bend and Port Washington: What It Means If You're Selling",
+      description:
+        "New construction is planned in West Bend and Port Washington. Here is what was approved or filed, and what it could mean if you own a home nearby.",
+      published: "2026-12-15",
+      updated: "2026-12-15",
+      footerLabel: "New construction in West Bend and Port Washington",
+    },
+    {
       slug: "cedarburg-market-nov-2026",
       title: "Cedarburg Market Update: November 2026",
       description:
