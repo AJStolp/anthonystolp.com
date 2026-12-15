@@ -3,6 +3,15 @@ import type { BlogPosts } from "@/content/schema/blog-posts";
 export default {
   posts: [
     {
+      slug: "selling-a-home-in-germantown-wi",
+      title: "Selling a Home in Germantown, WI: How Pricing Really Works",
+      description:
+        "Selling a home in Germantown, WI? How local pricing works, what comparable sales are matched on, and an honest range within 24 hours.",
+      published: "2026-12-15",
+      updated: "2026-12-15",
+      footerLabel: "Selling a home in Germantown",
+    },
+    {
       slug: "new-construction-west-bend-port-washington",
       title: "New Construction in West Bend and Port Washington: What It Means If You're Selling",
       description:
