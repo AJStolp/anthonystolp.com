@@ -1,42 +1,54 @@
 import type { AboutPage } from "@/content/schema/about";
 
 export default {
-  updated: "2026-12-01",
+  updated: "2026-12-15",
   seo: {
-    title: "About · Ozaukee County Realtor",
-    shareTitle: "About Anthony Stolp · Ozaukee County Realtor",
+    title: "About · Cedarburg Realtor",
+    shareTitle: "About Anthony Stolp · Cedarburg Realtor",
     description:
-      "Anthony Stolp, Realtor serving Cedarburg, Ozaukee County, and nearby Washington County. Honest pricing, no scripts. Call or text {cell}.",
+      "Hi, I'm Anthony Stolp, a Cedarburg Realtor. I've lived in Cedarburg for more than 30 years. I help buyers and sellers nearby. Call or text {cell}.",
   },
   eyebrow: "About",
-  h1: "Straight answers from a local agent who works the North Shore every week.",
+  h1: "Hi, I'm Anthony. I've lived in Cedarburg for more than 30 years.",
   photo: {
-    alt: "Anthony Stolp, Realtor",
-    caption: "Anthony Stolp · WI #{license}",
+    alt: "Anthony Stolp, Cedarburg Realtor",
+    caption: "Anthony Stolp · Cedarburg, WI · WI #{license}",
   },
   body: [
     [
-      "I'm Anthony Stolp, a Realtor based out of Germantown. My focus is the Ozaukee County North Shore: Cedarburg, Thiensville, Mequon, Grafton, Port Washington, and Saukville, plus nearby Washington County towns like West Bend, Hartford, Germantown, Jackson, and Slinger. I grew up around here and I work here every week.",
+      "I'm a Realtor with {brokerage}, and I work out of the team's office in Germantown. But Cedarburg is home. I spend most of my time there and in the towns around it, like Thiensville, Mequon, Grafton, Port Washington, and Saukville. I also help folks over in Washington County, in West Bend, Hartford, Germantown, Jackson, and Slinger.",
     ],
     [
-      "You work directly with me from start to finish. I have the {brokerage} team behind me when I need backup, but you work with me.",
+      "When you work with me, you work with me. I'm the one you'll hear from, from our first conversation all the way to closing. And when a question comes up that deserves a second opinion, I have a team of top agents I can lean on. So you get one person who knows your situation, with good people right behind me.",
     ],
     [
-      "The real estate industry has a fluff problem. Most agents lead with vague platitudes and scripts. I don't. When you ask me what your home is worth, you get a real range with the reasons I picked it, sent within 24 hours. When I show you a listing, I tell you what's wrong with it before I tell you what's right. When the timing or pricing is off, I say so.",
+      "Mostly, I just try to be straight with people. If you want to know what your home is worth, I'll put together a real range myself, with the reasons behind it, and send it to you within 24 hours. If we're walking through a house together, I'll tell you what's wrong with it before I tell you what's right. And if I think the timing or the price isn't right, I'll say so.",
     ],
     [
-      "The site you're on is something I'm building so the people I work with have actual tools, not lead magnets dressed up to look like tools. A free home value, personally prepared within 24 hours. New listing alerts that mean something. A direct line to me when you want to talk to a human instead of a chatbot.",
+      "I built this site to be actually useful, the kind of thing I'd want if I were buying or selling. You can ask me for a ",
+      { text: "free home value", href: "/home-value" },
+      ", and I'll prepare it myself within 24 hours. You can sign up for new listing alerts, so you hear about homes in your town when they hit the market. And if you'd like to see how things went for someone else, you can ",
+      { text: "read what my clients have said", href: "/reviews" },
+      ".",
     ],
-    ["If that fits the way you want to work, get in touch. If it doesn't, no hard feelings."],
+    [
+      "Whether you're ",
+      { text: "thinking about selling", href: "/sell" },
+      ", ",
+      { text: "looking for a place to buy", href: "/buy" },
+      ", or just wondering what's possible, I'd love to hear from you. No pressure, and no sales pitch. Just a friendly conversation about what you're hoping to do.",
+    ],
     [
       "Call or text me at ",
       { text: "{cell}", href: "tel:{cell}" },
-      ". You'll get me, not a call center. Or send a note below.",
+      ", or ",
+      { text: "send me a note", href: "/#contact" },
+      ". Talk soon.",
     ],
   ],
   reviewLabel: "A client review",
   buttons: {
-    homeValue: { text: "Ask for my home value", href: "/home-value" },
+    homeValue: { text: "Get my free home value", href: "/home-value" },
     note: { text: "Send me a note", href: "/#contact" },
   },
   profile: {
@@ -44,8 +56,10 @@ export default {
     knowsAbout: [
       "Cedarburg real estate",
       "Ozaukee County real estate",
+      "Washington County real estate",
       "Home pricing",
       "Buyer representation",
+      "Seller representation",
     ],
   },
   breadcrumb: "About",
