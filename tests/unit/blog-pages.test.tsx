@@ -114,7 +114,7 @@ async function renderPost(slug: string) {
 // What /blog/<slug> must show for a post: its title, every heading and
 // paragraph of its file in order with their links, and an Article that says the
 // same.
-async function expectPost(slug: string, post: { title: string; description: string; datePublished: string; dateModified: string }, file: ReturnType<typeof load<typeof postSchema>>) {
+async function expectPost(slug: string, post: { title: string; seoTitle?: string; description: string; datePublished: string; dateModified: string }, file: ReturnType<typeof load<typeof postSchema>>) {
   const html = await renderPost(slug);
   const article = /<article\b[^>]*>([\s\S]*?)<\/article>/.exec(mainOf(html))![1];
 
@@ -143,11 +143,14 @@ async function expectPost(slug: string, post: { title: string; description: stri
     mainEntityOfPage: url,
   });
 
+  // A post's seoTitle, when it has one, is its <title> and og:title; the H1
+  // and the headline above say its title either way (T-278).
   const meta = await generateMetadata({ params: Promise.resolve({ slug }) });
-  expect(meta.title).toBe(post.title);
+  expect(meta.title).toBe(post.seoTitle ?? post.title);
   expect(meta.description).toBe(post.description);
   expect(meta.alternates?.canonical).toBe(blogPostPath(slug));
   expect(meta.openGraph).toMatchObject({
+    title: post.seoTitle ?? post.title,
     url: blogPostPath(slug),
     publishedTime: post.datePublished,
     modifiedTime: post.dateModified,
@@ -176,7 +179,8 @@ describe("/blog/[slug]", () => {
   test("a post added to the list renders at its own URL", async () => {
     const fixture = {
       slug: "fixture-post",
-      title: "A fixture post",
+      title: "A fixture post with a title too long for a search result",
+      seoTitle: "A fixture post",
       description: "A post that is only in this test.",
       datePublished: "2099-01-02",
       dateModified: "2099-01-03",
@@ -201,6 +205,10 @@ describe("/blog/[slug]", () => {
     try {
       expect(generateStaticParams()).toContainEqual({ slug: fixture.slug });
       await expectPost(fixture.slug, fixture, load(postSchema, fixtureFile, "blog/fixture-post.ts"));
+      // Its /blog card keeps the full title.
+      const index = mainOf(renderToStaticMarkup(<BlogIndexPage />));
+      const [card] = [...index.matchAll(/<article\b[^>]*>([\s\S]*?)<\/article>/g)].map((m) => m[1]);
+      expect(links(card)).toEqual([{ href: blogPostPath(fixture.slug), text: fixture.title }]);
     } finally {
       mock.module("@/lib/blog-posts", () => realBlogPosts);
     }

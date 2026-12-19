@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import raw from "@content/blog/posts";
+import { schema } from "@/content/schema/blog-posts";
 import {
   BLOG_POSTS,
   blogPostPath,
@@ -56,6 +57,30 @@ describe("BLOG_POSTS", () => {
 
   test("blogPostPath is /blog/<slug>", () => {
     expect(blogPostPath("cedarburg-market-nov-2026")).toBe("/blog/cedarburg-market-nov-2026");
+  });
+});
+
+// T-278: a post may carry a shorter title for search results. It is optional,
+// so every post without one reads as before, and it may not be empty.
+describe("a post's seoTitle", () => {
+  const [first] = raw.posts;
+  const listWith = (extra: Record<string, unknown>) => ({ posts: [{ ...first, ...extra }] });
+
+  test("is optional", () => {
+    const without = Object.fromEntries(Object.entries(first).filter(([key]) => key !== "seoTitle"));
+    expect(schema.safeParse({ posts: [without] }).success).toBe(true);
+  });
+
+  test("is accepted when set, and refused when empty", () => {
+    expect(schema.safeParse(listWith({ seoTitle: "A shorter title" })).success).toBe(true);
+    expect(schema.safeParse(listWith({ seoTitle: "" })).success).toBe(false);
+  });
+
+  test("is carried onto the post only when the list sets it", () => {
+    for (const p of BLOG_POSTS) {
+      const entry = raw.posts.find((e) => e.slug === p.slug) as { seoTitle?: string };
+      expect(p.seoTitle, p.slug).toBe(entry.seoTitle);
+    }
   });
 });
 
