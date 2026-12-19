@@ -48,6 +48,7 @@ export const CTAS = {
 
   "sell.primary": { placements: ["sell"], intent: "sell" },
   "sell.sale": { placements: ["sell"], intent: "sell" },
+  "sell.germantown": { placements: ["sell"], intent: "sell" },
   "sell.closing": { placements: ["sell"], intent: "sell" },
 
   "buy.sell_first": { placements: ["buy"], intent: "sell" },

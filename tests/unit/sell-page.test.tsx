@@ -174,7 +174,7 @@ describe("/sell Germantown section", () => {
 
   test("with no section in the file, the page draws none and has one phone link", async () => {
     const body = await render(undefined, "germantown-none");
-    expect(body).not.toContain("sell_germantown");
+    expect(body).not.toContain("sell.germantown");
     expect(sections(body).map((m) => h2(m[2]))).not.toContain(fixture.heading);
     expect(body.split(`href="${CELL_TEL}"`)).toHaveLength(2);
   });
@@ -197,7 +197,7 @@ describe("/sell Germantown section", () => {
     const call = /<a\b[^>]*href="(tel:[^"]+)"[^>]*>([^<]*)<\/a>/.exec(section)!;
     expect(call[1]).toBe(CELL_TEL);
     expect(call[2]).toBe("(262) 483-7932");
-    expect(call[0]).toContain('data-placement="sell_germantown"');
+    expect(call[0]).toContain('data-placement="sell"');
   });
 
   test("the button is an outline button to the Germantown home value page, not a second solid one", async () => {
@@ -205,6 +205,8 @@ describe("/sell Germantown section", () => {
     const section = sections(body).find((m) => h2(m[2]) === fixture.heading)![2];
     const button = /<a\b[^>]*href="\/home-value\/germantown-wi"[^>]*>([^<]*)<\/a>/.exec(section)!;
     expect(button[1]).toBe(fixture.button.text);
+    expect(button[0]).toContain('data-cta-id="sell.germantown"');
+    expect(button[0]).toContain('data-placement="sell"');
     const classes = /class="([^"]*)"/.exec(button[0])![1].split(" ");
     for (const c of [
       "border",

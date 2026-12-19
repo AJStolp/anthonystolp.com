@@ -151,10 +151,11 @@ export default function SellPage() {
         <section className="mx-auto max-w-3xl px-6 py-12">
           <h2 className={H2}>{copy.germantown.heading}</h2>
           <p className="mt-6 max-w-xl text-[15px] leading-[1.7] text-ink-soft/80">
-            <Runs runs={copy.germantown.body} linkClassName={`${INLINE_LINK} whitespace-nowrap`} placement="sell_germantown" />
+            <Runs runs={copy.germantown.body} linkClassName={`${INLINE_LINK} whitespace-nowrap`} placement="sell" />
           </p>
           <Link
             href={copy.germantown.button.href}
+            {...ctaProps("sell.germantown")}
             className="mt-8 inline-flex min-h-11 w-full items-center justify-center border border-ink px-8 py-4 text-center text-[12px] uppercase tracking-[0.32em] text-ink transition-all hover:bg-ink hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/60 focus-visible:ring-offset-2 focus-visible:ring-offset-white sm:w-auto"
           >
             {copy.germantown.button.text}
