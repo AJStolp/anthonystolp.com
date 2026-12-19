@@ -29,3 +29,37 @@ describe("Footer site links", () => {
     expect(hrefsOf(html, label("/reviews"))).toEqual(["/reviews"]);
   });
 });
+
+// T-146: the credits are off site and unrelated to real estate, so they keep
+// opening in a new tab but pass no crawl credit.
+describe("Footer credits", () => {
+  const { credits } = load(schema, raw, "site/chrome.ts").footer;
+  for (const credit of credits) {
+    test(`${credit.link.text} is nofollow`, () => {
+      const tag = html.match(
+        new RegExp(`<a\\b[^>]*href="${credit.link.href.replace(/[.]/g, "\\.")}"[^>]*>`),
+      );
+      expect(tag).not.toBeNull();
+      expect(tag![0]).toContain('rel="noopener noreferrer nofollow"');
+      expect(tag![0]).toContain('target="_blank"');
+    });
+  }
+});
+
+// T-146: /newsletter/confirmed turns the River Report row off; every other
+// page keeps it.
+describe("Footer River Report row", () => {
+  const emailInputs = (markup: string) => markup.match(/<input\b[^>]*type="email"/g) ?? [];
+
+  test("is there by default", () => {
+    expect(emailInputs(html)).toHaveLength(1);
+  });
+
+  test("is gone when showNewsletterSignup is false, and the rest stays", () => {
+    const without = renderToStaticMarkup(<Footer showNewsletterSignup={false} />);
+    expect(emailInputs(without)).toHaveLength(0);
+    expect(hrefsOf(without, label("/sell"))).toEqual(["/sell"]);
+    expect(without).toContain('href="/privacy"');
+    expect(without).toContain('href="https://unchonk.com"');
+  });
+});

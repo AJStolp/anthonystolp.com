@@ -19,11 +19,14 @@ type Service = {
   points: string[];
   cta: string;
   image: string;
+  // What the photo shows. Each card is a link, so its photo is not decorative
+  // (T-146). The alt travels with the photo, which is the code's.
+  alt: string;
   href: string;
 };
 
 // The three cards' words are in content/pages/home.ts (T-212). Their order,
-// photos and the listings search link are the code's.
+// photos, the photos' alt text and the listings search link are the code's.
 function services(copy: Copy): Service[] {
   const { buy, sell, search } = copy;
   return [
@@ -35,6 +38,7 @@ function services(copy: Copy): Service[] {
       points: buy.points,
       cta: buy.link.text,
       image: "/images/services/buy.webp",
+      alt: "Aerial view of a wooded property beside a lake, its boundary outlined",
       href: buy.link.href,
     },
     {
@@ -45,6 +49,7 @@ function services(copy: Copy): Service[] {
       points: sell.points,
       cta: sell.link.text,
       image: "/images/services/home.webp",
+      alt: "A two story home with a stone front and wood garage doors among pine trees",
       href: sell.link.href,
     },
     {
@@ -55,6 +60,7 @@ function services(copy: Copy): Service[] {
       points: search.points,
       cta: search.cta,
       image: "/images/services/aerial.webp",
+      alt: "Aerial view of a forested, rocky shoreline on a large lake",
       href: listingSearchUrl(FALLBACK_SEARCH, "hero"),
     },
   ];
@@ -143,7 +149,7 @@ export function Approach({ copy }: { copy: Copy }) {
                   <div className="aspect-[4/3] w-full overflow-hidden bg-ink/5">
                     <Image
                       src={s.image}
-                      alt=""
+                      alt={s.alt}
                       width={640}
                       height={480}
                       sizes="(min-width: 768px) 33vw, 100vw"

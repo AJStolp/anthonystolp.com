@@ -393,6 +393,12 @@ test.describe("/newsletter/confirmed", () => {
     );
     // They just signed up, so the page offers no second signup.
     expect(html).not.toContain(signup.card.button);
+    // Not the footer's compact row either (T-146): no email field anywhere.
+    expect(html).not.toContain(signup.compact.button);
+    expect(html).not.toMatch(/<input\b[^>]*type="email"/);
+    // The footer itself stays, with its legal links.
+    expect(html).toMatch(/<footer\b/);
+    expect(html).toContain('href="/privacy"');
     const sitemap = await (await request.get("/sitemap.xml")).text();
     expect(sitemap).not.toContain("/newsletter/confirmed");
   });

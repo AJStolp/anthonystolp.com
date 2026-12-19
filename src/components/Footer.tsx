@@ -30,9 +30,17 @@ type Props = {
   // The Northwoods page lists each person's email and cell, in place of
   // Anthony's alone and the office line. Every other page passes nothing.
   contacts?: { name: string; email: string; phone: string }[];
+  // The compact River Report signup above the legal row. /newsletter/confirmed
+  // passes false: its visitor just signed up (T-113, T-146).
+  showNewsletterSignup?: boolean;
 };
 
-export function Footer({ wordmark = copy.wordmark, tagline, contacts }: Props = {}) {
+export function Footer({
+  wordmark = copy.wordmark,
+  tagline,
+  contacts,
+  showNewsletterSignup = true,
+}: Props = {}) {
   const year = new Date().getFullYear();
   const { mobilePhone: cell, phone: office } = getAgentProfile();
 
@@ -220,7 +228,8 @@ export function Footer({ wordmark = copy.wordmark, tagline, contacts }: Props = 
           ) : null}
         </div>
 
-        {/* Small credits — AJ's other projects + partner shoutouts */}
+        {/* Small credits: AJ's other projects and partner shoutouts. Off site
+            and unrelated to real estate, so they pass no crawl credit (T-146). */}
         <div className="mt-12 flex flex-col gap-3 text-[10px] uppercase tracking-[0.28em] text-ink/65">
           {copy.credits.map((credit) => (
             <div
@@ -231,7 +240,7 @@ export function Footer({ wordmark = copy.wordmark, tagline, contacts }: Props = 
               <a
                 href={credit.link.href}
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer nofollow"
                 className="inline-flex items-center gap-1.5 transition-colors hover:text-ink/80"
               >
                 {credit.link.text}
@@ -242,9 +251,11 @@ export function Footer({ wordmark = copy.wordmark, tagline, contacts }: Props = 
         </div>
 
         {/* The River Report, site wide, above the legal links */}
-        <div className="mt-12 border-t border-ink/10 pt-10">
-          <NewsletterSignup variant="compact" placement="footer" cell={cell} />
-        </div>
+        {showNewsletterSignup ? (
+          <div className="mt-12 border-t border-ink/10 pt-10">
+            <NewsletterSignup variant="compact" placement="footer" cell={cell} />
+          </div>
+        ) : null}
 
         {/* Legal row */}
         <div className="mt-6 flex flex-col gap-4 border-t border-ink/10 pt-6 md:flex-row md:items-center md:justify-between">
