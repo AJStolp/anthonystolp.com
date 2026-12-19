@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ctaProps, linkCtaProps } from "@/lib/cta";
 import { GetAlertsLine } from "@/components/GetAlertsLine";
 import { ListingAlertCard } from "@/components/ListingAlertCard";
 import { ListingSearchLink } from "@/components/ListingSearchLink";
@@ -115,7 +116,7 @@ export default async function BuyPage() {
           >
             {copy.search}
           </ListingSearchLink>
-          <GetAlertsLine />
+          <GetAlertsLine placement="buy" />
         </div>
       </section>
 
@@ -162,6 +163,7 @@ export default async function BuyPage() {
               <li key={d.slug}>
                 <Link
                   href={nichePath(d.slug)}
+                  {...linkCtaProps("buy", nichePath(d.slug))}
                   className="text-[14px] text-ink-soft/75 underline-offset-4 hover:text-ink hover:underline"
                 >
                   {copy.areas.linkPrefix} {shortGeo(d.geo)}
@@ -192,6 +194,7 @@ export default async function BuyPage() {
           {copy.sellFirst.lead}{" "}
           <Link
             href={copy.sellFirst.link.href}
+            {...ctaProps("buy.sell_first")}
             className="underline underline-offset-4 hover:text-ink"
           >
             {copy.sellFirst.link.text}

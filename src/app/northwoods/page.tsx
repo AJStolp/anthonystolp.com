@@ -14,6 +14,7 @@ import { fillSlots } from "@/content/slots";
 import { NORTHWOODS_SOURCES, NORTHWOODS_TEAM, type TeamMember } from "@/lib/northwoods";
 import { getAgentProfile } from "@/lib/agent-profile";
 import { telHref } from "@/lib/phone";
+import { ctaProps } from "@/lib/cta";
 
 // Landing page for the printed Marinette County flyer. The QR code points at
 // /northwoods?utm_source=flyer&utm_medium=print&utm_campaign=northwoods, which
@@ -194,13 +195,14 @@ export default function NorthwoodsPage() {
             />
             <a
               href="#team"
+              {...ctaProps("northwoods.team")}
               className="inline-flex items-center justify-center gap-3 border border-white/60 px-7 py-4 text-[12px] uppercase tracking-[0.24em] text-white transition-all hover:border-white hover:bg-white hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
             >
               <Phone className="h-4 w-4" aria-hidden />
               {copy.hero.call}
             </a>
           </div>
-          <GetAlertsLine className="mt-4 text-[14px] leading-[1.6] text-white" />
+          <GetAlertsLine placement="northwoods_hero" className="mt-4 text-[14px] leading-[1.6] text-white" />
         </div>
       </section>
 
@@ -242,7 +244,7 @@ export default function NorthwoodsPage() {
             <NorthwoodsSearch kind="homes" label={copy.search.homes} />
             <NorthwoodsSearch kind="land" label={copy.search.land} />
           </div>
-          <GetAlertsLine />
+          <GetAlertsLine placement="northwoods" />
         </div>
       </section>
 
@@ -299,6 +301,7 @@ export default function NorthwoodsPage() {
           </p>
           <a
             href="#contact"
+            {...ctaProps("northwoods.contact")}
             className="group mt-8 inline-flex w-full items-center justify-center gap-3 border border-ink bg-ink px-8 py-4 text-[12px] uppercase tracking-[0.28em] text-white transition-all hover:bg-transparent hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/60 focus-visible:ring-offset-2 focus-visible:ring-offset-white sm:w-auto"
           >
             {copy.land.cta}

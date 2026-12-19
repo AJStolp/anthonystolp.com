@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { linkCtaProps } from "@/lib/cta";
 import { Fragment } from "react";
 import raw from "@content/pages/home-value";
 import { Runs } from "@/content/runs";
@@ -216,7 +217,7 @@ function AreaLinks() {
             >
               {county.places.map((c) => (
                 <li key={c.slug}>
-                  <Link href={valueHref(c.slug)} className={AREA_LINK}>
+                  <Link href={valueHref(c.slug)} {...linkCtaProps("home_value", valueHref(c.slug))} className={AREA_LINK}>
                     {c.name} {copy.areas.townLink}
                   </Link>
                 </li>
@@ -233,7 +234,7 @@ function AreaLinks() {
         <ul aria-labelledby="guides-heading" className="mt-6 space-y-2">
           {GUIDES.map((g) => (
             <li key={g.href}>
-              <Link href={g.href} className={AREA_LINK}>
+              <Link href={g.href} {...linkCtaProps("home_value", g.href)} className={AREA_LINK}>
                 {g.label}
               </Link>
             </li>

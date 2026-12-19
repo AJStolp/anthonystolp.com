@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ctaProps, linkCtaProps } from "@/lib/cta";
 import raw from "@content/pages/sell";
 import { load } from "@/content/load";
 import { Runs } from "@/content/runs";
@@ -107,6 +108,7 @@ export default function SellPage() {
         <div className="mt-10 flex flex-col gap-4 sm:flex-row">
           <Link
             href={copy.primary.href}
+            {...ctaProps("sell.primary")}
             className="inline-flex items-center justify-center border border-ink bg-ink px-8 py-4 text-center text-[12px] uppercase tracking-[0.32em] text-white transition-all hover:bg-transparent hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/60 focus-visible:ring-offset-2 focus-visible:ring-offset-white"
           >
             {copy.primary.text}
@@ -167,13 +169,13 @@ export default function SellPage() {
           {copy.sale.body}
         </p>
         <p className="mt-4">
-          <Link href={copy.sale.link.href} className={TEXT_LINK}>
+          <Link href={copy.sale.link.href} {...ctaProps("sell.sale")} className={TEXT_LINK}>
             {copy.sale.link.text}
           </Link>
         </p>
         {SALE_REVIEW ? (
           <div className="mt-10">
-            <ReviewQuote review={SALE_REVIEW} />
+            <ReviewQuote review={SALE_REVIEW} placement="sell" />
           </div>
         ) : null}
       </section>
@@ -189,7 +191,7 @@ export default function SellPage() {
         <ul aria-labelledby="guides-heading" className="mt-6 space-y-2">
           {GUIDES.map((g) => (
             <li key={g.href}>
-              <Link href={g.href} className={TEXT_LINK}>
+              <Link href={g.href} {...linkCtaProps("sell", g.href)} className={TEXT_LINK}>
                 {g.label}
               </Link>
             </li>
@@ -212,7 +214,7 @@ export default function SellPage() {
         </dl>
         <p className="mt-10 max-w-xl text-[15px] leading-[1.7] text-ink-soft/80">
           {copy.closing.lead}{" "}
-          <Link href={copy.closing.link.href} className={INLINE_LINK}>
+          <Link href={copy.closing.link.href} {...ctaProps("sell.closing")} className={INLINE_LINK}>
             {copy.closing.link.text}
           </Link>
           {copy.closing.tail}

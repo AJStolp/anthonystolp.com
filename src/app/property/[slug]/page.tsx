@@ -7,6 +7,7 @@ import { PropertyPhoto } from "@/components/PropertyPhoto";
 import { SaveHomeForm } from "@/components/SaveHomeForm";
 import { getAgentProfile } from "@/lib/agent-profile";
 import { smsHref, telHref } from "@/lib/phone";
+import { ctaProps } from "@/lib/cta";
 import { PublicShell } from "@/components/PublicShell";
 import { ReviewQuote } from "@/components/ReviewQuote";
 import { reviewForProperty } from "@/lib/reviews";
@@ -346,7 +347,7 @@ export default async function PropertyPage({
           {/* What the client said about this sale, right after the story of it. */}
           {review && (
             <section aria-label={fillSlots(copy.reviewLabel, { role: review.role.toLowerCase() })} className="mt-12 max-w-2xl border-l-2 border-accent-soft pl-6">
-              <ReviewQuote review={review} />
+              <ReviewQuote review={review} placement="property" />
             </section>
           )}
 
@@ -370,6 +371,7 @@ export default async function PropertyPage({
               {lender.applyUrl && (
                 <a
                   href={lender.applyUrl}
+                  {...ctaProps("property.lender_apply")}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="mt-3 inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.24em] text-ink/70 underline underline-offset-4 transition-colors hover:text-ink"
@@ -401,6 +403,7 @@ export default async function PropertyPage({
                 </p>
                 <Link
                   href={`/home-value?utm_source=property&utm_campaign=${p.slug}`}
+                  {...ctaProps("property.sell_cta")}
                   className="group mt-8 inline-flex items-center justify-center gap-3 border border-white/40 px-7 py-4 text-[11px] uppercase tracking-[0.32em] text-white transition-all hover:border-white hover:bg-white hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
                 >
                   {copy.sold.cta}

@@ -5,6 +5,7 @@ import { LenisProvider } from "@/components/LenisProvider";
 import { Pixels } from "@/components/Pixels";
 import { TrackingInit } from "@/components/TrackingInit";
 import { ContactClickTracking } from "@/components/ContactClickTracking";
+import { CtaClickTracking } from "@/components/CtaClickTracking";
 import { MobileContactBar } from "@/components/MobileContactBar";
 import { getAgentProfile } from "@/lib/agent-profile";
 import { OG_IMAGES } from "@/lib/og";
@@ -113,6 +114,7 @@ export default function RootLayout({
         <Pixels />
         <TrackingInit />
         <ContactClickTracking />
+        <CtaClickTracking />
         <LenisProvider>{children}</LenisProvider>
         <MobileContactBar cell={getAgentProfile().mobilePhone} copy={chrome.contactBar} />
       </body>

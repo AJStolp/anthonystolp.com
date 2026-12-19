@@ -105,7 +105,7 @@ export default async function BlogPostPage({ params }: Props) {
               </h2>
             ) : (
               <p key={i}>
-                <Runs runs={block.paragraph} linkClassName={link} />
+                <Runs runs={block.paragraph} linkClassName={link} placement="blog_post" />
               </p>
             ),
           )}
