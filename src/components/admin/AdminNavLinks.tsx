@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-type AdminSection = "leads" | "pages" | "properties" | "newsletter";
+type AdminSection = "leads" | "pages" | "properties" | "newsletter" | "links";
 
 export function AdminNavLinks({ current }: { current: AdminSection }) {
   return (
@@ -16,6 +16,9 @@ export function AdminNavLinks({ current }: { current: AdminSection }) {
       </Item>
       <Item href="/admin/newsletter" active={current === "newsletter"}>
         Newsletter
+      </Item>
+      <Item href="/admin/links" active={current === "links"}>
+        Short links
       </Item>
     </nav>
   );

@@ -16,8 +16,8 @@ const menu = renderToStaticMarkup(
 const links = [...menu.matchAll(/href="([^"]*)"/g)].map((m) => m[1]!);
 
 describe("the admin menu", () => {
-  test("links to the four admin areas and not to reports", () => {
-    expect(links).toEqual(["/admin/leads", "/admin/pages", "/admin/properties", "/admin/newsletter"]);
+  test("links to the five admin areas and not to reports", () => {
+    expect(links).toEqual(["/admin/leads", "/admin/pages", "/admin/properties", "/admin/newsletter", "/admin/links"]);
     expect(menu).not.toContain("Reports");
   });
 
