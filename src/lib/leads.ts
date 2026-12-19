@@ -263,16 +263,19 @@ export async function leadExists(db: SupabaseClient, leadId: string): Promise<bo
   return data !== null;
 }
 
+export type FormLeadSaved = { saved: true; id: string } | { saved: false; error: unknown };
+
 /**
  * Saves a site form's person, with the form's details as a note, and points
  * the form's own row at them. Never throws: a failure here must not cost the
- * form or its email.
+ * form or its email. It says whether it saved, so /api/lead can alert
+ * Anthony when it did not (T-218).
  */
 export async function saveFormLead(
   getDb: () => SupabaseClient,
   details: LeadDetails & { note?: string | null },
   funnelLeadId: string | null,
-): Promise<void> {
+): Promise<FormLeadSaved> {
   try {
     const db = getDb();
     const { id } = await saveLead(db, details);
@@ -284,7 +287,9 @@ export async function saveFormLead(
       check(error, "pointing the form at the lead");
     }
     if (details.note) await addNote(db, id, details.note, "anthonystolp.com");
+    return { saved: true, id };
   } catch (err) {
     console.error(`[leads] ${details.source} person not saved:`, err);
+    return { saved: false, error: err };
   }
 }

@@ -1,13 +1,21 @@
 import { beforeEach, describe, expect, mock, test } from "bun:test";
 import { fakeSupabase, type FakeSupabase } from "@/test/fake-supabase";
 
-// What the route hands to Resend, one entry per emails.send call.
+// What the route hands to Resend, one entry per emails.send call. A message
+// `failSend` picks is refused, as Resend refuses one when it is down; it is
+// kept in `refused` instead.
 const sent: Record<string, unknown>[] = [];
+const refused: Record<string, unknown>[] = [];
+let failSend: ((msg: Record<string, unknown>) => boolean) | null = null;
 
 mock.module("resend", () => ({
   Resend: class {
     emails = {
       send: async (msg: Record<string, unknown>) => {
+        if (failSend?.(msg)) {
+          refused.push(msg);
+          return { data: null, error: { name: "application_error", message: "Resend is down" } };
+        }
         sent.push(msg);
         return { data: { id: "test" }, error: null };
       },
@@ -81,6 +89,8 @@ async function submit(source: string) {
 
 beforeEach(() => {
   sent.length = 0;
+  refused.length = 0;
+  failSend = null;
   deferred.length = 0;
   drafts.length = 0;
   db = null;
@@ -652,5 +662,229 @@ describe("a test submission", () => {
     await flush();
     const signup = db.tables.funnel_leads.find((r) => r.source === "market-report-subscribe");
     expect(signup).toMatchObject({ is_test: true });
+  });
+});
+
+// T-218: a lost part of a lead alerts Anthony after the response, once per
+// source in a 15 minute window, and records a lead_alert row every time. The
+// form's answer is what it always was.
+describe("a lead that fails to save or to email", () => {
+  const send = (fields: Record<string, unknown> = {}) =>
+    POST(
+      new Request("http://localhost:3000/api/lead", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          origin: "http://localhost:3000",
+          "x-forwarded-for": `10.0.11.${++ip}`,
+        },
+        body: JSON.stringify({
+          source: "contact-form",
+          funnelStep: "completed",
+          name: "Sam Tester",
+          firstName: "Sam",
+          lastName: "Tester",
+          email: "sam@example.com",
+          phone: "262-555-0100",
+          visitorId: "visitor-1",
+          hp_ref_x7: "",
+          ...fields,
+        }),
+      }),
+    );
+  const alerts = () => sent.filter((m) => String(m.subject).startsWith("[ALERT]"));
+  const rows = () => (db!.tables.tracking_events ?? []).filter((r) => r.event === "lead_alert");
+  const quiet = async (run: () => Promise<void>) => {
+    const error = console.error;
+    const warn = console.warn;
+    console.error = () => {};
+    console.warn = () => {};
+    try {
+      await run();
+    } finally {
+      console.error = error;
+      console.warn = warn;
+    }
+  };
+
+  test("a row that does not save: one alert, one row, and the same answer", () =>
+    quiet(async () => {
+      db = fakeSupabase({ funnel_leads: [] }, { unique: LEAD_TABLES, failOps: new Set(["funnel_leads:insert"]) });
+      const res = await send();
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ ok: true, leadId: null, accepted: true });
+      expect(alerts()).toHaveLength(0);
+      await flush();
+      expect(alerts()).toHaveLength(1);
+      expect(alerts()[0]).toMatchObject({
+        to: "anthony@exsellexperts.com",
+        subject: "[ALERT] Lead not saved: Contact form",
+      });
+      expect(String(alerts()[0]!.text)).toContain("funnel_leads unavailable");
+      expect(String(alerts()[0]!.text)).toContain("sam@example.com");
+      expect(rows()).toHaveLength(1);
+      expect(rows()[0]).toMatchObject({
+        visitor_id: "visitor-1",
+        lead_id: null,
+        path: "/api/lead",
+        properties: { failure: "save", source: "contact-form", error: "funnel_leads unavailable", emailed: true },
+      });
+      // The submitted details stay in the email, never in the row.
+      expect(JSON.stringify(rows()[0])).not.toContain("sam@example.com");
+    }));
+
+  test("the same failure again inside the window: a row, and no second alert", () =>
+    quiet(async () => {
+      db = fakeSupabase({ funnel_leads: [] }, { unique: LEAD_TABLES, failOps: new Set(["funnel_leads:insert"]) });
+      for (let i = 0; i < 3; i++) {
+        const res = await send();
+        expect(await res.json()).toMatchObject({ ok: true, accepted: true });
+      }
+      await flush();
+      expect(alerts()).toHaveLength(1);
+      expect(rows().map((r) => (r.properties as { emailed: boolean }).emailed)).toEqual([true, false, false]);
+    }));
+
+  test("another form's failure in the same window still alerts", () =>
+    quiet(async () => {
+      db = fakeSupabase({ funnel_leads: [] }, { unique: LEAD_TABLES, failOps: new Set(["funnel_leads:insert"]) });
+      await send();
+      await send({ source: "northwoods" });
+      await flush();
+      expect(alerts().map((m) => m.subject)).toEqual([
+        "[ALERT] Lead not saved: Contact form",
+        "[ALERT] Lead not saved: Northwoods contact form",
+      ]);
+    }));
+
+  test("a test submission's failure does not use up a real one's alert", () =>
+    quiet(async () => {
+      db = fakeSupabase({ funnel_leads: [] }, { unique: LEAD_TABLES, failOps: new Set(["funnel_leads:insert"]) });
+      await send({ email: "anthony+e2e-contact@exsellexperts.com" });
+      await send();
+      await flush();
+      expect(alerts().map((m) => m.subject)).toEqual([
+        "[ALERT] Lead not saved: Contact form (test submission)",
+        "[ALERT] Lead not saved: Contact form",
+      ]);
+      expect(rows()[0]!.properties).toMatchObject({ is_test: true });
+      expect(rows()[1]!.properties).not.toHaveProperty("is_test");
+    }));
+
+  test("an email that does not go out: still a 502, then one alert and one row", () =>
+    quiet(async () => {
+      db = fakeSupabase({ funnel_leads: [] }, { unique: LEAD_TABLES });
+      failSend = (m) => String(m.subject).startsWith("New ");
+      const res = await send();
+      expect(res.status).toBe(502);
+      expect(await res.json()).toEqual({ error: "Failed to send email" });
+      await flush();
+      expect(refused).toHaveLength(1);
+      expect(alerts()).toHaveLength(1);
+      expect(alerts()[0]!.subject).toBe("[ALERT] Lead email failed: Contact form");
+      expect(String(alerts()[0]!.text)).toContain("262-555-0100");
+      const leadId = db.tables.funnel_leads[0]!.id;
+      expect(rows()).toMatchObject([
+        {
+          lead_id: leadId,
+          properties: { failure: "email", source: "contact-form", error: "application_error: Resend is down", emailed: true },
+        },
+      ]);
+    }));
+
+  test("with Resend down for the alert too, the row is the record", () =>
+    quiet(async () => {
+      db = fakeSupabase({ funnel_leads: [] }, { unique: LEAD_TABLES });
+      failSend = () => true;
+      expect((await send()).status).toBe(502);
+      await flush();
+      expect(sent).toHaveLength(0);
+      expect(refused.map((m) => m.subject)).toEqual([
+        "New contact form: Sam Tester",
+        "[ALERT] Lead email failed: Contact form",
+      ]);
+      expect(rows()).toMatchObject([{ properties: { failure: "email", emailed: false } }]);
+    }));
+
+  test("with Supabase down entirely, the alert still goes out", () =>
+    quiet(async () => {
+      db = fakeSupabase({}, { failTables: ["funnel_leads", "tracking_events"], failRpc: true });
+      const res = await send({ source: "listing-alert" });
+      expect(await res.json()).toMatchObject({ ok: true, accepted: true, leadId: null });
+      await flush();
+      expect(alerts().map((m) => m.subject)).toContain("[ALERT] Lead not saved: Listing alert sign up");
+    }));
+
+  test("a person that does not save alerts too", () =>
+    quiet(async () => {
+      db = fakeSupabase({ funnel_leads: [] }, { failTables: ["leads", "lead_emails"] });
+      expect((await send()).status).toBe(200);
+      await flush();
+      expect(alerts().map((m) => m.subject)).toEqual(["[ALERT] Lead person not saved: Contact form"]);
+      expect(rows()).toMatchObject([
+        { lead_id: db.tables.funnel_leads[0]!.id, properties: { failure: "person", emailed: true } },
+      ]);
+    }));
+
+  test("an update naming a row this visitor does not own is refused, not alerted", () =>
+    quiet(async () => {
+      db = fakeSupabase({ funnel_leads: [{ id: "00000000-0000-4000-8000-000000000001", visitor_id: "someone-else" }] });
+      const res = await send({
+        source: "home-value",
+        funnelStep: "address-only",
+        leadId: "00000000-0000-4000-8000-000000000001",
+        address: "1 Main St",
+      });
+      expect(res.status).toBe(200);
+      await flush();
+      expect(alerts()).toHaveLength(0);
+      expect(rows()).toHaveLength(0);
+    }));
+
+  test("a form the route does not know is alerted as other", () =>
+    quiet(async () => {
+      db = fakeSupabase({ funnel_leads: [] }, { unique: LEAD_TABLES, failOps: new Set(["funnel_leads:insert"]) });
+      await send({ source: "made-up-1" });
+      await send({ source: "made-up-2" });
+      await flush();
+      expect(alerts()).toHaveLength(1);
+      expect(rows().map((r) => (r.properties as { source: string }).source)).toEqual(["other", "other"]);
+    }));
+
+  test("nothing alerts when the lead saves and emails", async () => {
+    db = fakeSupabase({ funnel_leads: [] }, { unique: LEAD_TABLES });
+    expect((await send()).status).toBe(200);
+    await flush();
+    expect(alerts()).toHaveLength(0);
+    expect(rows()).toHaveLength(0);
+  });
+});
+
+// T-218: the live lead check reads the "new lead" email's Resend id from the
+// answer to a test submission. A real visitor's answer is unchanged.
+describe("the answer's notificationId", () => {
+  const send = (email: string) =>
+    POST(
+      new Request("http://localhost:3000/api/lead", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          origin: "http://localhost:3000",
+          "x-forwarded-for": `10.0.12.${++ip}`,
+        },
+        body: JSON.stringify({ source: "contact-form", funnelStep: "completed", name: "Sam Tester", email }),
+      }),
+    );
+
+  test("a test submission gets the email's Resend id", async () => {
+    db = fakeSupabase({ funnel_leads: [] }, { unique: LEAD_TABLES });
+    const body = await (await send("anthony+e2e-contact@exsellexperts.com")).json();
+    expect(body).toMatchObject({ ok: true, accepted: true, notificationId: "test" });
+  });
+
+  test("a real visitor does not", async () => {
+    db = fakeSupabase({ funnel_leads: [] }, { unique: LEAD_TABLES });
+    const body = await (await send("sam@example.com")).json();
+    expect(Object.keys(body).sort()).toEqual(["accepted", "leadId", "ok"]);
   });
 });

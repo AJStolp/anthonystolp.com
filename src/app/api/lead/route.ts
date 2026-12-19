@@ -4,6 +4,13 @@ import { z } from "zod";
 import { generateDraft, type LeadDraftInput } from "@/lib/ai-draft";
 import { runLeadDefenses } from "@/lib/bot-defense";
 import { recordRejection, rejectionRow, type Rejection } from "@/lib/lead-rejections";
+import {
+  alertWindowAllows,
+  raiseLeadAlert,
+  type AlertMail,
+  type LeadAlert,
+  type LeadFailure,
+} from "@/lib/lead-alerts";
 import { isTestSubmission } from "@/lib/test-lead";
 import { getSupabase } from "@/lib/supabase-server";
 import { resolveToken, type LinkTokenContext } from "@/lib/link-tokens";
@@ -242,7 +249,28 @@ export async function POST(req: Request) {
   // and gets no AI draft (src/lib/test-lead.ts).
   const isTest = isTestSubmission({ email: lead.email, utmCampaign: lead.utm?.campaign });
 
-  const leadId = await persistLead(lead, { userAgent, ip, linkToken, isTest });
+  // A part of the lead that is lost alerts Anthony after the response
+  // (src/lib/lead-alerts.ts, T-218). The answer to the form never changes.
+  const alert = (failure: LeadFailure, error: unknown, about: LeadInput, savedId: string | null) => {
+    const known = Object.hasOwn(sourceLabel, about.source);
+    const details: LeadAlert = {
+      failure,
+      source: known ? about.source : "other",
+      sourceLabel: known ? sourceLabel[about.source]! : `Unknown form (${about.source.slice(0, 64)})`,
+      error,
+      isTest,
+      leadId: savedId,
+      visitorId: about.visitorId,
+      name: about.name,
+      email: about.email,
+      phone: about.phone,
+    };
+    after(() => raiseLeadAlert(details, ALERT_DEPS));
+  };
+
+  const saved = await persistLead(lead, { userAgent, ip, linkToken, isTest });
+  if (saved.failure !== undefined) alert("save", saved.failure, lead, null);
+  const leadId = saved.id;
 
   // Backfill: link prior anonymous tracking_events to this lead so the inbox
   // can show the visitor's full activity history. Best-effort, non-blocking.
@@ -265,14 +293,17 @@ export async function POST(req: Request) {
 
   // ── 2. Send email notification (only on completed funnel step) ──
 
+  let notificationId: string | null = null;
   if (lead.funnelStep === "completed") {
-    const emailError = await sendNotificationEmail(lead);
-    if (emailError) {
+    const notification = await sendNotificationEmail(lead);
+    if (!notification.sent) {
+      alert("email", notification.error, lead, leadId);
       return NextResponse.json(
         { error: "Failed to send email" },
         { status: 502 },
       );
     }
+    notificationId = notification.id;
 
     // Auto-reply to the lead for funnels where it makes sense.
     if (lead.source === "home-value" && lead.email) {
@@ -283,7 +314,12 @@ export async function POST(req: Request) {
 
     // The person is saved after the response, and can never fail the form.
     const person = personFrom(lead);
-    if (person) after(() => saveFormLead(getSupabase, { ...person, isTest }, leadId));
+    if (person) {
+      after(async () => {
+        const result = await saveFormLead(getSupabase, { ...person, isTest }, leadId);
+        if (!result.saved) alert("person", result.error, lead, leadId);
+      });
+    }
 
     // A River Report signup is not on the list until its confirm link is
     // clicked. The confirm email goes out after the response, so a Resend
@@ -326,7 +362,9 @@ export async function POST(req: Request) {
       };
       after(async () => {
         try {
-          const signupId = await persistLead(signup, { userAgent, ip, isTest });
+          const signupSaved = await persistLead(signup, { userAgent, ip, isTest });
+          if (signupSaved.failure !== undefined) alert("save", signupSaved.failure, signup, null);
+          const signupId = signupSaved.id;
           if (!signupId) return;
           await sendNewsletterConfirm(getSupabase(), {
             leadId: signupId,
@@ -358,24 +396,64 @@ export async function POST(req: Request) {
   // it so a bot tripping the trap never counts as a conversion. Deliberately
   // not keyed off leadId: a lead whose Supabase write failed still reached the
   // inbox by email and is still a real conversion.
-  return NextResponse.json({ ok: true, leadId, accepted: true });
+  //
+  // A test submission also gets the Resend id of the "new lead" email, which
+  // is how the live lead check (tests/live) proves the email went out. A
+  // real visitor's answer is unchanged.
+  return NextResponse.json({
+    ok: true,
+    leadId,
+    accepted: true,
+    ...(isTest && notificationId ? { notificationId } : {}),
+  });
 }
+
+// ── Alerts ─────────────────────────────────────────────────────────────────
+
+// Sent with the same key and from the same address as the "new lead" email,
+// so a Resend outage loses both; the lead_alert row and the log are the
+// record then.
+async function sendAlertEmail(mail: AlertMail): Promise<void> {
+  const apiKey = process.env.RESEND_API_KEY;
+  if (!apiKey) throw new Error("RESEND_API_KEY is not set");
+  const res = await new Resend(apiKey).emails.send({
+    from: `Anthony Stolp Site <${FROM_EMAIL}>`,
+    to: TO_EMAIL,
+    subject: mail.subject,
+    text: mail.text,
+  });
+  if (res.error) throw new Error(`Resend: ${res.error.message}`);
+}
+
+const ALERT_DEPS = {
+  getDb: getSupabase,
+  send: sendAlertEmail,
+  allow: alertWindowAllows,
+};
 
 // ── Persistence ────────────────────────────────────────────────────────────
 
 type PersistedLinkToken = { token: string; context: LinkTokenContext | null };
 
+// The row's id, or null with `failure` set when the save failed. A refused
+// update (no visitorId, or no row for that id and visitor) is not a failure:
+// nothing was lost, the request named a row it does not own.
+type Persisted = { id: string | null; failure?: unknown };
+
+// PostgREST's answer when .single() matched no row.
+const NO_ROW = "PGRST116";
+
 async function persistLead(
   lead: LeadInput,
   ctx: { userAgent?: string; ip?: string; linkToken?: PersistedLinkToken; isTest: boolean },
-): Promise<string | null> {
+): Promise<Persisted> {
   let supabase;
   try {
     supabase = getSupabase();
   } catch (err) {
-    // Supabase not configured — log and continue. The email channel still works.
+    // Supabase not configured: log and continue. The email channel still works.
     console.error("[lead] Supabase not configured, skipping persistence:", err);
-    return null;
+    return { id: null, failure: err };
   }
 
   const row = {
@@ -432,7 +510,7 @@ async function persistLead(
       console.warn(
         "[lead] update requested without visitorId; refusing unbounded update by id",
       );
-      return null;
+      return { id: null };
     }
     const { data, error } = await supabase
       .from("funnel_leads")
@@ -443,9 +521,9 @@ async function persistLead(
       .single();
     if (error) {
       console.error("[lead] Supabase update failed:", error);
-      return null;
+      return error.code === NO_ROW ? { id: null } : { id: null, failure: error };
     }
-    return data?.id ?? null;
+    return { id: data?.id ?? null };
   }
 
   const { data, error } = await supabase
@@ -455,18 +533,20 @@ async function persistLead(
     .single();
   if (error) {
     console.error("[lead] Supabase insert failed:", error);
-    return null;
+    return { id: null, failure: error };
   }
-  return data?.id ?? null;
+  return { id: data?.id ?? null };
 }
 
 // ── Email: notification to AJ ──────────────────────────────────────────────
 
-async function sendNotificationEmail(lead: LeadInput): Promise<boolean> {
+type Notification = { sent: true; id: string | null } | { sent: false; error: unknown };
+
+async function sendNotificationEmail(lead: LeadInput): Promise<Notification> {
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) {
     console.error("[lead] RESEND_API_KEY is not set");
-    return true; // treat as error
+    return { sent: false, error: new Error("RESEND_API_KEY is not set") };
   }
 
   const resend = new Resend(apiKey);
@@ -532,22 +612,29 @@ async function sendNotificationEmail(lead: LeadInput): Promise<boolean> {
     </div>
   `;
 
-  const res = await resend.emails.send({
-    from: `Anthony Stolp Site <${FROM_EMAIL}>`,
-    to: TO_EMAIL,
-    // Jay works the Northwoods page with Anthony and gets its leads too.
-    cc: northwoodsCc(lead.source),
-    replyTo: lead.email ?? undefined,
-    subject,
-    text,
-    html,
-  });
+  let res: Awaited<ReturnType<typeof resend.emails.send>>;
+  try {
+    res = await resend.emails.send({
+      from: `Anthony Stolp Site <${FROM_EMAIL}>`,
+      to: TO_EMAIL,
+      // Jay works the Northwoods page with Anthony and gets its leads too.
+      cc: northwoodsCc(lead.source),
+      replyTo: lead.email ?? undefined,
+      subject,
+      text,
+      html,
+    });
+  } catch (err) {
+    // A send that throws, as on a network failure, is a failed email too.
+    console.error("[lead] Resend send threw:", err);
+    return { sent: false, error: err };
+  }
 
   if (res.error) {
     console.error("[lead] Resend error:", res.error);
-    return true;
+    return { sent: false, error: res.error };
   }
-  return false;
+  return { sent: true, id: res.data?.id ?? null };
 }
 
 // ── Email: auto-reply for home-value funnel ────────────────────────────────
