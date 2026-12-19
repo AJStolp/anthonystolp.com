@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { nichePath } from "@/lib/niche-paths";
 
 type FormState = {
   slug: string;
@@ -143,7 +144,7 @@ export function NichePageForm({ mode, initial, slug: editSlug }: Props) {
 
   async function onDelete() {
     if (!editSlug) return;
-    if (!confirm(`Delete /search/${editSlug}? This cannot be undone.`)) return;
+    if (!confirm(`Delete ${nichePath(editSlug)}? This cannot be undone.`)) return;
     setSubmitting(true);
     try {
       const res = await fetch(`/api/admin/pages/${editSlug}`, {
@@ -322,7 +323,7 @@ export function NichePageForm({ mode, initial, slug: editSlug }: Props) {
           onChange={(e) => update("active", e.target.checked)}
           className="h-4 w-4 accent-ink"
         />
-        Active (published; visitors can reach /search/{state.slug || "<slug>"})
+        Active (published; visitors can reach {state.slug ? nichePath(state.slug) : "/search/<slug>"})
       </label>
 
       {error ? (

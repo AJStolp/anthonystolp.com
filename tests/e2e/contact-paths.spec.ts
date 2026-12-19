@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { chrome, fillSlots, forms, home, seasonal, sections } from "./site-copy";
 import northwoods from "../../content/pages/northwoods";
 import searchTemplate from "../../content/templates/search";
+import { pageAt } from "../moved-pages";
 
 // v4 handoff (2026-11-20): every page reaches Anthony in one tap on a phone,
 // city pages show his number near the top, and each tap is counted.
@@ -56,7 +57,7 @@ test.describe("/privacy names the brokerage with the pipe", () => {
 });
 
 test.describe("Sticky Call and Text bar", () => {
-  for (const path of ["/", "/search/cedarburg-homes-for-sale", "/home-value", "/about", "/northwoods", "/buy"]) {
+  for (const path of ["/", "/homes-for-sale/cedarburg-wi", "/home-value", "/about", "/northwoods", "/buy"]) {
     test(`${path} shows it on phones only`, async ({ page }) => {
       await page.goto(path);
       const bar = page.getByRole("navigation", { name: chrome.contactBar.label });
@@ -78,13 +79,13 @@ test.describe("Sticky Call and Text bar", () => {
   test("taps are counted as call_click and text_click", async ({ page }) => {
     test.skip(!isMobile(), "the bar is phone only");
     const events = await watchContactEvents(page);
-    await page.goto("/search/cedarburg-homes-for-sale");
+    await page.goto("/homes-for-sale/cedarburg-wi");
     const bar = page.getByRole("navigation", { name: chrome.contactBar.label });
     await bar.getByRole("link", { name: chrome.contactBar.callLabel }).click();
     await bar.getByRole("link", { name: chrome.contactBar.textLabel }).click();
     await expect.poll(events).toEqual([
-      "call_click:sticky_bar:/search/cedarburg-homes-for-sale",
-      "text_click:sticky_bar:/search/cedarburg-homes-for-sale",
+      "call_click:sticky_bar:/homes-for-sale/cedarburg-wi",
+      "text_click:sticky_bar:/homes-for-sale/cedarburg-wi",
     ]);
   });
 
@@ -103,7 +104,7 @@ test.describe("Phone line near the top of the city pages", () => {
   for (const town of TOWNS) {
     for (const kind of ["homes-for-sale", "home-value"]) {
       test(`${town}-${kind}`, async ({ page }) => {
-        await page.goto(`/search/${town}-${kind}`);
+        await page.goto(pageAt(`${town}-${kind}`));
         const line = page.locator("p", { hasText: PHONE_LINE.lead });
         await expect(line).toHaveText(`${PHONE_LINE.lead} (262) 483-7932${PHONE_LINE.tail}`);
         await expect(line.getByRole("link")).toHaveAttribute("href", CELL_TEL);
@@ -116,7 +117,7 @@ test.describe("Phone line near the top of the city pages", () => {
   }
 
   test("is not on the seller guides", async ({ page }) => {
-    await page.goto("/search/selling-an-inherited-house-wisconsin");
+    await page.goto("/guides/selling-an-inherited-house-wisconsin");
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await expect(page.getByText(PHONE_LINE.lead)).toHaveCount(0);
   });
@@ -240,7 +241,7 @@ test.describe("Northwoods lists Jay and Anthony", () => {
 });
 
 test.describe("Every other page has one contact, Anthony", () => {
-  for (const path of ["/", "/buy", "/home-value", "/about", "/search/cedarburg-homes-for-sale"]) {
+  for (const path of ["/", "/buy", "/home-value", "/about", "/homes-for-sale/cedarburg-wi"]) {
     test(`${path} has no trace of Jay, and says Email Me`, async ({ page }) => {
       const html = await (await page.request.get(path)).text();
       expect(html).not.toContain("jaystolp@");

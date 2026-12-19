@@ -7,6 +7,7 @@ import { about, asHtml, buy, homeValue, runsText } from "./copy/buy-home-value-a
 import northwoods from "../../content/pages/northwoods";
 import searchTemplate from "../../content/templates/search";
 import propertyTemplate from "../../content/templates/property";
+import { pageAt } from "../moved-pages";
 
 // The open house sign in's words, from content/templates/property.ts (T-220).
 const SIGN_IN = propertyTemplate.signIn;
@@ -226,7 +227,7 @@ test.describe("Titles fit in a search result", () => {
   for (const path of [
     "/northwoods",
     "/search/selling-a-house-during-divorce-wisconsin",
-    "/search/selling-an-inherited-house-wisconsin",
+    "/guides/selling-an-inherited-house-wisconsin",
     "/search/selling-before-foreclosure-wisconsin",
     "/search/downsizing-in-wisconsin",
   ]) {
@@ -308,7 +309,7 @@ test.describe("Niche landing pages", () => {
   test("a home value city page's address box carries the address to /home-value, out of the URL", async ({ page }) => {
     const loaded: string[] = [];
     page.on("framenavigated", (f) => { if (f === page.mainFrame()) loaded.push(f.url()); });
-    await page.goto("/search/cedarburg-home-value");
+    await page.goto("/home-value/cedarburg-wi");
     await expect(page.getByRole("heading", { name: /what is my cedarburg home worth/i })).toBeVisible();
     const address = page.getByLabel(searchTemplate.cta.sell.label);
     await expect(address).toHaveAttribute("placeholder", fillSlots(searchTemplate.cta.sell.townPlaceholder, { town: "Cedarburg" }));
@@ -355,7 +356,7 @@ const LISTING_LINKS: {
       ["ozaukee-county", "Ozaukee County", "county-Ozaukee"],
     ] as const
   ).map(([key, town, place]) => ({
-    path: `/search/${key}-homes-for-sale`,
+    path: pageAt(`${key}-homes-for-sale`),
     text: fillSlots(searchTemplate.cta.buy.townLink, { town }),
     pathname: `/properties/${place},%20WI/`,
     listingType: "Residential" as const,
@@ -421,7 +422,7 @@ test.describe("Listings links work with JavaScript off", () => {
   });
 
   for (const [path, line] of [
-    ["/search/cedarburg-homes-for-sale", alertsLine("Cedarburg")],
+    ["/homes-for-sale/cedarburg-wi", alertsLine("Cedarburg")],
     ["/search/thiensville-homes-for-sale", alertsLine("Thiensville")],
     ["/northwoods", alertsLine()],
     ["/buy", alertsLine()],
@@ -438,7 +439,7 @@ test.describe("Listings links work with JavaScript off", () => {
   }
 
   test("a town page's alerts target is its listing alert card", async ({ page }) => {
-    await page.goto("/search/cedarburg-homes-for-sale");
+    await page.goto("/homes-for-sale/cedarburg-wi");
     await expect(
       page.locator("#alerts").getByRole("heading", { name: fillSlots(forms.listingAlert.heading, { town: "Cedarburg" }) }),
     ).toHaveCount(1);
