@@ -12,7 +12,10 @@ import {
   type LeadFailure,
 } from "@/lib/lead-alerts";
 import { isTestSubmission } from "@/lib/test-lead";
-import { resolveFirstTouch } from "@/lib/first-touch";
+import { resolveFirstTouch, type ResolvedFirstTouch } from "@/lib/first-touch";
+import { isRegisteredFormId, UNKNOWN_ID } from "@/lib/form-ids";
+import { isRegisteredCta } from "@/lib/cta";
+import { attributionOf, cameFrom, lastTouch } from "@/lib/lead-attribution";
 import { landingPath, normalizeUtmValue } from "@/lib/landing-path";
 import { getSupabase } from "@/lib/supabase-server";
 import { resolveToken, type LinkTokenContext } from "@/lib/link-tokens";
@@ -78,6 +81,22 @@ const firstTouchSchema = z
 // sends wbraid/gbraid instead of gclid on iOS-privacy traffic, so all three are
 // carried separately. clickAt is when the click was first seen: Google drops an
 // offline conversion uploaded more than 90 days after the click.
+// A form's id (src/lib/form-ids.ts) and the last CTA clicked before it
+// (src/lib/cta.ts), both kept on the CRM lead's attribution (T-242). One that
+// is not registered, too long or not text is kept as "unknown", never a
+// reason to turn the lead away.
+const MAX_ID_LENGTH = 128;
+const registeredId = (isRegistered: (id: string) => boolean) =>
+  z
+    .unknown()
+    .transform((value): string | undefined => {
+      if (value === undefined || value === null || value === "") return undefined;
+      if (typeof value !== "string") return UNKNOWN_ID;
+      const id = value.trim();
+      return id.length <= MAX_ID_LENGTH && isRegistered(id) ? id : UNKNOWN_ID;
+    })
+    .optional();
+
 const clickSchema = z
   .object({
     gclid: z.string().max(256).optional(),
@@ -167,6 +186,15 @@ const schema = z.object({
     .transform((v) => landingPath(v) ?? undefined)
     .optional(),
   firstTouch: firstTouchSchema,
+  formId: registeredId(isRegisteredFormId),
+  entryCtaId: registeredId((id) => isRegisteredCta(id)),
+  // The page the form was sent from, kept as landingPage is.
+  pagePath: z
+    .string()
+    .max(2048)
+    .transform((v) => landingPath(v) ?? undefined)
+    .optional()
+    .catch(undefined),
   // Which signup on the page sent it, e.g. "home" or "footer" (T-113).
   placement: z.string().max(64).optional(),
 });
@@ -327,7 +355,14 @@ export async function POST(req: Request) {
 
   let notificationId: string | null = null;
   if (lead.funnelStep === "completed") {
-    const notification = await sendNotificationEmail(lead);
+    // The same "Came from" line the admin shows, from what the row was saved
+    // with, or the browser's first touch when the save failed (T-242).
+    const firstTouch = saved.firstTouch ?? lead.firstTouch;
+    const attribution = attributionOf({ ...lead, firstTouch }, leadId);
+    const notification = await sendNotificationEmail(lead, {
+      cameFrom: cameFrom(attribution),
+      lastTouch: lastTouch(attribution),
+    });
     if (!notification.sent) {
       alert("email", notification.error, lead, leadId);
       return NextResponse.json(
@@ -389,8 +424,15 @@ export async function POST(req: Request) {
         postalCode: lead.postalCode,
         termsConsent: lead.termsConsent,
         visitorId: lead.visitorId,
+        utm: lead.utm,
+        click: lead.click,
+        referrer: lead.referrer,
         landingPage: lead.landingPage,
         firstTouch: lead.firstTouch,
+        entryCtaId: lead.entryCtaId,
+        pagePath: lead.pagePath,
+        // Its form id is the lead form's `_checkbox` id, read from this
+        // placement (src/lib/form-ids.ts).
         placement: lead.source,
       };
       after(async () => {
@@ -471,7 +513,9 @@ type PersistedLinkToken = { token: string; context: LinkTokenContext | null };
 // The row's id, or null with `failure` set when the save failed. A refused
 // update (no visitorId, or no row for that id and visitor) is not a failure:
 // nothing was lost, the request named a row it does not own.
-type Persisted = { id: string | null; failure?: unknown };
+// `firstTouch` is the one resolved for the row, kept for the email's "Came
+// from" line.
+type Persisted = { id: string | null; failure?: unknown; firstTouch?: ResolvedFirstTouch | null };
 
 // PostgREST's answer when .single() matched no row.
 const NO_ROW = "PGRST116";
@@ -559,9 +603,9 @@ async function persistLead(
       .single();
     if (error) {
       console.error("[lead] Supabase update failed:", error);
-      return error.code === NO_ROW ? { id: null } : { id: null, failure: error };
+      return error.code === NO_ROW ? { id: null, firstTouch } : { id: null, failure: error, firstTouch };
     }
-    return { id: data?.id ?? null };
+    return { id: data?.id ?? null, firstTouch };
   }
 
   const { data, error } = await supabase
@@ -571,16 +615,19 @@ async function persistLead(
     .single();
   if (error) {
     console.error("[lead] Supabase insert failed:", error);
-    return { id: null, failure: error };
+    return { id: null, failure: error, firstTouch };
   }
-  return { id: data?.id ?? null };
+  return { id: data?.id ?? null, firstTouch };
 }
 
 // ── Email: notification to AJ ──────────────────────────────────────────────
 
 type Notification = { sent: true; id: string | null } | { sent: false; error: unknown };
 
-async function sendNotificationEmail(lead: LeadInput): Promise<Notification> {
+async function sendNotificationEmail(
+  lead: LeadInput,
+  touch: { cameFrom: string; lastTouch: string | null },
+): Promise<Notification> {
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) {
     console.error("[lead] RESEND_API_KEY is not set");
@@ -612,8 +659,8 @@ async function sendNotificationEmail(lead: LeadInput): Promise<Notification> {
   if (lead.timeframe)
     rows.push(["Timeframe", timeframeLabel[lead.timeframe] ?? lead.timeframe]);
   rows.push(["SMS opt-in", lead.smsConsent ? "Yes" : "No"]);
-  if (lead.utm?.source) rows.push(["UTM source", lead.utm.source]);
-  if (lead.utm?.campaign) rows.push(["UTM campaign", lead.utm.campaign]);
+  rows.push(["Came from", touch.cameFrom]);
+  if (touch.lastTouch) rows.push(["Last touch", touch.lastTouch]);
   // Name the platform alongside the id — a bare click id says nothing about
   // which network sent it.
   const click = Object.entries(lead.click ?? {}).find(([k, v]) => k !== "clickAt" && v);

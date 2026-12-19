@@ -6,6 +6,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { attributionOfFunnelLead, saveAttribution } from "./lead-attribution";
 import type { ActivityType, OptOut, Outcome, Stage } from "./lead-fields";
 
 export const POSSIBLE_DUPLICATE_TAG = "Possible duplicate";
@@ -270,6 +271,11 @@ export type FormLeadSaved = { saved: true; id: string } | { saved: false; error:
  * the form's own row at them. Never throws: a failure here must not cost the
  * form or its email. It says whether it saved, so /api/lead can alert
  * Anthony when it did not (T-218).
+ *
+ * The person also gets an attribution row for this submission (T-242), read
+ * from the form's own row: for a River Report signup confirmed later, that is
+ * the signup, never the confirm click. A failure there is logged and leaves
+ * the person saved.
  */
 export async function saveFormLead(
   getDb: () => SupabaseClient,
@@ -287,9 +293,24 @@ export async function saveFormLead(
       check(error, "pointing the form at the lead");
     }
     if (details.note) await addNote(db, id, details.note, "anthonystolp.com");
+    if (funnelLeadId) await saveFormAttribution(db, id, funnelLeadId, details.source);
     return { saved: true, id };
   } catch (err) {
     console.error(`[leads] ${details.source} person not saved:`, err);
     return { saved: false, error: err };
+  }
+}
+
+async function saveFormAttribution(
+  db: SupabaseClient,
+  leadId: string,
+  funnelLeadId: string,
+  source: string,
+): Promise<void> {
+  try {
+    const fields = await attributionOfFunnelLead(db, funnelLeadId);
+    if (fields) await saveAttribution(db, leadId, fields);
+  } catch (err) {
+    console.error(`[leads] ${source} attribution not saved:`, err);
   }
 }

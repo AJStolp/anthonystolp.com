@@ -5,6 +5,7 @@ import { AdminNavLinks } from "@/components/admin/AdminNavLinks";
 import { InboxClient, type LeadRow } from "@/components/admin/InboxClient";
 import { PeopleClient } from "@/components/admin/PeopleClient";
 import { listPeople } from "@/lib/lead-admin";
+import { attributionOf, cameFrom } from "@/lib/lead-attribution";
 
 export const metadata: Metadata = {
   title: "Leads",
@@ -39,7 +40,7 @@ export default async function LeadsPage({
   let query = supabase
     .from("funnel_leads")
     .select(
-      "id,source,funnel_step,status,name,email,phone,address,timeframe,intent,message,notes,utm_source,utm_campaign,gclid,wbraid,gbraid,msclkid,fbclid,ai_draft,is_test,created_at,status_changed_at",
+      "id,source,funnel_step,status,name,email,phone,address,timeframe,intent,message,notes,utm_source,utm_campaign,gclid,wbraid,gbraid,msclkid,fbclid,ai_draft,is_test,created_at,status_changed_at,raw",
     )
     .order("created_at", { ascending: false })
     .limit(100);
@@ -62,7 +63,14 @@ export default async function LeadsPage({
     );
   }
 
-  const leads = (data ?? []) as LeadRow[];
+  // Each form's "Came from" line (T-242), read from what it was saved with.
+  // raw stays on the server.
+  const leads = ((data ?? []) as (Omit<LeadRow, "came_from"> & { raw: unknown })[]).map(
+    ({ raw, ...lead }): LeadRow => {
+      const stored = raw && typeof raw === "object" ? raw : {};
+      return { ...lead, came_from: cameFrom(attributionOf({ source: lead.source, ...stored }, lead.id)) };
+    },
+  );
 
   const counts = await fetchCounts(hideTest);
 

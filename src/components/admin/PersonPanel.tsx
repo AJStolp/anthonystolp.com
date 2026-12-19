@@ -4,7 +4,7 @@ import { useState, type FormEvent } from "react";
 import type { PersonChanges, PersonDetail, PersonPhone } from "@/lib/lead-admin";
 import { OPT_OUT_LABEL, OPT_OUTS, PHONE_STATUSES, STAGES, type OptOut, type PhoneStatus, type Stage } from "@/lib/lead-fields";
 import { smsHref, telHref } from "@/lib/phone";
-import { addressText, cap, optOutsOf, personName, phoneText } from "./people-format";
+import { addressText, cap, optOutsOf, personName, phoneText, whenText } from "./people-format";
 import { LogForm, PersonHistory } from "./PersonHistory";
 import { BUTTON, INPUT, OptOutMarks, problem, send } from "./people-ui";
 
@@ -49,6 +49,7 @@ export function PersonPanel({
         {person.score !== null ? `. Score: ${person.score}` : ""}
         {person.sms_consent ? ". Agreed to texts on a form" : ""}
       </p>
+      <CameFrom person={person} />
       <OptOutMarks on={optOutsOf(person)} />
       <p role="status" aria-live="polite" className="mt-2 min-h-5 text-[13px] text-ink-soft">
         {said}
@@ -106,6 +107,25 @@ export function PersonPanel({
       </div>
       <PersonHistory history={person.history} />
     </div>
+  );
+}
+
+// Where they came from, one line for each form of theirs, the newest first
+// (T-242).
+function CameFrom({ person }: { person: PersonDetail }) {
+  if (person.attribution.length === 0) {
+    return <p className="text-[13px] text-ink-soft">Came from: no form on record.</p>;
+  }
+  return (
+    <ul className="mt-1 space-y-1 wrap-anywhere text-[13px] text-ink-soft">
+      {person.attribution.map((form) => (
+        <li key={form.id}>
+          <span className="text-ink">Came from:</span> {form.came_from}
+          {form.last_touch ? `. Last touch: ${form.last_touch}` : ""}
+          {person.attribution.length > 1 ? ` (${whenText(form.at)})` : ""}
+        </li>
+      ))}
+    </ul>
   );
 }
 

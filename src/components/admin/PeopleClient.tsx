@@ -5,7 +5,18 @@ import { useCallback, useEffect, useState } from "react";
 import type { ListedPerson, PersonDetail } from "@/lib/lead-admin";
 import { STAGES } from "@/lib/lead-fields";
 import { AddPersonForm } from "./AddPersonForm";
-import { addressText, cap, matches, optOutsOf, personName } from "./people-format";
+import {
+  addressText,
+  cap,
+  filtersTouch,
+  matches,
+  matchesTouch,
+  NO_TOUCH_FILTER,
+  optOutsOf,
+  personName,
+  touchChoices,
+  type TouchFilter,
+} from "./people-format";
 import { BUTTON, INPUT, OptOutMarks, problem } from "./people-ui";
 import { PersonPanel } from "./PersonPanel";
 
@@ -24,13 +35,20 @@ export function PeopleClient({ people }: { people: ListedPerson[] }) {
   const router = useRouter();
   const [search, setSearch] = useState("");
   const [stage, setStage] = useState("");
+  const [touch, setTouch] = useState<TouchFilter>(NO_TOUCH_FILTER);
+  const [includeTest, setIncludeTest] = useState(false);
   const [adding, setAdding] = useState(false);
   const [said, setSaid] = useState("");
   // The person picked by hand. With none, the first in the list is shown on a
   // wide screen, and the list alone on a phone.
   const [picked, setPicked] = useState<string | null>(null);
 
-  const found = people.filter((p) => matches(p, search, stage));
+  const found = people.filter((p) => matches(p, search, stage) && matchesTouch(p, touch, includeTest));
+  const choices = touchChoices(people);
+  const pickTouch = (key: keyof TouchFilter, value: string) => {
+    setTouch((now) => ({ ...now, [key]: value }));
+    setPicked(null);
+  };
   const shown = picked ?? found[0]?.id ?? null;
 
   return (
@@ -73,6 +91,32 @@ export function PeopleClient({ people }: { people: ListedPerson[] }) {
             ))}
           </select>
         </div>
+        {(["source", "medium", "campaign"] as const).map((key) => (
+          <div key={key}>
+            <label htmlFor={`people-${key}`} className="block text-[13px] text-ink-soft">
+              {cap(key)}
+            </label>
+            <select
+              id={`people-${key}`}
+              value={touch[key]}
+              onChange={(e) => pickTouch(key, e.target.value)}
+              className={`mt-1 ${INPUT}`}
+            >
+              <option value="">Any {key}</option>
+              {choices[key].map((value) => (
+                <option key={value} value={value}>
+                  {value}
+                </option>
+              ))}
+            </select>
+          </div>
+        ))}
+        {filtersTouch(touch) ? (
+          <label className="flex items-center gap-2 pb-2 text-[13px] text-ink-soft">
+            <input type="checkbox" checked={includeTest} onChange={(e) => setIncludeTest(e.target.checked)} />
+            Include test leads
+          </label>
+        ) : null}
         <button type="button" aria-expanded={adding} onClick={() => setAdding((on) => !on)} className={BUTTON}>
           Add lead
         </button>
@@ -114,6 +158,9 @@ export function PeopleClient({ people }: { people: ListedPerson[] }) {
                 <span className="block text-[13px] text-ink-soft">
                   {[p.is_test ? "Test" : "", cap(p.stage), addressText(p)].filter(Boolean).join(". ")}
                 </span>
+                {p.came_from ? (
+                  <span className="block wrap-anywhere text-[12px] text-ink-soft/80">Came from: {p.came_from}</span>
+                ) : null}
                 <OptOutMarks on={optOutsOf(p)} />
               </button>
             </li>

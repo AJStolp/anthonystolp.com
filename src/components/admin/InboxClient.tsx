@@ -25,6 +25,8 @@ export type LeadRow = {
   ai_draft: string | null;
   // A test submission (T-217).
   is_test: boolean;
+  // Where it came from (T-242), read on the server from what it was saved with.
+  came_from: string;
   created_at: string;
   status_changed_at: string | null;
 };
@@ -192,6 +194,9 @@ function LeadCard({
             {relative}
           </span>
         </div>
+        <p className="wrap-anywhere text-[12px] text-ink-soft/80 md:col-span-12">
+          Came from: {lead.came_from}
+        </p>
       </button>
 
       <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-ink/10 pt-4">

@@ -60,3 +60,32 @@ export function whenText(iso: string): string {
     minute: "2-digit",
   });
 }
+
+// The People list's source, medium and campaign filters (T-242), on the first
+// touch of any of a person's forms. An empty value is no filter.
+export type TouchFilter = { source: string; medium: string; campaign: string };
+export const NO_TOUCH_FILTER: TouchFilter = { source: "", medium: "", campaign: "" };
+
+export const filtersTouch = (f: TouchFilter): boolean => Boolean(f.source || f.medium || f.campaign);
+
+/**
+ * Whether a person matches the filters: one of their forms matches every value
+ * picked. While any is picked, test people are left out unless asked for.
+ */
+export function matchesTouch(p: ListedPerson, f: TouchFilter, includeTest: boolean): boolean {
+  if (!filtersTouch(f)) return true;
+  if (p.is_test && !includeTest) return false;
+  return p.touches.some(
+    (t) =>
+      (!f.source || t.source === f.source) &&
+      (!f.medium || t.medium === f.medium) &&
+      (!f.campaign || t.campaign === f.campaign),
+  );
+}
+
+/** Each filter's choices: every value on record, in order. */
+export function touchChoices(people: ListedPerson[]): Record<keyof TouchFilter, string[]> {
+  const of = (key: keyof TouchFilter) =>
+    [...new Set(people.flatMap((p) => p.touches.map((t) => t[key])).filter((v): v is string => Boolean(v)))].sort();
+  return { source: of("source"), medium: of("medium"), campaign: of("campaign") };
+}

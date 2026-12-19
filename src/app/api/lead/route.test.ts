@@ -1019,3 +1019,94 @@ describe("a lead's first and last touch", () => {
     expect(JSON.stringify(saved())).not.toMatch(/address=|lat=|lng=|Main%20St/);
   });
 });
+
+// T-242: each form's CRM lead keeps where it came from, and the new lead
+// email says so.
+describe("where each lead came from", () => {
+  const send = (fields: Record<string, unknown>) =>
+    POST(
+      new Request("http://localhost:3000/api/lead", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          origin: "http://localhost:3000",
+          "x-forwarded-for": `10.0.10.${++ip}`,
+        },
+        body: JSON.stringify({
+          source: "home-value",
+          funnelStep: "completed",
+          name: "Sam Tester",
+          email: "sam@example.com",
+          visitorId: "v-attrib",
+          ...fields,
+        }),
+      }),
+    );
+  const notification = () => sent.find((m) => m.to === "anthony@exsellexperts.com")!;
+
+  test("a tagged test submission keeps every field on the CRM row and in the email", async () => {
+    db = fakeSupabase({ funnel_leads: [] }, { unique: LEAD_TABLES });
+    const utm = { source: "test-src", medium: "test", campaign: "e2e-attrib" };
+    const res = await send({
+      utm,
+      entryCtaId: "hero.value",
+      formId: "home_value",
+      pagePath: "https://anthonystolp.com/home-value?address=1+Main",
+      firstTouch: { landingPath: "/?utm_source=test-src&utm_medium=test&utm_campaign=e2e-attrib", utm, at: "2026-12-19T12:00:00.000Z" },
+    });
+    expect(res.status).toBe(200);
+    await flush();
+    const [person] = db.tables.leads!;
+    expect(db.tables.lead_attribution).toEqual([
+      expect.objectContaining({
+        lead_id: person!.id,
+        funnel_lead_id: db.tables.funnel_leads![0]!.id,
+        visitor_id: "v-attrib",
+        form_id: "home_value",
+        page_path: "/home-value",
+        entry_cta_id: "hero.value",
+        first_source: "test-src",
+        first_medium: "test",
+        first_campaign: "e2e-attrib",
+        first_landing_path: "/?utm_source=test-src&utm_medium=test&utm_campaign=e2e-attrib",
+        last_source: "test-src",
+        last_medium: "test",
+        last_campaign: "e2e-attrib",
+      }),
+    ]);
+    const line =
+      "test-src / test / e2e-attrib · CTA hero.value · form home_value · landed on /?utm_source=test-src&utm_medium=test&utm_campaign=e2e-attrib";
+    expect(String(notification().text)).toContain(`Came from     : ${line}`);
+    expect(String(notification().text)).toContain("Last touch    : test-src / test / e2e-attrib");
+    expect(String(notification().html)).toContain("Came from");
+  });
+
+  test("an organic Google visit says google.com and the landing page", async () => {
+    db = fakeSupabase({ funnel_leads: [] }, { unique: LEAD_TABLES });
+    await send({ firstTouch: { referrerHost: "google.com", landingPath: "/sell", at: "2026-12-19T12:00:00.000Z" } });
+    await flush();
+    expect(db.tables.lead_attribution![0]).toMatchObject({ first_referrer_host: "google.com", first_landing_path: "/sell" });
+    expect(String(notification().text)).toContain("Came from     : google.com (referrer) · form home_value · landed on /sell");
+  });
+
+  test("an id that is not registered, too long or not text is kept as unknown, never refused", async () => {
+    for (const [formId, entryCtaId] of [
+      ["made_up", "hero.nothing"],
+      ["x".repeat(500), "y".repeat(500)],
+      [7, { id: "hero.value" }],
+    ] as const) {
+      db = fakeSupabase({ funnel_leads: [] }, { unique: LEAD_TABLES });
+      const res = await send({ formId, entryCtaId });
+      expect(res.status).toBe(200);
+      await flush();
+      expect(db.tables.lead_attribution![0]).toMatchObject({ form_id: "unknown", entry_cta_id: "unknown" });
+    }
+  });
+
+  test("a form that names no id is named from its source", async () => {
+    db = fakeSupabase({ funnel_leads: [] }, { unique: LEAD_TABLES });
+    await send({ source: "northwoods" });
+    await flush();
+    expect(db.tables.lead_attribution![0]).toMatchObject({ form_id: "contact_northwoods", entry_cta_id: null });
+  });
+});

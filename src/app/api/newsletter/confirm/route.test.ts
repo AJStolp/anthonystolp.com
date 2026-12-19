@@ -209,6 +209,40 @@ describe("the confirm click and the person it saves", () => {
     expect(people()).toHaveLength(0);
   });
 
+  // T-242: the person's attribution is the signup's, kept on its row, never
+  // the confirm click's. The click carries no cookie or tag of its own here.
+  test("a signup confirmed later saves the person with the signup's attribution", async () => {
+    db = tables([
+      signup({
+        visitor_id: "v-signup",
+        raw: {
+          source: SOURCE,
+          placement: "footer",
+          visitorId: "v-signup",
+          entryCtaId: "footer.newsletter",
+          utm: { source: "river-report", medium: "email", campaign: "2026-12" },
+          firstTouch: { referrerHost: "google.com", landingPath: "/blog", at: "2026-12-01T00:00:00.000Z" },
+        },
+      }),
+    ]);
+    await confirm(LID, confirmToken(LID));
+    await flush();
+    expect(db.tables.lead_attribution).toEqual([
+      expect.objectContaining({
+        lead_id: people()[0]!.id,
+        funnel_lead_id: LID,
+        visitor_id: "v-signup",
+        form_id: "newsletter_footer",
+        entry_cta_id: "footer.newsletter",
+        first_source: null,
+        first_referrer_host: "google.com",
+        first_landing_path: "/blog",
+        last_source: "river-report",
+        last_campaign: "2026-12",
+      }),
+    ]);
+  });
+
   test("when saving the person fails, the redirect, the confirm and the welcome still work", async () => {
     db = tables([signup()], ["leads", "lead_emails"]);
     const error = spyOn(console, "error").mockImplementation(() => {});

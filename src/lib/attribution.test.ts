@@ -26,6 +26,8 @@ describe("a short link's landing page", () => {
       content: "sign-014",
     });
     expect(attribution.referrer).toBeUndefined();
+    // The page the form is on, without its query (T-242).
+    expect(attribution.pagePath).toBe("/contact");
   });
 });
 

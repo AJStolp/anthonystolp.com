@@ -1,7 +1,16 @@
 import { beforeEach, describe, expect, mock, spyOn, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { AppRouterContext, type AppRouterInstance } from "next/dist/shared/lib/app-router-context.shared-runtime";
-import { addressText, historyTitle, matches, personName, phoneText } from "@/components/admin/people-format";
+import {
+  addressText,
+  historyTitle,
+  matches,
+  matchesTouch,
+  NO_TOUCH_FILTER,
+  personName,
+  phoneText,
+  touchChoices,
+} from "@/components/admin/people-format";
 import { csvCell, listPeople, type ListedPerson } from "@/lib/lead-admin";
 import { fakeSupabase, type FakeSupabase, type Row } from "@/test/fake-supabase";
 
@@ -16,6 +25,7 @@ const pat: ListedPerson = {
   county: "Ozaukee", mls_number: "MM1234567", listing_status: "Expired", source: "Test", stage: "new", score: null, tags: ["Seller"],
   do_not_contact: false, do_not_call: false, do_not_text: false, do_not_email: false, sms_consent: false, is_test: false, created_at: "2026-12-01T00:00:00Z",
   phones: [{ id: "f1", phone: "2625550100", status: "good" }], emails: [{ id: "e1", email: "pat@example.com" }],
+  came_from: null, touches: [],
 };
 const router = {} as AppRouterInstance;
 const render = (node: React.ReactNode) =>
@@ -55,7 +65,7 @@ test("reads past Supabase's 1,000 row limit", async () => {
 
 describe("a person's page", () => {
   const show = (more: Partial<ListedPerson> = {}) =>
-    render(<PersonPanel person={{ ...pat, ...more, history: [] }} reload={async () => {}} />);
+    render(<PersonPanel person={{ ...pat, ...more, history: [], attribution: [] }} reload={async () => {}} />);
 
   test("links to call, text and email someone who can be reached", () => {
     const html = show();
@@ -160,5 +170,81 @@ describe("/admin/leads", () => {
     } finally {
       error.mockRestore();
     }
+  });
+});
+
+// T-242: where each lead came from, and the People list's filters on it.
+describe("where they came from", () => {
+  const touched = (more: Partial<ListedPerson>): ListedPerson => ({
+    ...pat,
+    touches: [
+      { source: "gbp", medium: "organic", campaign: null },
+      { source: "facebook", medium: "paid", campaign: "fall" },
+    ],
+    ...more,
+  });
+
+  test("a filter matches any of their forms, every value picked at once", () => {
+    const p = touched({});
+    expect(matchesTouch(p, NO_TOUCH_FILTER, false)).toBe(true);
+    expect(matchesTouch(p, { ...NO_TOUCH_FILTER, source: "gbp" }, false)).toBe(true);
+    expect(matchesTouch(p, { source: "facebook", medium: "paid", campaign: "fall" }, false)).toBe(true);
+    expect(matchesTouch(p, { source: "gbp", medium: "paid", campaign: "" }, false)).toBe(false);
+    expect(matchesTouch({ ...p, touches: [] }, { ...NO_TOUCH_FILTER, source: "gbp" }, false)).toBe(false);
+  });
+
+  test("a filtered list leaves test people out unless asked", () => {
+    const tester = touched({ is_test: true });
+    expect(matchesTouch(tester, NO_TOUCH_FILTER, false)).toBe(true);
+    expect(matchesTouch(tester, { ...NO_TOUCH_FILTER, source: "gbp" }, false)).toBe(false);
+    expect(matchesTouch(tester, { ...NO_TOUCH_FILTER, source: "gbp" }, true)).toBe(true);
+  });
+
+  test("each filter offers every value on record", () => {
+    expect(touchChoices([touched({}), touched({ touches: [{ source: "google.com", medium: null, campaign: null }] })])).toEqual({
+      source: ["facebook", "gbp", "google.com"],
+      medium: ["organic", "paid"],
+      campaign: ["fall"],
+    });
+  });
+
+  test("the People list, the person's page and the form inbox each show a Came from line", async () => {
+    const attribution = (id: string, funnel: string, created_at: string, first_source: string) => ({
+      id, lead_id: "p1", funnel_lead_id: funnel, created_at, form_id: "home_value", entry_cta_id: "hero.value",
+      first_source, first_medium: "organic", first_campaign: null, first_landing_path: "/sell",
+    });
+    db = fakeSupabase({
+      funnel_leads: [
+        {
+          id: "f1", name: "Pat Example", is_test: false, source: "home-value", funnel_step: "completed", status: "new",
+          created_at: "2026-12-18T00:00:00Z", raw: { firstTouch: { referrerHost: "google.com", landingPath: "/sell" } },
+        },
+      ],
+      leads: [{ ...pat, phones: undefined, emails: undefined }],
+      lead_phones: [],
+      lead_emails: [],
+      lead_attribution: [
+        attribution("a2", "f2", "2026-12-18T00:00:00Z", "facebook"),
+        attribution("a1", "f1", "2026-12-01T00:00:00Z", "gbp"),
+      ],
+    });
+    const people = render(await Page({ searchParams: Promise.resolve({ tab: "people" }) }));
+    expect(people).toContain("Came from: gbp / organic · CTA hero.value · form home_value · landed on /sell");
+    for (const label of ["Source", "Medium", "Campaign"]) expect(people).toContain(`>${label}</label>`);
+
+    const inbox = render(await Page({ searchParams: Promise.resolve({ tab: "active" }) }));
+    expect(inbox).toContain("Came from: google.com (referrer) · form home_value · landed on /sell");
+
+    const { getPerson } = await import("@/lib/lead-admin");
+    const person = await getPerson(db.client, "p1");
+    expect(person!.attribution.map((a) => a.id)).toEqual(["a2", "a1"]);
+    const page = render(<PersonPanel person={person!} reload={async () => {}} />);
+    expect(page).toContain("facebook / organic · CTA hero.value");
+    expect(page).toContain("gbp / organic · CTA hero.value");
+  });
+
+  test("a person with no form on record says so", () => {
+    const html = render(<PersonPanel person={{ ...pat, history: [], attribution: [] }} reload={async () => {}} />);
+    expect(html).toContain("Came from: no form on record.");
   });
 });

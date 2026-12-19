@@ -115,6 +115,42 @@ describe("saveFormLead", () => {
     expect(rows("lead_notes")).toMatchObject([{ body: "Wants to sell.", author: "anthonystolp.com" }]);
   });
 
+  // T-242: each submission adds its own attribution row, read from its row.
+  test("a second submission by the same person adds a second attribution row and leaves the first", async () => {
+    seed({
+      funnel_leads: [
+        { id: "f1", crm_lead_id: null, source: "home-value", raw: { visitorId: "v1", entryCtaId: "hero.value", utm: { source: "gbp" } } },
+        { id: "f2", crm_lead_id: null, source: "contact-form", raw: { visitorId: "v1", utm: { source: "facebook" } } },
+      ],
+    });
+    const first = await saveFormLead(() => db.client, sam, "f1");
+    const firstRow = { ...rows("lead_attribution")[0] };
+    const second = await saveFormLead(() => db.client, { ...sam, source: "Contact" }, "f2");
+    expect(first).toEqual(second);
+    expect(rows("leads")).toHaveLength(1);
+    expect(rows("lead_attribution")).toMatchObject([
+      { lead_id: rows("leads")[0]!.id, funnel_lead_id: "f1", form_id: "home_value", entry_cta_id: "hero.value", first_source: "gbp" },
+      { lead_id: rows("leads")[0]!.id, funnel_lead_id: "f2", form_id: "contact_home", entry_cta_id: null, first_source: "facebook" },
+    ]);
+    expect(rows("lead_attribution")[0]).toEqual(firstRow);
+  });
+
+  test("an attribution that cannot be saved leaves the person saved", async () => {
+    const error = spyOn(console, "error").mockImplementation(() => {});
+    try {
+      db = fakeSupabase(
+        { funnel_leads: [{ id: "f1", crm_lead_id: null, source: "home-value", raw: {} }] },
+        { unique: UNIQUE, failTables: ["lead_attribution"] },
+      );
+      const result = await saveFormLead(() => db.client, sam, "f1");
+      expect(result.saved).toBe(true);
+      expect(rows("leads")).toHaveLength(1);
+      expect(error).toHaveBeenCalledTimes(1);
+    } finally {
+      error.mockRestore();
+    }
+  });
+
   test("never throws, whether the database is missing or refuses", async () => {
     const error = spyOn(console, "error").mockImplementation(() => {});
     try {

@@ -64,9 +64,11 @@ export type Attribution = {
   referrer?: string;
   landingPage?: string;
   visitorId?: string;
-  // The last CTA clicked in this tab before the form (T-239), for the CRM
-  // attribution ticket to store as entry_cta_id.
+  // The last CTA clicked in this tab before the form (T-239), stored on the
+  // CRM lead's attribution as entry_cta_id (T-242).
   entryCtaId?: string;
+  // The page the form is on, without its query (T-242).
+  pagePath?: string;
   firstTouch?: FirstTouch;
 };
 
@@ -105,6 +107,7 @@ export function captureAttribution(): Attribution {
     // so this is virtually always a read, but it must never come back empty.
     visitorId: getOrCreateVisitorId(),
     entryCtaId: lastCta()?.cta_id,
+    pagePath: window.location.pathname,
     // With cookies refused, this page is the best first touch there is.
     firstTouch: readFirst() ?? firstTouchOf(arrival),
   };

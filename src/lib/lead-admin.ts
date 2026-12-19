@@ -2,6 +2,13 @@
 // leads.ts, an opt out can be turned off here, because this is Anthony.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import {
+  ATTRIBUTION_COLUMNS,
+  cameFrom,
+  firstSourceOf,
+  lastTouch,
+  type AttributionFields,
+} from "./lead-attribution";
 import type { OptOut, PhoneStatus, Stage } from "./lead-fields";
 
 export type Person = {
@@ -30,7 +37,19 @@ export type Person = {
 };
 export type PersonPhone = { id: string; phone: string; status: PhoneStatus };
 export type PersonEmail = { id: string; email: string };
-export type ListedPerson = Person & { phones: PersonPhone[]; emails: PersonEmail[] };
+// A first touch, as the People list filters on it (T-242).
+export type Touch = { source: string | null; medium: string | null; campaign: string | null };
+export type ListedPerson = Person & {
+  phones: PersonPhone[];
+  emails: PersonEmail[];
+  // The "Came from" line of their earliest form, or null when no form of
+  // theirs is on record (a Lofty import, or added by hand).
+  came_from: string | null;
+  // The first touch of every form of theirs.
+  touches: Touch[];
+};
+// One form's attribution, as the person's page shows it.
+export type PersonAttribution = { id: string; at: string; came_from: string; last_touch: string | null };
 export type HistoryItem = {
   id: string;
   kind: "note" | "call" | "voicemail" | "email" | "text" | "meeting";
@@ -41,7 +60,8 @@ export type HistoryItem = {
   author: string;
   at: string;
 };
-export type PersonDetail = ListedPerson & { history: HistoryItem[] };
+// Their forms' attribution, the newest first.
+export type PersonDetail = ListedPerson & { history: HistoryItem[]; attribution: PersonAttribution[] };
 
 const PERSON_COLUMNS =
   "id,first_name,last_name,address,city,state,postal_code,county,mls_number,listing_status,source,stage,score,tags,do_not_contact,do_not_call,do_not_text,do_not_email,sms_consent,is_test,created_at";
@@ -72,6 +92,21 @@ function byLead<T extends { lead_id: string }>(rows: T[]): Map<string, T[]> {
   return map;
 }
 
+type AttributionRow = AttributionFields & { id: string; lead_id: string; created_at: string };
+const ATTRIBUTION_SELECT = ["id", "lead_id", "created_at", ...ATTRIBUTION_COLUMNS].join(",");
+
+const touchOf = (row: AttributionRow): Touch => ({
+  source: firstSourceOf(row),
+  medium: row.first_medium,
+  campaign: row.first_campaign,
+});
+
+/** The came from line and the touches of one person's rows, oldest first. */
+function attributionSummary(rows: AttributionRow[]): Pick<ListedPerson, "came_from" | "touches"> {
+  const oldest = [...rows].sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
+  return { came_from: oldest[0] ? cameFrom(oldest[0]) : null, touches: oldest.map(touchOf) };
+}
+
 type PhoneRow = PersonPhone & { lead_id: string };
 type EmailRow = PersonEmail & { lead_id: string };
 const phoneOf = ({ id, phone, status }: PhoneRow): PersonPhone => ({ id, phone, status });
@@ -79,7 +114,7 @@ const emailOf = ({ id, email }: EmailRow): PersonEmail => ({ id, email });
 
 /** Everyone, the newest first. */
 export async function listPeople(db: SupabaseClient): Promise<ListedPerson[]> {
-  const [people, phones, emails] = await Promise.all([
+  const [people, phones, emails, attribution] = await Promise.all([
     everyRow<Person>(
       (a, b) => db.from("leads").select(PERSON_COLUMNS).order("created_at", { ascending: false }).order("id").range(a, b),
       "reading leads",
@@ -92,13 +127,19 @@ export async function listPeople(db: SupabaseClient): Promise<ListedPerson[]> {
       (a, b) => db.from("lead_emails").select("id,lead_id,email,position").order("position").order("id").range(a, b),
       "reading emails",
     ),
+    everyRow<AttributionRow>(
+      (a, b) => db.from("lead_attribution").select(ATTRIBUTION_SELECT).order("created_at").order("id").range(a, b),
+      "reading attribution",
+    ),
   ]);
   const phonesOf = byLead(phones);
   const emailsOf = byLead(emails);
+  const attributionOf = byLead(attribution);
   return people.map((person) => ({
     ...person,
     phones: (phonesOf.get(person.id) ?? []).map(phoneOf),
     emails: (emailsOf.get(person.id) ?? []).map(emailOf),
+    ...attributionSummary(attributionOf.get(person.id) ?? []),
   }));
 }
 
@@ -120,7 +161,7 @@ export async function getPerson(db: SupabaseClient, id: string): Promise<PersonD
   check(error, "reading the lead");
   if (!data) return null;
 
-  const [phones, emails, notes, activities] = await Promise.all([
+  const [phones, emails, notes, activities, attribution] = await Promise.all([
     everyRow<PhoneRow>(
       (a, b) => db.from("lead_phones").select("id,lead_id,phone,status").eq("lead_id", id).order("position").order("id").range(a, b),
       "reading phones",
@@ -136,6 +177,10 @@ export async function getPerson(db: SupabaseClient, id: string): Promise<PersonD
     everyRow<ActivityRow>(
       (a, b) => db.from("lead_activities").select("id,type,outcome,direction,automatic,body,author,happened_at").eq("lead_id", id).order("id").range(a, b),
       "reading activity",
+    ),
+    everyRow<AttributionRow>(
+      (a, b) => db.from("lead_attribution").select(ATTRIBUTION_SELECT).eq("lead_id", id).order("id").range(a, b),
+      "reading attribution",
     ),
   ]);
   const history: HistoryItem[] = [
@@ -153,7 +198,11 @@ export async function getPerson(db: SupabaseClient, id: string): Promise<PersonD
     ...(data as unknown as Person),
     phones: phones.map(phoneOf),
     emails: emails.map(emailOf),
+    ...attributionSummary(attribution),
     history,
+    attribution: [...attribution]
+      .sort((x, y) => Date.parse(y.created_at) - Date.parse(x.created_at))
+      .map((row) => ({ id: row.id, at: row.created_at, came_from: cameFrom(row), last_touch: lastTouch(row) })),
   };
 }
 
