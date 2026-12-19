@@ -5,6 +5,7 @@ import { flushSync } from "react-dom";
 import Link from "next/link";
 import { Menu, X } from "lucide-react";
 import { lockPageScroll } from "@/components/LenisProvider";
+import { ctaProps, linkCtaProps } from "@/lib/cta";
 import type { SiteChromeCopy } from "@/content/schema/site-chrome";
 
 const SCROLL_THRESHOLD = 80;
@@ -105,6 +106,7 @@ export function Nav({ copy }: Props) {
       <div className="mx-auto flex max-w-[1600px] items-center justify-between px-6 py-4 md:px-12 md:py-5">
         <Link
           href="/"
+          {...ctaProps("nav.logo")}
           className="font-display text-[14px] font-semibold uppercase tracking-[0.28em] text-ink"
           onClick={() => setMobileOpen(false)}
         >
@@ -116,6 +118,7 @@ export function Nav({ copy }: Props) {
             <Link
               key={l.href}
               href={l.href}
+              {...linkCtaProps("nav", l.href, "nav_desktop")}
               className="text-[11px] uppercase tracking-[0.28em] text-ink-soft/75 underline-offset-4 transition-colors hover:text-ink hover:underline"
             >
               {l.text}
@@ -153,6 +156,7 @@ export function Nav({ copy }: Props) {
               <Link
                 ref={i === 0 ? firstLink : undefined}
                 href={l.href}
+                {...linkCtaProps("nav", l.href, "nav_mobile")}
                 onClick={close}
                 className="block px-6 py-4 text-[12px] uppercase tracking-[0.28em] text-ink"
               >

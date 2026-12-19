@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ctaProps } from "@/lib/cta";
 import { STATUS_LABEL, type PropertyRow } from "@/lib/properties";
 import { PropertyPhoto } from "./PropertyPhoto";
 import type { HomeCopy } from "@/content/schema/home";
@@ -106,6 +107,7 @@ export function RecentResults({
               <Link
                 key={p.slug}
                 href={`/property/${p.slug}`}
+                {...ctaProps("results.property")}
                 className={`group block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/60 focus-visible:ring-offset-4 focus-visible:ring-offset-white ${
                   single ? "md:grid md:grid-cols-12 md:gap-10" : ""
                 }`}
@@ -160,7 +162,7 @@ export function RecentResults({
                     )}
                   </div>
 
-                  <span className="mt-5 inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.24em] text-ink/70 underline underline-offset-4 transition-colors group-hover:text-ink">
+                  <span data-cta-label className="mt-5 inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.24em] text-ink/70 underline underline-offset-4 transition-colors group-hover:text-ink">
                     {copy.cta}
                     <span
                       aria-hidden

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ctaProps } from "@/lib/cta";
 import { notFound } from "next/navigation";
 import rawArchive from "@content/newsletter/archive";
 import { load } from "@/content/load";
@@ -104,7 +105,7 @@ export default async function NewsletterIssuePage({ params }: { params: Params }
       />
       <article className="mx-auto max-w-2xl px-6 pt-32 pb-24 md:pt-44">
         <p className="text-[11px] uppercase tracking-[0.28em] text-ink/65">
-          <Link href="/newsletter" className="hover:underline underline-offset-4">
+          <Link href="/newsletter" {...ctaProps("river_report.archive")} className="hover:underline underline-offset-4">
             {NEWSLETTER_MASTHEAD.name}
           </Link>
           , {NEWSLETTER_MASTHEAD.issue} {body.number}

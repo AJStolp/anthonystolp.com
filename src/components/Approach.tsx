@@ -7,6 +7,7 @@ import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { FALLBACK_SEARCH, listingSearchUrl } from "@/lib/listing-search";
 import { track } from "@/lib/track";
+import { ctaProps } from "@/lib/cta";
 import type { HomeCopy } from "@/content/schema/home";
 
 type Copy = HomeCopy["approach"];
@@ -114,12 +115,16 @@ export function Approach({ copy }: { copy: Copy }) {
           {services(copy).map((s) => {
             // The listings search opens in the same tab, with no gate, and the
             // click is recorded without stopping it (T-088).
+            // It sends search_outbound with its cta_id, and data-listing-search
+            // keeps it from also sending cta_click (T-239).
             const isSearch = s.key === "search";
             const isExternal = s.href.startsWith("http");
             return (
               <a
                 key={s.key}
                 href={s.href}
+                {...ctaProps(`approach.${s.key}`)}
+                data-listing-search={isSearch ? "" : undefined}
                 target={isExternal && !isSearch ? "_blank" : undefined}
                 rel={isExternal && !isSearch ? "noopener noreferrer" : undefined}
                 onClick={
@@ -131,6 +136,7 @@ export function Approach({ copy }: { copy: Copy }) {
                             town: FALLBACK_SEARCH,
                             source: "direct",
                             placement: "hero",
+                            cta_id: "approach.search",
                           },
                         })
                     : undefined
@@ -182,7 +188,7 @@ export function Approach({ copy }: { copy: Copy }) {
                     ))}
                   </ul>
 
-                  <span className="mt-6 inline-flex items-center gap-2 pt-1 text-[11px] font-semibold uppercase tracking-[0.24em] text-ink/70 transition-colors group-hover:text-accent">
+                  <span data-cta-label className="mt-6 inline-flex items-center gap-2 pt-1 text-[11px] font-semibold uppercase tracking-[0.24em] text-ink/70 transition-colors group-hover:text-accent">
                     {s.cta}
                     <ArrowRight
                       aria-hidden

@@ -3,6 +3,7 @@
 import type { FormEvent } from "react";
 import { FIELD_TONES } from "@/components/Field";
 import { handOffAddress } from "@/lib/address-handoff";
+import { ctaProps } from "@/lib/cta";
 
 type Props = {
   slug: string;
@@ -58,6 +59,7 @@ export function HomeValueAddressForm({ slug, label, placeholder, submit }: Props
       <input type="hidden" name="utm_campaign" value={slug} />
       <button
         type="submit"
+        {...ctaProps("niche.sell_submit")}
         className="group inline-flex items-center justify-center gap-3 whitespace-nowrap border border-ink bg-ink px-8 py-4 text-[12px] uppercase tracking-[0.32em] text-white transition-all hover:bg-transparent hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/60 focus-visible:ring-offset-2 focus-visible:ring-offset-white"
       >
         {submit}

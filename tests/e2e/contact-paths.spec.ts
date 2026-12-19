@@ -137,7 +137,7 @@ test.describe("Homepage", () => {
     test.skip(new Date() >= new Date(seasonal.until), "the seasonal line has ended");
     const line = page.getByText(seasonal.line);
     await expect(line).toBeVisible();
-    const phone = page.locator("a[data-placement=hero]");
+    const phone = page.locator("a[href^='tel:'][data-placement=hero]");
     await expect(phone).toHaveText(home.hero.call);
     await expect(phone).toContainText("(262) 483-7932");
     expect((await line.boundingBox())!.y).toBeLessThan((await phone.boundingBox())!.y);
@@ -146,7 +146,7 @@ test.describe("Homepage", () => {
   test("the hero phone link is counted with placement hero", async ({ page }) => {
     const events = await watchContactEvents(page);
     await page.goto("/");
-    await page.locator("a[data-placement=hero]").click();
+    await page.locator("a[href^='tel:'][data-placement=hero]").click();
     await expect.poll(events).toEqual(["call_click:hero:/"]);
   });
 

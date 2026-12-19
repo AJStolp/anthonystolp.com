@@ -75,7 +75,7 @@ export default function FairHousingPage() {
           <section>
             <h2 className={H2}>{copy.contact.heading}</h2>
             <p className="mt-3">
-              <Runs runs={copy.contact.body} linkClassName={LINK} />
+              <Runs runs={copy.contact.body} linkClassName={LINK} placement="fair_housing" />
             </p>
           </section>
         </div>

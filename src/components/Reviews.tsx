@@ -1,5 +1,6 @@
 import { GOOGLE_REVIEWS_URL, REVIEWS, type Review } from "@/lib/reviews";
 import { ReviewQuote } from "./ReviewQuote";
+import { ctaProps } from "@/lib/cta";
 import type { HomeCopy } from "@/content/schema/home";
 
 // Up to three real client quotes, under the trust row on the homepage, each
@@ -27,13 +28,14 @@ export function Reviews({
         <ul className="mt-10 space-y-12">
           {reviews.slice(0, 3).map((r) => (
             <li key={r.id}>
-              <ReviewQuote review={r} />
+              <ReviewQuote review={r} placement="home_reviews" />
             </li>
           ))}
         </ul>
         {GOOGLE_REVIEWS_URL ? (
           <a
             href={GOOGLE_REVIEWS_URL}
+            {...ctaProps("reviews.google")}
             className="mt-10 inline-block text-[14px] text-ink underline underline-offset-4"
           >
             {copy.google}

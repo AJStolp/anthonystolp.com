@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ctaProps } from "@/lib/cta";
 import raw from "@content/pages/about";
 import { Runs } from "@/content/runs";
 import { load } from "@/content/load";
@@ -121,13 +122,14 @@ export default function AboutPage() {
 
         {review ? (
           <section aria-label={copy.reviewLabel} className="mt-16 border-t border-ink/10 pt-12">
-            <ReviewQuote review={review} />
+            <ReviewQuote review={review} placement="about" />
           </section>
         ) : null}
 
         <div className="mt-16 grid grid-cols-1 gap-4 md:grid-cols-2">
           <Link
             href={copy.buttons.homeValue.href}
+            {...ctaProps("about.home_value")}
             className="group inline-flex items-center justify-between border border-ink bg-ink px-6 py-5 text-[11px] uppercase tracking-[0.32em] text-white transition-all hover:bg-transparent hover:text-ink"
           >
             <span>
@@ -139,6 +141,7 @@ export default function AboutPage() {
           </Link>
           <Link
             href={copy.buttons.note.href}
+            {...ctaProps("about.note")}
             className="group inline-flex items-center justify-between border border-ink px-6 py-5 text-[11px] uppercase tracking-[0.32em] text-ink transition-all hover:bg-ink hover:text-white"
           >
             <span>{copy.buttons.note.text}</span>
