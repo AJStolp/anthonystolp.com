@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 
 export const dynamic = "force-dynamic";
 
-type SearchParams = Promise<{ tab?: string }>;
+type SearchParams = Promise<{ tab?: string; test?: string }>;
 
 const TABS = {
   active: ["new", "contacted", "working"],
@@ -28,8 +28,10 @@ export default async function LeadsPage({
 }: {
   searchParams: SearchParams;
 }) {
-  const { tab: rawTab } = await searchParams;
-  if (rawTab === "people") return peoplePage();
+  const { tab: rawTab, test } = await searchParams;
+  // Test submissions (T-217) are shown, marked Test, unless hidden here.
+  const hideTest = test === "hide";
+  if (rawTab === "people") return peoplePage(hideTest);
   const tab: TabKey =
     rawTab === "closed" || rawTab === "partial" ? rawTab : "active";
 
@@ -37,10 +39,11 @@ export default async function LeadsPage({
   let query = supabase
     .from("funnel_leads")
     .select(
-      "id,source,funnel_step,status,name,email,phone,address,timeframe,intent,message,notes,utm_source,utm_campaign,gclid,wbraid,gbraid,msclkid,fbclid,ai_draft,created_at,status_changed_at",
+      "id,source,funnel_step,status,name,email,phone,address,timeframe,intent,message,notes,utm_source,utm_campaign,gclid,wbraid,gbraid,msclkid,fbclid,ai_draft,is_test,created_at,status_changed_at",
     )
     .order("created_at", { ascending: false })
     .limit(100);
+  if (hideTest) query = query.eq("is_test", false);
 
   if (tab === "partial") {
     query = query.eq("funnel_step", "address-only");
@@ -61,11 +64,11 @@ export default async function LeadsPage({
 
   const leads = (data ?? []) as LeadRow[];
 
-  const counts = await fetchCounts();
+  const counts = await fetchCounts(hideTest);
 
   return (
     <main className="min-h-dvh bg-white pb-32">
-      <LeadsHeader tab={tab} counts={counts} />
+      <LeadsHeader tab={tab} counts={counts} hideTest={hideTest} />
 
       <div className="mx-auto max-w-5xl px-6 py-10">
         {leads.length === 0 ? (
@@ -79,11 +82,12 @@ export default async function LeadsPage({
 }
 
 // Our own leads (T-194). The other tabs are the forms people sent.
-async function peoplePage() {
+async function peoplePage(hideTest: boolean) {
   let people: Awaited<ReturnType<typeof listPeople>>;
   let counts: Counts;
   try {
-    [people, counts] = await Promise.all([listPeople(getSupabase()), fetchCounts()]);
+    [people, counts] = await Promise.all([listPeople(getSupabase()), fetchCounts(hideTest)]);
+    if (hideTest) people = people.filter((person) => !person.is_test);
   } catch (err) {
     console.error("[admin/leads] people not loaded:", err);
     return (
@@ -94,7 +98,7 @@ async function peoplePage() {
   }
   return (
     <main className="min-h-dvh bg-white pb-32">
-      <LeadsHeader tab="people" counts={counts} people={people.length} />
+      <LeadsHeader tab="people" counts={counts} people={people.length} hideTest={hideTest} />
       <div className="mx-auto max-w-7xl">
         <PeopleClient people={people} />
       </div>
@@ -106,11 +110,16 @@ function LeadsHeader({
   tab,
   counts,
   people,
+  hideTest,
 }: {
   tab: TabKey | "people";
   counts: Counts;
   people?: number;
+  hideTest: boolean;
 }) {
+  // Each tab keeps the test toggle as it is.
+  const href = (to: TabKey | "people", hide = hideTest) =>
+    `/admin/leads?tab=${to}${hide ? "&test=hide" : ""}`;
   return (
     <header className="border-b border-ink/10 bg-white/95 backdrop-blur">
       <div className="mx-auto flex max-w-5xl items-center justify-between px-6 pt-4 pb-3">
@@ -133,18 +142,24 @@ function LeadsHeader({
         </div>
       </div>
       <nav className="mx-auto flex max-w-5xl flex-wrap gap-x-6 px-6 pb-3 text-[12px] uppercase tracking-[0.24em]">
-        <TabLink href="/admin/leads?tab=people" active={tab === "people"}>
+        <TabLink href={href("people")} active={tab === "people"}>
           {people === undefined ? "People" : `People (${people})`}
         </TabLink>
-        <TabLink href="/admin/leads?tab=active" active={tab === "active"}>
+        <TabLink href={href("active")} active={tab === "active"}>
           Active ({counts.active})
         </TabLink>
-        <TabLink href="/admin/leads?tab=closed" active={tab === "closed"}>
+        <TabLink href={href("closed")} active={tab === "closed"}>
           Closed ({counts.closed})
         </TabLink>
-        <TabLink href="/admin/leads?tab=partial" active={tab === "partial"}>
+        <TabLink href={href("partial")} active={tab === "partial"}>
           Partial ({counts.partial})
         </TabLink>
+        <Link
+          href={href(tab, !hideTest)}
+          className="ml-auto pb-2 text-ink-soft/70 underline-offset-4 hover:text-ink hover:underline"
+        >
+          {hideTest ? "Show test leads" : "Hide test leads"}
+        </Link>
       </nav>
     </header>
   );
@@ -175,23 +190,20 @@ function TabLink({
 
 type Counts = { active: number; closed: number; partial: number };
 
-async function fetchCounts(): Promise<Counts> {
+async function fetchCounts(hideTest: boolean): Promise<Counts> {
   const supabase = getSupabase();
+  const rows = () => {
+    const query = supabase.from("funnel_leads").select("id", { count: "exact", head: true });
+    return hideTest ? query.eq("is_test", false) : query;
+  };
   const [activeRes, closedRes, partialRes] = await Promise.all([
-    supabase
-      .from("funnel_leads")
-      .select("id", { count: "exact", head: true })
+    rows()
       .eq("funnel_step", "completed")
       .in("status", TABS.active as readonly string[]),
-    supabase
-      .from("funnel_leads")
-      .select("id", { count: "exact", head: true })
+    rows()
       .eq("funnel_step", "completed")
       .in("status", TABS.closed as readonly string[]),
-    supabase
-      .from("funnel_leads")
-      .select("id", { count: "exact", head: true })
-      .eq("funnel_step", "address-only"),
+    rows().eq("funnel_step", "address-only"),
   ]);
   return {
     active: activeRes.count ?? 0,

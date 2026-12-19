@@ -3,6 +3,8 @@ import { Resend } from "resend";
 import { z } from "zod";
 import { generateDraft, type LeadDraftInput } from "@/lib/ai-draft";
 import { runLeadDefenses } from "@/lib/bot-defense";
+import { recordRejection, rejectionRow, type Rejection } from "@/lib/lead-rejections";
+import { isTestSubmission } from "@/lib/test-lead";
 import { getSupabase } from "@/lib/supabase-server";
 import { resolveToken, type LinkTokenContext } from "@/lib/link-tokens";
 import { saveFormLead, type LeadDetails } from "@/lib/leads";
@@ -174,22 +176,33 @@ const hasAgentLabel: Record<string, string> = {
 // ── Handler ────────────────────────────────────────────────────────────────
 
 export async function POST(req: Request) {
+  // Every submission turned away is recorded after the response (T-217).
+  const reject = (body: unknown, rejection: Rejection) => {
+    const row = rejectionRow(req, body, rejection);
+    after(() => recordRejection(getSupabase, row));
+  };
+
   let body: unknown;
   try {
     body = await req.json();
   } catch {
+    reject(null, { reason: "validation" });
     return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
   }
+  const fields = body && typeof body === "object" ? (body as Record<string, unknown>) : {};
 
   // Bot defense: origin check, honeypot, per-IP rate limit. Honeypot trips
-  // return a silent 200 so attackers don't learn the trap exists.
-  const defense = await runLeadDefenses(req, body as Record<string, unknown>);
+  // return a silent 200 so attackers don't learn the trap exists, and are
+  // recorded like the rest.
+  const defense = await runLeadDefenses(req, fields);
   if (defense) {
+    reject(fields, defense);
     return NextResponse.json(defense.body, { status: defense.status });
   }
 
   const parsed = schema.safeParse(body);
   if (!parsed.success) {
+    reject(fields, { reason: "validation" });
     return NextResponse.json(
       { error: "Invalid form data", issues: parsed.error.flatten() },
       { status: 400 },
@@ -225,7 +238,11 @@ export async function POST(req: Request) {
     }
   }
 
-  const leadId = await persistLead(lead, { userAgent, ip, linkToken });
+  // A test submission is saved and alerted like any other, marked is_test,
+  // and gets no AI draft (src/lib/test-lead.ts).
+  const isTest = isTestSubmission({ email: lead.email, utmCampaign: lead.utm?.campaign });
+
+  const leadId = await persistLead(lead, { userAgent, ip, linkToken, isTest });
 
   // Backfill: link prior anonymous tracking_events to this lead so the inbox
   // can show the visitor's full activity history. Best-effort, non-blocking.
@@ -266,7 +283,7 @@ export async function POST(req: Request) {
 
     // The person is saved after the response, and can never fail the form.
     const person = personFrom(lead);
-    if (person) after(() => saveFormLead(getSupabase, person, leadId));
+    if (person) after(() => saveFormLead(getSupabase, { ...person, isTest }, leadId));
 
     // A River Report signup is not on the list until its confirm link is
     // clicked. The confirm email goes out after the response, so a Resend
@@ -309,7 +326,7 @@ export async function POST(req: Request) {
       };
       after(async () => {
         try {
-          const signupId = await persistLead(signup, { userAgent, ip });
+          const signupId = await persistLead(signup, { userAgent, ip, isTest });
           if (!signupId) return;
           await sendNewsletterConfirm(getSupabase(), {
             leadId: signupId,
@@ -323,8 +340,9 @@ export async function POST(req: Request) {
     }
 
     // AI draft generation runs after the response returns so the user doesn't
-    // wait on Claude. Failures here must never block the lead-save path.
-    if (leadId) {
+    // wait on Claude. Failures here must never block the lead-save path. A
+    // test submission gets none.
+    if (leadId && !isTest) {
       after(async () => {
         try {
           await generateAndStoreDraft(leadId, lead);
@@ -349,7 +367,7 @@ type PersistedLinkToken = { token: string; context: LinkTokenContext | null };
 
 async function persistLead(
   lead: LeadInput,
-  ctx: { userAgent?: string; ip?: string; linkToken?: PersistedLinkToken },
+  ctx: { userAgent?: string; ip?: string; linkToken?: PersistedLinkToken; isTest: boolean },
 ): Promise<string | null> {
   let supabase;
   try {
@@ -399,6 +417,7 @@ async function persistLead(
     ip: ctx.ip ?? null,
     visitor_id: lead.visitorId ?? null,
     bndryiq_estimate: lead.bndryiqEstimate ?? null,
+    is_test: ctx.isTest,
     raw: {
       ...(lead as unknown as Record<string, unknown>),
       ...(ctx.linkToken ? { link_token: ctx.linkToken } : {}),
