@@ -68,7 +68,9 @@ An anonymous visitor is stitched to a lead by `visitorId`:
 
 `/n/[token]` (offline QR, postcard, card redirect) mints `anthonystolp_vid` and `anthonystolp_token` → `src/lib/track.ts` sends every event to `/api/track` with that id → on lead submit, prior `tracking_events` rows are backfilled with the new `lead_id`, and the token's `context` resolves offline attribution.
 
-`/n/[token]` and `createToken()` both enforce same origin targets to prevent open redirects.
+Printed pieces (signs, flyers, postcards, cards) get their short links in `/admin/links` (T-248): each token's `context` holds `utm_source`, `utm_medium`, `utm_campaign` and `utm_content`, `/n/[token]` sets them on the target so `persistAttribution` banks them, and the page lists each token's scans and the leads that carried its cookie, with its QR code as PNG and SVG. Only the production deployment records a scan (`VERCEL_ENV`), as `/api/track` does.
+
+`/n/[token]` and `createToken()` both accept only a path on this site, never a host, `//` or a backslash (`isSafeTargetPath` in `src/lib/short-links.ts`), so neither is an open redirect.
 
 ### Single tenant seam
 
