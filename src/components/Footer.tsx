@@ -9,6 +9,7 @@ import { schema } from "@/content/schema/site-chrome";
 import { fillSlots } from "@/content/slots";
 import { getAgentProfile } from "@/lib/agent-profile";
 import { telHref } from "@/lib/phone";
+import { linkCtaProps } from "@/lib/cta";
 import { BLOG_POSTS, blogPostPath } from "@/lib/blog-posts";
 import {
   COMMUNITIES,
@@ -134,7 +135,7 @@ export function Footer({ wordmark = copy.wordmark, tagline, contacts }: Props = 
             <ul className="space-y-3 text-sm text-ink/75">
               {copy.siteLinks.map((l) => (
                 <li key={l.text}>
-                  <Link href={l.href} className="transition-colors hover:text-ink">
+                  <Link href={l.href} {...linkCtaProps("footer", l.href)} className="transition-colors hover:text-ink">
                     {l.text}
                   </Link>
                 </li>
@@ -152,12 +153,12 @@ export function Footer({ wordmark = copy.wordmark, tagline, contacts }: Props = 
             <ul className="mt-4 grid grid-cols-1 gap-x-8 gap-y-2 text-sm text-ink/75 sm:grid-cols-2">
               {[...COMMUNITIES, ...WASHINGTON_COMMUNITIES].flatMap((c) => [
                 <li key={homesHref(c.slug)}>
-                  <Link href={homesHref(c.slug)} className="transition-colors hover:text-ink">
+                  <Link href={homesHref(c.slug)} {...linkCtaProps("footer", homesHref(c.slug))} className="transition-colors hover:text-ink">
                     {c.name} {copy.communities.homes}
                   </Link>
                 </li>,
                 <li key={valueHref(c.slug)}>
-                  <Link href={valueHref(c.slug)} className="transition-colors hover:text-ink">
+                  <Link href={valueHref(c.slug)} {...linkCtaProps("footer", valueHref(c.slug))} className="transition-colors hover:text-ink">
                     {c.name} {copy.communities.values}
                   </Link>
                 </li>,
@@ -173,7 +174,7 @@ export function Footer({ wordmark = copy.wordmark, tagline, contacts }: Props = 
               <ul className="mt-4 space-y-2 text-sm text-ink/75">
                 {GUIDES.map((g) => (
                   <li key={g.href}>
-                    <Link href={g.href} className="transition-colors hover:text-ink">
+                    <Link href={g.href} {...linkCtaProps("footer", g.href)} className="transition-colors hover:text-ink">
                       {g.label}
                     </Link>
                   </li>
@@ -189,13 +190,13 @@ export function Footer({ wordmark = copy.wordmark, tagline, contacts }: Props = 
                     rather than only from the sitemap. */}
                 {BLOG_POSTS.map((p) => (
                   <li key={p.slug}>
-                    <Link href={blogPostPath(p.slug)} className="transition-colors hover:text-ink">
+                    <Link href={blogPostPath(p.slug)} {...linkCtaProps("footer", blogPostPath(p.slug))} className="transition-colors hover:text-ink">
                       {p.footerLabel}
                     </Link>
                   </li>
                 ))}
                 <li>
-                  <Link href={copy.marketUpdates.all.href} className="transition-colors hover:text-ink">
+                  <Link href={copy.marketUpdates.all.href} {...linkCtaProps("footer", copy.marketUpdates.all.href)} className="transition-colors hover:text-ink">
                     {copy.marketUpdates.all.text}
                   </Link>
                 </li>
@@ -230,6 +231,7 @@ export function Footer({ wordmark = copy.wordmark, tagline, contacts }: Props = 
               <span>{credit.label}</span>
               <a
                 href={credit.link.href}
+                {...linkCtaProps("footer", credit.link.href)}
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex items-center gap-1.5 transition-colors hover:text-ink/80"
@@ -251,7 +253,7 @@ export function Footer({ wordmark = copy.wordmark, tagline, contacts }: Props = 
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[10px] uppercase tracking-[0.28em] text-ink/65">
             <span>{fillSlots(copy.copyright, { year })}</span>
             {copy.legalLinks.map((l) => (
-              <a key={l.href} href={l.href} className="hover:text-ink">
+              <a key={l.href} href={l.href} {...linkCtaProps("footer", l.href)} className="hover:text-ink">
                 {l.text}
               </a>
             ))}

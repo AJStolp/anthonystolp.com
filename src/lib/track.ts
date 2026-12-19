@@ -2,7 +2,10 @@
 // Always include the visitor id so anonymous activity can be joined to a
 // lead later when the same visitor identifies via a form.
 
+import { currentUtm, rememberCta } from "./attribution";
+import type { CtaIntent } from "./cta";
 import type { ListingPlacement } from "./listing-search";
+import { pageGroup } from "./page-group";
 import { getOrCreateVisitorId } from "./visitor";
 
 type BaseFields = {
@@ -72,6 +75,25 @@ export type TrackEvent =
         town: string;
         source: "direct";
         placement: ListingPlacement;
+        // The link's own id, `listings.<search>` (T-239). A listings link
+        // sends this event and never cta_click.
+        cta_id?: string;
+      };
+    })
+  | (BaseFields & {
+      // A click on any element carrying data-cta-id (T-239), sent by
+      // CtaClickTracking. Phone, text and mail links and listings links have
+      // events of their own and never send this. `cta_text` is the visible
+      // label, at most 60 characters; `destination` is a path, or a host for
+      // another site, never a query string.
+      event: "cta_click";
+      properties: {
+        cta_id: string;
+        cta_text: string;
+        placement: string;
+        cta_type: "link" | "button" | "submit";
+        destination?: string;
+        intent: CtaIntent;
       };
     })
   | (BaseFields & {
@@ -154,12 +176,41 @@ declare global {
   }
 }
 
+// The only parameters any pixel is sent (T-239). Everything else an event
+// carries stays in our own tracking_events: estimate_seen's address and
+// coordinates, a town, a zip, a slug. GA4 and Meta record what they are given,
+// so a new parameter reaches them only by being added here on purpose.
+export const PIXEL_PARAMS = [
+  "cta_id",
+  "cta_text",
+  "placement",
+  "page_group",
+  "destination",
+  "form_id",
+  "intent",
+  "step_name",
+  "error_type",
+  "number_label",
+  "cta_type",
+  "signup_source",
+] as const;
+
+const PIXEL_PARAM_SET: ReadonlySet<string> = new Set(PIXEL_PARAMS);
+
+export function pixelParams(properties: Record<string, unknown> | undefined): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(properties ?? {})) {
+    if (PIXEL_PARAM_SET.has(key) && value !== undefined) out[key] = value;
+  }
+  return out;
+}
+
 // Mirror our internal events to ad-platform pixels. Ad accounts are configured
 // to listen for these specific event names — do not rename without updating
 // the Google Ads / Meta conversion configs.
-function firePixels(name: EventName, properties: Record<string, unknown> | undefined): void {
+export function firePixels(name: EventName, properties: Record<string, unknown> | undefined): void {
   if (typeof window === "undefined") return;
-  const props = properties ?? {};
+  const props = pixelParams(properties);
   switch (name) {
     case "home_value_lead":
     case "search_gate_lead":
@@ -188,6 +239,10 @@ function firePixels(name: EventName, properties: Record<string, unknown> | undef
       window.gtag?.("event", name, props);
       window.fbq?.("trackCustom", name, props);
       break;
+    case "cta_click":
+      // GA4 only: Meta has no use for every click on the site.
+      window.gtag?.("event", name, props);
+      break;
     case "estimate_seen":
       window.gtag?.("event", name, props);
       window.fbq?.("trackCustom", name, props);
@@ -199,14 +254,43 @@ function firePixels(name: EventName, properties: Record<string, unknown> | undef
   }
 }
 
+// Paths no event is sent from: the admin and the API are never a visitor's
+// page. T-241 owns the full rule for internal and bot traffic.
+export function isUntrackedPath(pathname: string): boolean {
+  return /^\/(admin|api)(\/|$)/.test(pathname);
+}
+
+// The standard context every event but page_view carries (T-239): the page,
+// its group, and the visitor's UTMs as stored, so a report on any one event
+// can be cut by page and by source without a join.
+export function standardContext(): Record<string, string> {
+  const pagePath = window.location.pathname;
+  const utm = currentUtm();
+  const context: Record<string, string> = {
+    page_path: pagePath,
+    page_group: pageGroup(pagePath),
+  };
+  if (utm?.source) context.utm_source = utm.source;
+  if (utm?.medium) context.utm_medium = utm.medium;
+  if (utm?.campaign) context.utm_campaign = utm.campaign;
+  if (utm?.content) context.utm_content = utm.content;
+  return context;
+}
+
 export function track(e: TrackEvent): void {
   if (typeof window === "undefined") return;
+  if (isUntrackedPath(window.location.pathname)) return;
   const visitorId = getOrCreateVisitorId();
   if (!visitorId) return;
 
-  const properties = "properties" in e ? e.properties : undefined;
+  const own = "properties" in e ? (e.properties as Record<string, unknown> | undefined) : undefined;
+  // The event's own values win over the context, so an event that already
+  // carried page_path keeps the one it sent.
+  const properties = e.event === "page_view" ? own : { ...standardContext(), ...own };
 
-  firePixels(e.event, properties as Record<string, unknown> | undefined);
+  if (e.event === "cta_click") rememberCta(e.properties.cta_id);
+
+  firePixels(e.event, properties);
 
   const payload = JSON.stringify({
     visitorId,

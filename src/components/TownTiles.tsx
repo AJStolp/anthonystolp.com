@@ -6,6 +6,7 @@
 import Link from "next/link";
 import { ListingSearchLink } from "@/components/ListingSearchLink";
 import { homesHref } from "@/lib/communities";
+import { ctaProps } from "@/lib/cta";
 import raw from "@content/site/sections";
 import { load } from "@/content/load";
 import { schema } from "@/content/schema/site-sections";
@@ -95,7 +96,7 @@ function TownTile({
         >
           {name}
         </h3>
-        <span className="mt-auto pt-6 text-[11px] font-semibold uppercase tracking-[0.28em] text-ink underline underline-offset-4 group-hover:no-underline">
+        <span data-cta-label className="mt-auto pt-6 text-[11px] font-semibold uppercase tracking-[0.28em] text-ink underline underline-offset-4 group-hover:no-underline">
           {copy.seeHomes}
         </span>
       </div>
@@ -127,6 +128,7 @@ function NorthwoodsTile({ placement }: { placement: HomePlacement }) {
         </ListingSearchLink>
         <Link
           href={copy.northwoods.guide.href}
+          {...ctaProps("home_tiles.northwoods_guide", placement)}
           className="py-1 text-[13px] text-ink/70 underline underline-offset-4 hover:text-ink"
         >
           {copy.northwoods.guide.text}
@@ -143,14 +145,14 @@ export function TownTiles({ placement }: { placement: HomePlacement }) {
       {TOWNS.map((t) => (
         <li key={t.search} className="flex flex-col">
           <TownTile search={t.search} name={t.name} placement={placement} />
-          <Link href={homesHref(t.search)} className={GUIDE_LINK}>
+          <Link href={homesHref(t.search)} {...ctaProps("home_tiles.town_guide", placement)} className={GUIDE_LINK}>
             {fillSlots(copy.buyerGuide, { town: t.name })}
           </Link>
         </li>
       ))}
       <li className="col-span-2 flex flex-col lg:col-span-3">
         <TownTile search={COUNTY.search} name={COUNTY.name} placement={placement} wide />
-        <Link href={homesHref(COUNTY.search)} className={GUIDE_LINK}>
+        <Link href={homesHref(COUNTY.search)} {...ctaProps("home_tiles.town_guide", placement)} className={GUIDE_LINK}>
           {fillSlots(copy.buyerGuide, { town: COUNTY.name })}
         </Link>
       </li>

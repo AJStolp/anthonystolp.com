@@ -117,7 +117,7 @@ export default function BlogIndexPage() {
 
         <h2 className={h2}>{copy.question.heading}</h2>
         <p className="mt-5 text-[15px] leading-[1.75] text-ink-soft md:text-[16px]">
-          <Runs runs={copy.question.body} linkClassName={link} />
+          <Runs runs={copy.question.body} linkClassName={link} placement="blog" />
         </p>
       </div>
     </PublicShell>

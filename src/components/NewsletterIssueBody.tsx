@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { linkCtaProps } from "@/lib/cta";
 import { issueLinkHref, type Inline, type IssueBlock } from "@/lib/newsletter-content";
 
 // A River Report issue's words on its archive page. The email draws the same
@@ -45,7 +46,7 @@ function Block({ block }: { block: IssueBlock }) {
         <ul className="list-disc space-y-2 pl-5 text-[14px]">
           {block.items.map((s) => (
             <li key={s.href}>
-              <a href={s.href} className={link}>
+              <a href={s.href} {...linkCtaProps("river_report", s.href)} className={link}>
                 {s.label}
               </a>
             </li>
@@ -60,12 +61,15 @@ function Words({ inline }: { inline: Inline }) {
   if ("strong" in inline) return <strong className="text-ink">{inline.strong}</strong>;
   if ("br" in inline) return <br />;
   const href = issueLinkHref(inline, "web");
+  // Phone, text and mail links have tap events of their own (T-244); every
+  // other link's cta_id is read from where it goes (T-239).
+  const cta = /^(tel|sms|mailto):/.test(href) ? {} : linkCtaProps("river_report", href);
   return href.startsWith("/") ? (
-    <Link href={href} className={link}>
+    <Link href={href} {...cta} className={link}>
       {inline.text}
     </Link>
   ) : (
-    <a href={href} data-placement={inline.placement} className={link}>
+    <a href={href} data-placement={inline.placement} {...cta} className={link}>
       {inline.text}
     </a>
   );

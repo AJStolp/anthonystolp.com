@@ -100,6 +100,8 @@ Zip sections are Metro MLS numbers, typed in and approved on `/admin/newsletter`
 ## Hard constraints
 
 - **`track.ts` event names are wired into live Google Ads and Meta conversion configs.** Renaming one silently breaks conversion tracking with no error anywhere. `home_value_lead`, `search_gate_view`, and the rest are external contracts, not internal identifiers.
+- **GA4 and Meta are sent only the params in `PIXEL_PARAMS` (`src/lib/track.ts`).** Everything else an event carries, such as an address, a zip or a slug, stays in `tracking_events`. A new param reaches a pixel only by being added there on purpose.
+- **Every call to action carries a registered `data-cta-id`** from `src/lib/cta.ts`: `ctaProps()` for a fixed id, `linkCtaProps()` for a link in a list, its id read from the href and never from its words. `tests/unit/cta-registry.test.tsx` fails on a link in the inventory pages without one.
 - **CSP lives in `next.config.ts`.** Any new third party script, image host, or API endpoint must be added there or it is blocked in production only.
 - **Feature flags are `NEXT_PUBLIC_*`, inlined at build time**, default OFF (`src/lib/feature-flags.ts`). Flipping one requires a redeploy, not an env change.
 - **Tailwind v4 with no config file.** Design tokens are declared in the `@theme` block of `src/app/globals.css`: `ink`, `cream-deep`, `accent`, `sky-*`, `--font-display`, `--font-sans`.

@@ -47,6 +47,9 @@ export type Attribution = {
   referrer?: string;
   landingPage?: string;
   visitorId?: string;
+  // The last CTA clicked in this tab before the form (T-239), for the CRM
+  // attribution ticket to store as entry_cta_id.
+  entryCtaId?: string;
 };
 
 // Called once per page load from TrackingInit. Writes the cookie only when this
@@ -77,7 +80,49 @@ export function captureAttribution(): Attribution {
     // Minting rather than reading: TrackingInit has already run by form time,
     // so this is virtually always a read, but it must never come back empty.
     visitorId: getOrCreateVisitorId(),
+    entryCtaId: lastCta()?.cta_id,
   };
+}
+
+// The UTMs an event's standard context carries (T-239): this URL's, else the
+// stored ones, taken whole as captureAttribution takes them.
+export function currentUtm(): Utm | undefined {
+  if (typeof window === "undefined") return undefined;
+  return readFromUrl().utm ?? readStored()?.utm;
+}
+
+// The last cta_click in this tab, kept so a lead can say which button brought
+// it (T-239). sessionStorage, so it ends with the tab and never follows the
+// visitor to another session.
+const LAST_CTA_KEY = "as_last_cta";
+
+export type LastCta = { cta_id: string; ts: number };
+
+export function rememberCta(ctaId: string, now: number = Date.now()): void {
+  try {
+    window.sessionStorage.setItem(LAST_CTA_KEY, JSON.stringify({ cta_id: ctaId, ts: now }));
+  } catch {
+    // Storage refused (private mode, quota): the lead goes without it.
+  }
+}
+
+export function lastCta(): LastCta | null {
+  try {
+    const raw = window.sessionStorage.getItem(LAST_CTA_KEY);
+    if (!raw) return null;
+    const parsed: unknown = JSON.parse(raw);
+    if (
+      parsed &&
+      typeof parsed === "object" &&
+      typeof (parsed as LastCta).cta_id === "string" &&
+      typeof (parsed as LastCta).ts === "number"
+    ) {
+      return parsed as LastCta;
+    }
+    return null;
+  } catch {
+    return null;
+  }
 }
 
 function readFromUrl(): Attribution {

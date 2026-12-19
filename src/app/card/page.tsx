@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ctaProps } from "@/lib/cta";
 import { Phone, MessageSquare, Mail, Download, ArrowUpRight } from "lucide-react";
 import raw from "@content/pages/card";
 import { load } from "@/content/load";
@@ -65,6 +66,7 @@ export default function CardPage() {
             {/* Primary: save contact */}
             <a
               href="/card/vcard"
+              {...ctaProps("card.vcard")}
               className="mt-7 flex w-full items-center justify-center gap-2 rounded-full bg-white px-6 py-4 text-[12px] font-semibold uppercase tracking-[0.2em] text-ink transition-colors hover:bg-white/85"
             >
               <Download className="h-4 w-4" aria-hidden />
@@ -90,6 +92,7 @@ export default function CardPage() {
             {/* Funnel into the site */}
             <Link
               href="/"
+              {...ctaProps("card.site")}
               className="mt-6 inline-flex items-center gap-1.5 text-[11px] uppercase tracking-[0.24em] text-white/60 transition-colors hover:text-white"
             >
               {fillSlots(copy.site, { domain: p.websiteDomain })}

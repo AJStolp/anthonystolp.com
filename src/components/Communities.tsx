@@ -9,6 +9,7 @@ import {
   type Community,
 } from "@/lib/communities";
 import { telHref } from "@/lib/phone";
+import { linkCtaProps } from "@/lib/cta";
 import type { HomeCopy } from "@/content/schema/home";
 
 type Copy = HomeCopy["communities"];
@@ -91,6 +92,7 @@ export function Communities({ copy }: { copy: Copy }) {
             <li key={g.href}>
               <Link
                 href={g.href}
+                {...linkCtaProps("communities", g.href)}
                 className="py-1 text-ink/70 underline underline-offset-4 hover:text-ink"
               >
                 {g.label}
@@ -117,12 +119,14 @@ function CommunityCard({ c, copy }: { c: Community; copy: Copy }) {
       <div className="mt-4 flex flex-col gap-1 text-[14px]">
         <Link
           href={homesHref(c.slug)}
+          {...linkCtaProps("communities", homesHref(c.slug))}
           className="py-1 text-ink underline-offset-4 hover:underline"
         >
           {c.name} {copy.homes}
         </Link>
         <Link
           href={valueHref(c.slug)}
+          {...linkCtaProps("communities", valueHref(c.slug))}
           className="py-1 text-ink/70 underline-offset-4 hover:text-ink hover:underline"
         >
           {c.name} {copy.values}
