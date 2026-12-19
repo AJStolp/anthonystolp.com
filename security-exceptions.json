@@ -10,9 +10,10 @@
     {
       "tool": "opengrep",
       "rule": "typescript.react.security.audit.react-dangerouslysetinnerhtml",
-      "path": "src/app/search/[slug]/page.tsx",
-      "ticket": "T-124",
-      "reason": "Deliberate: the call writes a JSON-LD script tag. Its data comes from niche_pages, which only an admin can edit, and JSON.stringify plus escaping < as \\u003c means the content cannot close the script tag early."
+      "path": "src/components/NichePage.tsx",
+      "ticket": "T-286",
+      "reason": "Deliberate: the call writes a JSON-LD script tag for every niche page route (/search/[slug], /home-value/[place], /homes-for-sale/[place], /guides/[guide]). Its data comes from niche_pages rows, which only an admin can edit, plus market_stats dates and SITE_URL, and JSON.stringify plus escaping < as \\u003c means the content cannot close the script tag early. Replaces T-124's entry for src/app/search/[slug]/page.tsx, where this call used to live.",
+      "review_by": "2027-12-19"
     },
     {
       "tool": "opengrep",
