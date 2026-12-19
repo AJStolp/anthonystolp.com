@@ -254,10 +254,18 @@ export function firePixels(name: EventName, properties: Record<string, unknown> 
   }
 }
 
-// Paths no event is sent from: the admin and the API are never a visitor's
-// page. T-241 owns the full rule for internal and bot traffic.
+// Paths no event is sent from, and no tag loads on: the admin and the API
+// are never a visitor's page (T-241). Pixels reads this too.
 export function isUntrackedPath(pathname: string): boolean {
   return /^\/(admin|api)(\/|$)/.test(pathname);
+}
+
+// A browser driven by automation: Playwright, Puppeteer and Selenium set
+// navigator.webdriver. Nothing is tracked from one and no tag loads in it
+// (T-241), so a test run never reaches production GA4 or tracking_events. A spec that checks tracking says it is a visitor first
+// (tests/e2e/visitor.ts).
+export function isAutomatedBrowser(): boolean {
+  return typeof navigator !== "undefined" && navigator.webdriver === true;
 }
 
 // The standard context every event but page_view carries (T-239): the page,
@@ -279,7 +287,7 @@ export function standardContext(): Record<string, string> {
 
 export function track(e: TrackEvent): void {
   if (typeof window === "undefined") return;
-  if (isUntrackedPath(window.location.pathname)) return;
+  if (isUntrackedPath(window.location.pathname) || isAutomatedBrowser()) return;
   const visitorId = getOrCreateVisitorId();
   if (!visitorId) return;
 

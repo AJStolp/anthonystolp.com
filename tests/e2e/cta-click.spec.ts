@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { actAsVisitor } from "./visitor";
 
 // T-239: a click on a call to action sends exactly one cta_click to
 // /api/track with the CTA's id and where it sits, and a phone link beside it
@@ -71,6 +72,10 @@ async function expectPhoneTapOnly(page: Page, path: string, sent: () => Promise<
 
 const cta = (page: Page, id: string, placement?: string) =>
   page.locator(`[data-cta-id="${id}"]${placement ? `[data-placement="${placement}"]` : ""}`);
+
+// These specs check what tracking sends, so the page is a person's
+// browser rather than an automated one (T-241).
+test.beforeEach(async ({ page }) => actAsVisitor(page));
 
 test.describe("cta_click", () => {
   test("nav", async ({ page }) => {

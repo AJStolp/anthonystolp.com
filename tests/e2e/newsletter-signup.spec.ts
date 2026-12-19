@@ -3,6 +3,7 @@ import confirmed from "../../content/newsletter/confirmed";
 import signup from "../../content/newsletter/signup";
 import { homeValue } from "./copy/buy-home-value-about";
 import { testEmail } from "./test-email";
+import { actAsVisitor } from "./visitor";
 
 // T-113: The River Report signup replaces the homepage zip report form. A
 // card on the pages below, a compact row in every footer.
@@ -118,6 +119,10 @@ async function gotoHydrated(page: Page, path: string) {
     .poll(() => page.evaluate(() => (window as unknown as { __events: Sent[] }).__events.length))
     .toBeGreaterThan(0);
 }
+
+// These specs check what tracking sends, so the page is a person's
+// browser rather than an automated one (T-241).
+test.beforeEach(async ({ page }) => actAsVisitor(page));
 
 test.describe("Where the signup appears", () => {
   for (const [path] of CARD_PAGES) {

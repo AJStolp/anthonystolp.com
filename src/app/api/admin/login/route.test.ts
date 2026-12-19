@@ -82,3 +82,35 @@ describe("POST /api/admin/login", () => {
     expect(cookieOf(res)).toBeUndefined();
   });
 });
+
+// T-241: a device Anthony signs in on is his, and its visits leave the reports.
+describe("the internal mark at sign in", () => {
+  const setCookies = (res: Response) => res.headers.getSetCookie();
+  const markOf = (res: Response) => setCookies(res).find((c) => c.startsWith("as_internal="));
+
+  test("a successful sign in marks the device for 400 days, readable by the page", async () => {
+    const res = await login({ email: EMAIL, password: "made-up-password" });
+    expect(res.status).toBe(200);
+    const mark = markOf(res);
+    expect(mark).toBeDefined();
+    expect(mark).toStartWith("as_internal=1;");
+    expect(mark).toContain(`Max-Age=${400 * 24 * 60 * 60}`);
+    expect(mark).toContain("Path=/");
+    expect(mark!.toLowerCase()).not.toContain("httponly");
+  });
+
+  test("the admin session cookie is unchanged: HttpOnly, 7 days, and still valid", async () => {
+    const res = await login({ email: EMAIL, password: "made-up-password" });
+    const session = setCookies(res).find((c) => c.startsWith(`${ADMIN_COOKIE}=`));
+    expect(session).toBeDefined();
+    expect(session!.toLowerCase()).toContain("httponly");
+    expect(session).toContain(`Max-Age=${7 * 24 * 60 * 60}`);
+    expect(await verifySessionCookie(decodeURIComponent(cookieOf(res) ?? ""))).toBe(true);
+  });
+
+  test("a failed or limited sign in marks nothing", async () => {
+    expect(markOf(await login({ email: EMAIL, password: "wrong" }))).toBeUndefined();
+    limited = true;
+    expect(markOf(await login({ email: EMAIL, password: "made-up-password" }))).toBeUndefined();
+  });
+});

@@ -8,6 +8,7 @@ import northwoods from "../../content/pages/northwoods";
 import searchTemplate from "../../content/templates/search";
 import propertyTemplate from "../../content/templates/property";
 import { pageAt } from "../moved-pages";
+import { actAsVisitor } from "./visitor";
 
 // The open house sign in's words, from content/templates/property.ts (T-220).
 const SIGN_IN = propertyTemplate.signIn;
@@ -41,6 +42,10 @@ const RIVER_CONSENT = new RegExp(
 const PRODUCTION_WRITES = process.env.E2E_ALLOW_PRODUCTION_WRITES === "1";
 const NEEDS_PRODUCTION_WRITES =
   "reaches production; set E2E_ALLOW_PRODUCTION_WRITES=1 to run it on purpose";
+
+// These specs check what tracking sends, so the page is a person's
+// browser rather than an automated one (T-241).
+test.beforeEach(async ({ page }) => actAsVisitor(page));
 
 test.describe("Anonymous visitor — home page", () => {
   test("hero renders + nav + key copy", async ({ page, viewport }) => {

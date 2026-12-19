@@ -51,9 +51,9 @@ function setVercelEnv(value: string | undefined) {
 }
 
 // A QR scan: a phone's camera opens the URL with no Referer.
-async function scan(token: string) {
+async function scan(token: string, headers: Record<string, string> = {}) {
   const req = new NextRequest(`https://anthonystolp.com/n/${token}`, {
-    headers: { "user-agent": "phone", "x-forwarded-for": "203.0.113.9" },
+    headers: { "user-agent": "phone", "x-forwarded-for": "203.0.113.9", ...headers },
   });
   return GET(req, { params: Promise.resolve({ token }) });
 }
@@ -105,6 +105,9 @@ describe("recording a scan", () => {
       referrer: null,
       ip: "203.0.113.9",
       properties: { ...SIGN.context, token: SIGN.token },
+      is_internal: false,
+      is_bot: false,
+      is_test: false,
     });
     expect(rpcs.map((r) => r.fn)).toEqual(["increment_rate_limit", "bump_link_token_hit"]);
     expect(rpcs[1]!.args).toEqual({ p_token: SIGN.token });
@@ -124,5 +127,22 @@ describe("recording a scan", () => {
     db.tables.link_tokens!.push({ ...SIGN, token: "FarmCard123", context: { kind: "farm", farm_target_id: "t1" } });
     await scan("FarmCard123");
     expect(db.inserts.tracking_events![0]).toMatchObject({ event: "farm_visit" });
+  });
+
+  // T-241: a link preview is a bot, Anthony's own scan is internal, and a
+  // test campaign is a test. Each is still recorded, flagged.
+  test("a link preview, a marked device and a test campaign are each flagged", async () => {
+    setVercelEnv("production");
+    db.tables.link_tokens!.push({ ...SIGN, token: "TestSign123", context: { ...SIGN.context, utm_campaign: "e2e-sign" } });
+    await scan(SIGN.token, { "user-agent": "Slackbot-LinkExpanding 1.0" });
+    await scan(SIGN.token, { cookie: "as_internal=1" });
+    await scan("TestSign123");
+    expect(
+      db.inserts.tracking_events!.map((row) => [row.is_bot, row.is_internal, row.is_test]),
+    ).toEqual([
+      [true, false, false],
+      [false, true, false],
+      [false, false, true],
+    ]);
   });
 });

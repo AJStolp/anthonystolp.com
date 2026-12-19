@@ -17,7 +17,14 @@ function go(path: string) {
   window.history.replaceState(null, "", path);
 }
 
+// happy-dom says it is driven by automation, as Playwright's browser does, and
+// track() sends nothing from one (T-241). These tests are a person's browser.
+function setWebdriver(value: boolean) {
+  Object.defineProperty(window.navigator, "webdriver", { configurable: true, get: () => value });
+}
+
 beforeEach(() => {
+  setWebdriver(false);
   gtag = [];
   fbq = [];
   beacons = [];
@@ -140,6 +147,25 @@ describe("track()", () => {
     expect(gtag).toEqual([]);
     expect(isUntrackedPath("/administration")).toBe(false);
     expect(isUntrackedPath("/apiary")).toBe(false);
+  });
+
+  // T-241: Playwright, Puppeteer and Selenium set navigator.webdriver.
+  test("sends nothing, to /api/track or any pixel, from a browser driven by automation", async () => {
+    setWebdriver(true);
+    try {
+      go("/sell");
+      track({ event: "page_view" });
+      track({ event: "home_value_lead", properties: { hasEstimate: true } });
+      await flush();
+      expect(beacons).toEqual([]);
+      expect(gtag).toEqual([]);
+      expect(fbq).toEqual([]);
+    } finally {
+      setWebdriver(false);
+    }
+    track({ event: "page_view" });
+    await flush();
+    expect(beacons).toHaveLength(1);
   });
 
   test("a cta_click is remembered, and the next lead carries it as entryCtaId", async () => {

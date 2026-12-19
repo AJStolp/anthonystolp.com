@@ -64,11 +64,16 @@ export function pageFor(source: LiveSource, ctx: DriveContext): string | null {
   }
 }
 
-/** Opens a page and waits for TrackingInit's first event, so the form's handlers are attached. */
+/**
+ * Opens a page and waits for TrackingInit's first effect, which mints the
+ * visitor cookie, so the form's handlers are attached. It sends no event: the
+ * site tracks nothing from an automated browser (T-241).
+ */
 async function open(page: Page, path: string): Promise<void> {
-  const hydrated = page.waitForRequest("**/api/track", { timeout: 20_000 });
   await page.goto(path);
-  await hydrated.catch(() => {});
+  await page
+    .waitForFunction(() => document.cookie.includes("anthonystolp_vid="), undefined, { timeout: 20_000 })
+    .catch(() => {});
 }
 
 /** Fills in and sends one source's form. Throws when its page cannot be opened. */

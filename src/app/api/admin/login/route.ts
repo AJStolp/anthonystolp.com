@@ -7,6 +7,7 @@ import {
   SESSION_COOKIE_OPTS,
 } from "@/lib/admin-auth";
 import { checkRateLimit, getClientIp } from "@/lib/bot-defense";
+import { INTERNAL_COOKIE, internalCookieOptions } from "@/lib/internal-device";
 
 const schema = z.object({
   email: z.string().trim().min(1).max(200),
@@ -45,5 +46,8 @@ export async function POST(req: Request) {
   const cookie = await createSessionCookie();
   const res = NextResponse.json({ ok: true });
   res.cookies.set(ADMIN_COOKIE, cookie, SESSION_COOKIE_OPTS);
+  // A device Anthony signs in on is his: its visits stay out of the reports
+  // for 400 days (T-241). /admin/device clears it.
+  res.cookies.set(INTERNAL_COOKIE, "1", internalCookieOptions());
   return res;
 }

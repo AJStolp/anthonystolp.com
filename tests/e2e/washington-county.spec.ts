@@ -3,6 +3,7 @@ import T from "../../content/templates/search";
 import { testEmail } from "./test-email";
 import { fillSlots, forms } from "./site-copy";
 import { pageAt } from "../moved-pages";
+import { actAsVisitor } from "./visitor";
 
 // T-106: the six Washington County pages (West Bend, Hartford, Germantown,
 // homes for sale and home value) went live as niche_pages rows on 2026-11-26.
@@ -60,6 +61,10 @@ async function gotoHydrated(page: Page, path: string) {
   await page.goto(path);
   await pageView;
 }
+
+// These specs check what tracking sends, so the page is a person's
+// browser rather than an automated one (T-241).
+test.beforeEach(async ({ page }) => actAsVisitor(page));
 
 test.describe("Washington County pages, market snapshot", () => {
   for (const [slug, name] of TOWNS) {

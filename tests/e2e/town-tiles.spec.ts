@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import { escapeRegExp, fillSlots, sections } from "./site-copy";
 import { pageAt } from "../moved-pages";
+import { actAsVisitor } from "./visitor";
 
 // T-094: "[Town] homes for sale now" on the ten /search/*-homes-for-sale
 // pages. The page's own town is one big tile, its neighbors smaller tiles
@@ -120,6 +121,10 @@ async function gotoHydrated(page: Page, path: string) {
   await page.goto(path);
   await pageView;
 }
+
+// These specs check what tracking sends, so the page is a person's
+// browser rather than an automated one (T-241).
+test.beforeEach(async ({ page }) => actAsVisitor(page));
 
 test.describe("Town tiles, in the server HTML", () => {
   for (const [town, neighbors] of PAGES) {

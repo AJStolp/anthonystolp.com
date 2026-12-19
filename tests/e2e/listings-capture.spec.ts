@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { testEmail } from "./test-email";
 import { fillSlots, forms } from "./site-copy";
 import propertyTemplate from "../../content/templates/property";
+import { actAsVisitor } from "./visitor";
 
 // The listing template's words are marketing's, in content/templates/property.ts
 // (T-213), so the expected words are read from there, with Anthony's cell in them.
@@ -47,6 +48,10 @@ async function watch(page: Page) {
     page.evaluate(() => (window as unknown as { __events: Sent[] }).__events);
   return { leads, events };
 }
+
+// These specs check what tracking sends, so the page is a person's
+// browser rather than an automated one (T-241).
+test.beforeEach(async ({ page }) => actAsVisitor(page));
 
 test.describe("Listing alert on a town page", () => {
   test("is in the server HTML twice, on buy town pages only", async ({ request }) => {

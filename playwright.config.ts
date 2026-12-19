@@ -50,6 +50,17 @@ export default defineConfig({
         timeout: 180_000,
         stdout: "ignore",
         stderr: "pipe",
+        // No Google, Meta or Ahrefs tag on a server the suite starts (T-241):
+        // next dev reads .env.local, which holds production's ids, and an
+        // empty value here wins over it. The browser's navigator.webdriver
+        // keeps the tags off too (tests/e2e/visitor.ts); a server already
+        // running on the port is reused as it is.
+        env: {
+          NEXT_PUBLIC_GA4_ID: "",
+          NEXT_PUBLIC_GADS_ID: "",
+          NEXT_PUBLIC_META_PIXEL_ID: "",
+          NEXT_PUBLIC_AHREFS_KEY: "",
+        },
       }
     : undefined,
   use: {

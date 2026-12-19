@@ -3,6 +3,7 @@ import { chrome, fillSlots, forms, home, seasonal, sections } from "./site-copy"
 import northwoods from "../../content/pages/northwoods";
 import searchTemplate from "../../content/templates/search";
 import { pageAt } from "../moved-pages";
+import { actAsVisitor } from "./visitor";
 
 // v4 handoff (2026-11-20): every page reaches Anthony in one tap on a phone,
 // city pages show his number near the top, and each tap is counted.
@@ -47,6 +48,10 @@ async function watchContactEvents(page: Page) {
       ),
     );
 }
+
+// These specs check what tracking sends, so the page is a person's
+// browser rather than an automated one (T-241).
+test.beforeEach(async ({ page }) => actAsVisitor(page));
 
 test.describe("/privacy names the brokerage with the pipe", () => {
   test("ExSell Experts | Epique Realty, never 'at Epique'", async ({ page }) => {

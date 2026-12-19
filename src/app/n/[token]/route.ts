@@ -3,6 +3,7 @@ import { checkRateLimit, getClientIp } from "@/lib/bot-defense";
 import { bumpHit, resolveToken } from "@/lib/link-tokens";
 import { redirectUrl, scanEventName } from "@/lib/short-links";
 import { getSupabase } from "@/lib/supabase-server";
+import { trafficFlags } from "@/lib/traffic-flags";
 
 const VISITOR_COOKIE = "anthonystolp_vid";
 const TOKEN_COOKIE = "anthonystolp_token";
@@ -75,6 +76,9 @@ async function recordScan(
     });
     if (limited) return;
 
+    const path = `/n/${token}`;
+    const userAgent = req.headers.get("user-agent") ?? null;
+    const campaign = context?.utm_campaign;
     const supabase = getSupabase();
     const [insert] = await Promise.all([
       supabase.from("tracking_events").insert({
@@ -82,10 +86,18 @@ async function recordScan(
         agent_id: agentId ?? process.env.DEFAULT_AGENT_ID ?? null,
         event: scanEventName(context),
         properties: { ...(context ?? {}), token },
-        path: `/n/${token}`,
+        path,
         referrer: req.headers.get("referer") ?? null,
-        user_agent: req.headers.get("user-agent") ?? null,
+        user_agent: userAgent,
         ip,
+        // A link preview fetching the short link is a bot, and Anthony
+        // testing his own sign is internal (T-241).
+        ...trafficFlags({
+          userAgent,
+          cookieHeader: req.headers.get("cookie"),
+          path,
+          utmCampaign: typeof campaign === "string" ? campaign : null,
+        }),
       }),
       bumpHit(token).catch((err) => console.error("[/n/[token]] bumpHit failed:", err)),
     ]);

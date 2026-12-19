@@ -34,8 +34,8 @@ import { drive, firstName, isFinishedLeadPost, lastName, pageFor, type DriveCont
 //
 // Every request to another origin is aborted, so no GA4, Google Ads, Meta or
 // Ahrefs tag ever sees these submissions and no ad platform counts one as a
-// conversion. The site's own /api/track still records them, under the e2e
-// campaign.
+// conversion. The site's own /api/track records nothing from them either: it
+// sends no event from an automated browser (T-241).
 //
 // Reading the rows needs SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY for the
 // target's database, and confirming the River Report signup needs the

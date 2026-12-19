@@ -3,6 +3,7 @@ import { test, expect, type Locator, type Page } from "@playwright/test";
 import { testEmail } from "./test-email";
 import { escapeRegExp, fillSlots, forms, home, sections } from "./site-copy";
 import { pageAt } from "../moved-pages";
+import { actAsVisitor } from "./visitor";
 
 // T-089: "Homes for sale now", the town tiles right under the homepage hero.
 // Every tile is a plain link to the town's live search on exsellexperts.com,
@@ -95,6 +96,10 @@ async function gotoHydrated(page: Page, path: string) {
   await page.goto(path);
   await pageView;
 }
+
+// These specs check what tracking sends, so the page is a person's
+// browser rather than an automated one (T-241).
+test.beforeEach(async ({ page }) => actAsVisitor(page));
 
 test.describe("Homes for sale now, in the server HTML", () => {
   test("has the one #homes, every tile link, and no count", async ({ request }) => {

@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { RUN_STAMP, testEmail } from "./test-email";
 import { forms } from "./site-copy";
+import { actAsVisitor } from "./visitor";
 
 // T-217: a form shows success only when /api/lead saved the lead. The
 // honeypot's silent 200, which carries no `accepted`, and any error status
@@ -18,6 +19,8 @@ const ACCEPTED: Answer = {
 
 async function openContact(page: Page, answer: Answer) {
   const leads: Record<string, unknown>[] = [];
+  // A person's browser, so TrackingInit sends its first event (T-241).
+  await actAsVisitor(page);
   await page.route("**/api/track", (route) => route.fulfill({ status: 204 }));
   await page.route("**/api/lead", (route) => {
     leads.push(JSON.parse(route.request().postData() ?? "{}"));

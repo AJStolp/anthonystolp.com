@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { checkOrigin, checkRateLimit, getClientIp } from "@/lib/bot-defense";
 import { getSupabase } from "@/lib/supabase-server";
+import { trafficFlags } from "@/lib/traffic-flags";
 
 const schema = z.object({
   visitorId: z.string().min(8).max(128),
@@ -67,6 +68,16 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true, skipped: true });
   }
 
+  // Flagged, never dropped (T-241): a report reads tracking_events_clean,
+  // and a row kept can be flagged again when a rule changes.
+  const utmCampaign = typeof properties?.utm_campaign === "string" ? properties.utm_campaign : null;
+  const flags = trafficFlags({
+    userAgent,
+    cookieHeader: req.headers.get("cookie"),
+    path,
+    utmCampaign,
+  });
+
   const { error } = await supabase.from("tracking_events").insert({
     visitor_id: visitorId,
     agent_id: process.env.DEFAULT_AGENT_ID ?? null,
@@ -76,6 +87,7 @@ export async function POST(req: Request) {
     referrer: referrer ?? null,
     user_agent: userAgent,
     ip,
+    ...flags,
   });
 
   if (error) {
