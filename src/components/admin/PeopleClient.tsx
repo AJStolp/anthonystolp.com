@@ -112,7 +112,7 @@ export function PeopleClient({ people }: { people: ListedPerson[] }) {
               >
                 <span className="block text-[15px] font-semibold text-ink">{personName(p)}</span>
                 <span className="block text-[13px] text-ink-soft">
-                  {[cap(p.stage), addressText(p)].filter(Boolean).join(". ")}
+                  {[p.is_test ? "Test" : "", cap(p.stage), addressText(p)].filter(Boolean).join(". ")}
                 </span>
                 <OptOutMarks on={optOutsOf(p)} />
               </button>

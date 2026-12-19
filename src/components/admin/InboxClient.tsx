@@ -23,6 +23,8 @@ export type LeadRow = {
   msclkid: string | null;
   fbclid: string | null;
   ai_draft: string | null;
+  // A test submission (T-217).
+  is_test: boolean;
   created_at: string;
   status_changed_at: string | null;
 };
@@ -174,6 +176,7 @@ function LeadCard({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 md:col-span-5">
+          {lead.is_test && <Pill>Test</Pill>}
           <Pill>{SOURCE_LABEL[lead.source] ?? lead.source}</Pill>
           {lead.timeframe && (
             <Pill>{TIMEFRAME_LABEL[lead.timeframe] ?? lead.timeframe}</Pill>

@@ -15,9 +15,9 @@ const copy = load(schema, raw, "site/forms.ts").contact;
  * their own `source`, heading and intro. Posts to `/api/lead`; name, email
  * and the Terms box are required, phone and the River Report box are not.
  *
- * Edge cases: a 200 without `accepted` (the honeypot's answer) still shows
- * "Got it." but fires no conversion, and a failed post keeps the visitor's
- * input and offers the cell instead.
+ * Edge cases: a failed post, and a 200 without `accepted` (the honeypot's
+ * answer, when nothing was saved), both keep the visitor's input and show the
+ * form's own error, which offers the cell. Neither shows "Got it." (T-217).
  */
 const meta = {
   title: "Public/LeadForm",
@@ -63,9 +63,21 @@ export const Success: Story = {
   },
 };
 
-/** `/api/lead` answered 500. The server's message shows under the button. */
+/** `/api/lead` answered 500. The form's own error shows under the button. */
 export const SubmitFailed: Story = {
   parameters: { leadApi: "failed" },
+  play: async ({ canvasElement }) => {
+    await fillAndSubmit(canvasElement, fill);
+    await waitFor(() => expect(within(canvasElement).getByRole("alert")).toBeInTheDocument());
+  },
+};
+
+/**
+ * `/api/lead` answered 200 without `accepted`, as it does when the honeypot
+ * trips. Nothing was saved, so the form shows its error, not "Got it."
+ */
+export const NotSaved: Story = {
+  parameters: { leadApi: "not-accepted" },
   play: async ({ canvasElement }) => {
     await fillAndSubmit(canvasElement, fill);
     await waitFor(() => expect(within(canvasElement).getByRole("alert")).toBeInTheDocument());

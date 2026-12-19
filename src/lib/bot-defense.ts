@@ -7,8 +7,10 @@
 //
 // Honeypot rejections return success (200 ok) so attackers don't learn the
 // trap. Origin and rate-limit rejections return 4xx since legitimate clients
-// won't hit them.
+// won't hit them. Each failure names its reason, so /api/lead can record it
+// (src/lib/lead-rejections.ts, T-217).
 
+import { HONEYPOT_FIELD } from "@/lib/lead-submit";
 import { getSupabase } from "@/lib/supabase-server";
 
 const ALLOWED_ORIGINS = new Set([
@@ -26,11 +28,21 @@ export function getClientIp(req: Request): string | null {
   return req.headers.get("x-real-ip") ?? null;
 }
 
+/** Why a submission was turned away. "validation" is the route's own 400. */
+export type RejectReason = "honeypot" | "origin" | "rate_limit" | "validation";
+
 export type DefenseFailure = {
   status: number;
   body: { error: string };
   silent: boolean; // when true, caller should pretend success
+  reason: RejectReason;
+  // The honeypot's value, cut short: enough to tell a bot's habits apart,
+  // never the whole thing.
+  trap?: string;
 };
+
+/** How much of a tripped honeypot's value is kept. */
+export const TRAP_PREFIX_LENGTH = 40;
 
 /**
  * Origin / Referer match against an allowlist + dev pattern. Returns null on
@@ -56,6 +68,7 @@ export function checkOrigin(req: Request): DefenseFailure | null {
     status: 403,
     body: { error: "forbidden" },
     silent: false,
+    reason: "origin",
   };
 }
 
@@ -69,21 +82,30 @@ function safeOriginOf(url: string): string | null {
 
 /**
  * Honeypot field check. The client submits the JSON body with a known
- * hidden field name; humans leave it empty (or it isn't filled at all),
- * bots commonly fill every text field. Any non-empty value = bot.
+ * hidden field (HONEYPOT_FIELD); humans leave it empty, bots commonly fill
+ * every text field. Any non-empty value = bot.
  *
  * Returns null on pass, or a silent failure on trip (so attackers don't learn
- * the trap exists).
+ * the trap exists). The trip is logged with the client's real address.
  */
-export function checkHoneypot(body: Record<string, unknown>): DefenseFailure | null {
-  const trap = body["hp_company"];
+export function checkHoneypot(
+  req: Request,
+  body: Record<string, unknown>,
+): DefenseFailure | null {
+  const trap = body[HONEYPOT_FIELD];
   if (typeof trap === "string" && trap.trim().length > 0) {
-    const ip = "unknown";
-    console.warn(`[bot-defense] honeypot tripped (ip=${ip}, value="${trap.slice(0, 40)}")`);
+    const ip = getClientIp(req) ?? "unknown";
+    const source = typeof body.source === "string" ? body.source.slice(0, 64) : "unknown";
+    const prefix = trap.slice(0, TRAP_PREFIX_LENGTH);
+    console.warn(
+      `[bot-defense] honeypot tripped (ip=${ip}, source=${source}, value=${JSON.stringify(prefix)})`,
+    );
     return {
       status: 200,
       body: { ok: true } as never,
       silent: true,
+      reason: "honeypot",
+      trap: prefix,
     };
   }
   return null;
@@ -114,6 +136,7 @@ const RATE_LIMIT_FAILURE: DefenseFailure = {
   status: 429,
   body: { error: "Too many requests. Please try again in a minute." },
   silent: false,
+  reason: "rate_limit",
 };
 
 /**
@@ -161,11 +184,7 @@ function checkRateLimitInMemory(opts: RateLimitOptions): DefenseFailure | null {
     b.lastSeen = now;
     buckets.set(opts.key, b);
     console.warn(`[bot-defense] rate limit hit: ${opts.key}`);
-    return {
-      status: 429,
-      body: { error: "Too many requests. Please try again in a minute." },
-      silent: false,
-    };
+    return RATE_LIMIT_FAILURE;
   }
   b.hits.push(now);
   b.lastSeen = now;
@@ -192,7 +211,7 @@ export async function runLeadDefenses(
   const origin = checkOrigin(req);
   if (origin) return origin;
 
-  const honeypot = checkHoneypot(body);
+  const honeypot = checkHoneypot(req, body);
   if (honeypot) return honeypot;
 
   const ip = getClientIp(req) ?? "anonymous";

@@ -62,7 +62,7 @@ async function openHomeValue(page: Page) {
 /** The home value confirmation, after a submit the stub accepts. */
 async function submitHomeValue(page: Page) {
   await page.route("**/api/lead", (r) =>
-    r.fulfill({ status: 200, contentType: "application/json", body: '{"ok":true}' }),
+    r.fulfill({ status: 200, contentType: "application/json", body: '{"ok":true,"accepted":true}' }),
   );
   await openHomeValue(page);
   // The form's words are in content/pages/home-value.ts (T-211).
