@@ -198,3 +198,111 @@ describe("the town page template", () => {
     }
   });
 });
+
+// T-244. Every phone, text and mail link says where it sits and carries a
+// registered id, so its tap reports a placement and never "inline". Links
+// written in content/ get theirs from the renderer, so this reads rendered
+// pages, content's included, and not only the components.
+const CONTACT_HREF = /^(tel:|sms:|mailto:)/;
+
+function contactLinks(html: string): string[] {
+  return [...html.matchAll(/<a\b[^>]*>/g)]
+    .map((m) => m[0])
+    .filter((tag) => CONTACT_HREF.test(attr(tag, "href") ?? ""));
+}
+
+function unplacedContactLinks(html: string): string[] {
+  return contactLinks(html).filter((tag) => {
+    const id = attr(tag, "data-cta-id");
+    const placement = attr(tag, "data-placement");
+    return !id || !placement || !isRegisteredCta(id, placement);
+  });
+}
+
+const blogPosts = (await import("@/lib/blog-posts")).BLOG_POSTS;
+
+const RENDERED: [string, () => Promise<{ default: Page }>, unknown?][] = [
+  ...INVENTORY,
+  ...OTHER,
+  ...blogPosts.map(
+    (p) => [`/blog/${p.slug}`, () => import("../../src/app/blog/[slug]/page"), slug(p.slug)] as [string, () => Promise<{ default: Page }>, unknown],
+  ),
+  ["/newsletter/confirmed", () => import("../../src/app/newsletter/confirmed/page")],
+];
+
+describe("every phone, text and mail link says where it sits (T-244)", () => {
+  for (const [path, load, props] of RENDERED) {
+    test(path, async () => {
+      expect(unplacedContactLinks(await render(load, props))).toEqual([]);
+    });
+  }
+
+  test("the pages above draw every kind of link, content's among them", async () => {
+    const all = (await Promise.all(RENDERED.map(([, load, props]) => render(load, props)))).join("\n");
+    const ids = new Set(contactLinks(all).map((tag) => attr(tag, "data-cta-id")));
+    // From components, and from tokens in content/ drawn by Runs.
+    for (const id of ["footer.call", "footer.email", "hero.call", "card.text", "card.email", "about.call", "blog_post.call", "legal.email"]) {
+      expect(ids).toContain(id);
+    }
+  });
+
+  test("the sticky bar, and the River Report's street block", async () => {
+    const { MobileContactBar } = await import("../../src/components/MobileContactBar");
+    const { NewsletterSignup } = await import("../../src/components/NewsletterSignup");
+    const raw = (await import("../../content/site/chrome")).default;
+    const { load } = await import("../../src/content/load");
+    const { schema } = await import("../../src/content/schema/site-chrome");
+    const chrome = load(schema, raw, "site/chrome.ts");
+    const bar = renderToStaticMarkup(<MobileContactBar cell="(262) 483-7932" copy={chrome.contactBar} />);
+    const street = renderToStaticMarkup(<NewsletterSignup variant="card" placement="home" cell="(262) 483-7932" streetCta />);
+    expect(contactLinks(bar).length).toBe(2);
+    expect(contactLinks(street).length).toBe(2);
+    expect(unplacedContactLinks(bar + street)).toEqual([]);
+  });
+
+  test("a phone, text or mail link in content gets its attributes from the renderer", async () => {
+    const { Runs } = await import("../../src/content/runs");
+    const html = renderToStaticMarkup(
+      <Runs
+        runs={[
+          { text: "call", href: "tel:+12624837932" },
+          { text: "text", href: "sms:+12624837932" },
+          { text: "mail", href: "mailto:anthony@exsellexperts.com" },
+        ]}
+        placement="about"
+      />,
+    );
+    expect(contactLinks(html).map((tag) => [attr(tag, "data-cta-id"), attr(tag, "data-placement")])).toEqual([
+      ["about.call", "about"],
+      ["about.text", "about"],
+      ["about.email", "about"],
+    ]);
+  });
+
+  // Components that draw a link only in a state a static render does not
+  // reach, such as a form's sent message, or that need a database, such as the
+  // town page, are read in the source: every link whose href is a phone, text
+  // or mail address draws contactProps. The admin is not a visitor's page, and
+  // tracks nothing.
+  test("no component in src/ draws a phone, text or mail link without contactProps", () => {
+    const found: string[] = [];
+    const walk = (dir: string) => {
+      for (const name of readdirSync(dir)) {
+        const path = join(dir, name);
+        if (statSync(path).isDirectory()) {
+          if (name !== "admin") walk(path);
+        } else if (/\.tsx$/.test(name) && !/\.(test|stories)\.tsx$/.test(name)) {
+          const src = readFileSync(path, "utf8");
+          for (const m of src.matchAll(/<a\s[^>]*?href=\{[\s\S]*?(?:\/>|>)/g)) {
+            const tag = m[0];
+            if (/telHref|smsHref|mailHref|mailto:|\btel\b|\bsms\b/.test(tag) && !/contactProps(?:For)?\(/.test(tag)) {
+              found.push(`${path}: ${tag.replace(/\s+/g, " ").slice(0, 80)}`);
+            }
+          }
+        }
+      }
+    };
+    walk(join(import.meta.dir, "../../src"));
+    expect(found).toEqual([]);
+  });
+});

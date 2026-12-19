@@ -102,6 +102,50 @@ describe("the pixel allow-list", () => {
   });
 });
 
+// T-244: a tap's GA4 mirror carries its label and placement, and nothing a
+// visitor could be found by: no number, no address, no query string.
+describe("taps and links out", () => {
+  test("email_click, external_click and contact_card_save go to GA4 and not to Meta", () => {
+    firePixels("email_click", { page: "/card", placement: "card", cta_id: "card.email" });
+    firePixels("external_click", { placement: "footer", destination: "unchonk.com", cta_id: "footer.unchonk-com" });
+    firePixels("contact_card_save", { placement: "card", cta_id: "card.vcard" });
+    expect(gtag).toEqual([
+      ["event", "email_click", { placement: "card", cta_id: "card.email" }],
+      ["event", "external_click", { placement: "footer", destination: "unchonk.com", cta_id: "footer.unchonk-com" }],
+      ["event", "contact_card_save", { placement: "card", cta_id: "card.vcard" }],
+    ]);
+    expect(fbq).toEqual([]);
+  });
+
+  test("call_click mirrors its number_label and leaves the page and slug in our own table", () => {
+    firePixels("call_click", { page: "/", placement: "hero", cta_id: "hero.call", number_label: "cell", property_slug: "x" });
+    expect(gtag).toEqual([["event", "call_click", { placement: "hero", cta_id: "hero.call", number_label: "cell" }]]);
+  });
+
+  test("what a tap sends holds no number, address or query string", async () => {
+    const { clickEventFor } = await import("./contact-click");
+    const { numberLabels } = await import("./number-labels");
+    const { getAgentProfile } = await import("./agent-profile");
+    go("/card?utm_source=qr");
+    document.body.innerHTML = [
+      `<a id="call" href="tel:+12624837932" data-cta-id="card.call" data-placement="card">Call</a>`,
+      `<a id="text" href="sms:+12624837932?&body=Hi" data-cta-id="card.text" data-placement="card">Text</a>`,
+      `<a id="mail" href="mailto:anthony@exsellexperts.com" data-cta-id="card.email" data-placement="card">Email</a>`,
+      `<a id="out" href="https://www.google.com/search?q=anthony+stolp+reviews" data-cta-id="reviews.google" data-placement="home_reviews">Google</a>`,
+    ].join("");
+    for (const id of ["call", "text", "mail", "out"]) {
+      const click = clickEventFor(document.getElementById(id), window.location.href, numberLabels(getAgentProfile()));
+      if (click) track(click);
+    }
+    await flush();
+    expect(beacons.map((b) => b.event)).toEqual(["call_click", "text_click", "email_click", "external_click"]);
+    const sent = JSON.stringify([beacons.map((b) => b.properties), gtag]);
+    expect(sent).not.toMatch(/2624837932|483-7932|mailto|@|exsellexperts|\?q=|anthony\+stolp|body=/);
+    expect(beacons[3].properties).toMatchObject({ destination: "www.google.com" });
+    expect(beacons[0].properties).toMatchObject({ number_label: "cell", placement: "card", cta_id: "card.call" });
+  });
+});
+
 describe("track()", () => {
   test("adds the standard context to every event but page_view", async () => {
     go("/search/cedarburg-homes-for-sale?utm_source=facebook&utm_medium=paid&utm_campaign=fall&utm_content=a");

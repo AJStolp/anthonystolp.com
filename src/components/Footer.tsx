@@ -9,7 +9,7 @@ import { schema } from "@/content/schema/site-chrome";
 import { fillSlots } from "@/content/slots";
 import { getAgentProfile } from "@/lib/agent-profile";
 import { telHref } from "@/lib/phone";
-import { linkCtaProps } from "@/lib/cta";
+import { contactProps, linkCtaProps } from "@/lib/cta";
 import { BLOG_POSTS, blogPostPath } from "@/lib/blog-posts";
 import {
   COMMUNITIES,
@@ -71,6 +71,7 @@ export function Footer({ wordmark = copy.wordmark, tagline, contacts }: Props = 
                       <li key={c.email}>
                         <a
                           href={`mailto:${c.email}`}
+                          {...contactProps("email", "footer")}
                           className="block break-all text-sm text-ink/75 transition-colors hover:text-ink"
                         >
                           {c.email}
@@ -81,6 +82,7 @@ export function Footer({ wordmark = copy.wordmark, tagline, contacts }: Props = 
                 ) : (
                   <a
                     href={`mailto:${copy.email.address}`}
+                    {...contactProps("email", "footer")}
                     className="mt-4 block text-sm text-ink/75 transition-colors hover:text-ink"
                   >
                     {copy.email.address}
@@ -97,7 +99,7 @@ export function Footer({ wordmark = copy.wordmark, tagline, contacts }: Props = 
                       <li key={c.phone}>
                         <a
                           href={telHref(c.phone)}
-                          data-placement="footer"
+                          {...contactProps("call", "footer")}
                           className="block text-sm text-ink/75 transition-colors hover:text-ink"
                         >
                           {fillSlots(copy.call.teamMember, { first: c.name.split(" ")[0] })}{" "}
@@ -110,7 +112,7 @@ export function Footer({ wordmark = copy.wordmark, tagline, contacts }: Props = 
                   <>
                     <a
                       href={telHref(cell)}
-                      data-placement="footer"
+                      {...contactProps("call", "footer")}
                       className="mt-4 block text-sm text-ink/75 transition-colors hover:text-ink"
                     >
                       {copy.call.cell}{" "}
@@ -118,6 +120,7 @@ export function Footer({ wordmark = copy.wordmark, tagline, contacts }: Props = 
                     </a>
                     <a
                       href={telHref(office)}
+                      {...contactProps("call", "footer")}
                       className="mt-2 block text-sm text-ink/75 transition-colors hover:text-ink"
                     >
                       {copy.call.office}{" "}

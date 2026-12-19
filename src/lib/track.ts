@@ -3,6 +3,7 @@
 // lead later when the same visitor identifies via a form.
 
 import { currentUtm, rememberCta } from "./attribution";
+import type { ClickEvent } from "./contact-click";
 import type { CtaIntent } from "./cta";
 import type { ListingPlacement } from "./listing-search";
 import { pageGroup } from "./page-group";
@@ -122,14 +123,13 @@ export type TrackEvent =
       event: "newsletter_view";
       properties: { placement: string; page_path: string };
     })
-  | (BaseFields & {
-      // A tap on any tel: or sms: link. `placement` names where the link sits
-      // (sticky_bar, hero, footer, city_top, ...); ContactClickTracking
-      // reads it from the link's data-placement.
-      event: "call_click" | "text_click";
-      // property_slug is set on a property page's own call or text line.
-      properties: { page: string; placement: string; property_slug?: string };
-    })
+  // A tap on any tel:, sms: or mailto: link, the vCard on /card, or a link out
+  // to another site (T-244), sent by ContactClickTracking with the link's
+  // data-placement and data-cta-id. call_click and text_click carry which of
+  // the agent's numbers it was, never the number; property_slug is set on a
+  // property page's own call or text line. email_click carries no address, and
+  // external_click only the other site's host.
+  | (BaseFields & ClickEvent)
   | (BaseFields & {
       // The listing alert card on a town page scrolled into view, once a page.
       event: "listing_alert_view";
@@ -240,6 +240,9 @@ export function firePixels(name: EventName, properties: Record<string, unknown> 
       window.fbq?.("trackCustom", name, props);
       break;
     case "cta_click":
+    case "email_click":
+    case "external_click":
+    case "contact_card_save":
       // GA4 only: Meta has no use for every click on the site.
       window.gtag?.("event", name, props);
       break;

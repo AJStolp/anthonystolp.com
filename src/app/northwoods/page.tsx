@@ -14,7 +14,7 @@ import { fillSlots } from "@/content/slots";
 import { NORTHWOODS_SOURCES, NORTHWOODS_TEAM, type TeamMember } from "@/lib/northwoods";
 import { getAgentProfile } from "@/lib/agent-profile";
 import { telHref } from "@/lib/phone";
-import { ctaProps } from "@/lib/cta";
+import { contactProps, ctaProps } from "@/lib/cta";
 
 // Landing page for the printed Marinette County flyer. The QR code points at
 // /northwoods?utm_source=flyer&utm_medium=print&utm_campaign=northwoods, which
@@ -392,25 +392,26 @@ function TeamCard({ member: m }: { member: TeamMember }) {
       <div className="px-6 pb-7 text-center md:px-8">
         <h3 className="font-display text-[1.75rem] font-semibold tracking-[-0.02em]">{m.name}</h3>
         <p className="mt-1 text-[12px] uppercase tracking-[0.24em] text-white/65">{m.title}</p>
-        <a href={tel} className="mt-4 block text-[17px] text-white hover:underline">
+        <a href={tel} {...contactProps("call", "northwoods_team")} className="mt-4 block text-[17px] text-white hover:underline">
           {m.phone}
         </a>
         <a
           href={`mailto:${m.email}`}
+          {...contactProps("email", "northwoods_team")}
           className="mt-1 block break-all text-[14px] text-white/75 hover:text-white hover:underline"
         >
           {m.email}
         </a>
         <div className="mt-6 grid grid-cols-3 gap-3">
-          <a href={tel} className={action} aria-label={`Call ${m.name}`}>
+          <a href={tel} {...contactProps("call", "northwoods_team")} className={action} aria-label={`Call ${m.name}`}>
             <Phone className="h-5 w-5" aria-hidden />
             Call
           </a>
-          <a href={sms} className={action} aria-label={`Text ${m.name}`}>
+          <a href={sms} {...contactProps("text", "northwoods_team")} className={action} aria-label={`Text ${m.name}`}>
             <MessageSquare className="h-5 w-5" aria-hidden />
             Text
           </a>
-          <a href={`mailto:${m.email}`} className={action} aria-label={`Email ${m.name}`}>
+          <a href={`mailto:${m.email}`} {...contactProps("email", "northwoods_team")} className={action} aria-label={`Email ${m.name}`}>
             <Mail className="h-5 w-5" aria-hidden />
             Email
           </a>

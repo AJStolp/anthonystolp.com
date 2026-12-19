@@ -1,38 +1,29 @@
 "use client";
 
 import { useEffect } from "react";
+import { clickEventFor } from "@/lib/contact-click";
+import type { NumberLabels } from "@/lib/number-labels";
 import { track } from "@/lib/track";
 
-// Mounted once at the root layout. Any tap on a tel: or sms: link anywhere on
-// the site fires call_click or text_click, so a phone link needs no click
-// handler of its own, and server components can carry one. A link says where
-// it sits with data-placement; one without it reports "inline".
-export function ContactClickTracking() {
+// Mounted once at the root layout. A tap on any tel:, sms: or mailto: link
+// anywhere on the site sends call_click, text_click or email_click, the vCard
+// on /card sends contact_card_save, and a link out to another site sends
+// external_click (T-244), so no link needs a click handler of its own and
+// server components can carry one. A link says where it sits with
+// data-placement and data-cta-id. What counts, and what is sent, is decided in
+// src/lib/contact-click.ts.
+//
+// `numbers` is the agent's own numbers by digits (src/lib/number-labels.ts),
+// so a tap reports cell, office or ai_line and never the number.
+export function ContactClickTracking({ numbers }: { numbers: NumberLabels }) {
   useEffect(() => {
     const onClick = (e: MouseEvent) => {
-      const link = (e.target as Element | null)?.closest?.("a[href]");
-      if (!(link instanceof HTMLAnchorElement)) return;
-      const href = link.getAttribute("href") ?? "";
-      const event = href.startsWith("tel:")
-        ? "call_click"
-        : href.startsWith("sms:")
-          ? "text_click"
-          : null;
-      if (!event) return;
-      track({
-        event,
-        properties: {
-          page: window.location.pathname,
-          placement: link.dataset.placement ?? "inline",
-          ...(link.dataset.propertySlug
-            ? { property_slug: link.dataset.propertySlug }
-            : {}),
-        },
-      });
+      const click = clickEventFor(e.target, window.location.href, numbers);
+      if (click) track(click);
     };
     document.addEventListener("click", onClick, { capture: true });
     return () => document.removeEventListener("click", onClick, { capture: true });
-  }, []);
+  }, [numbers]);
 
   return null;
 }

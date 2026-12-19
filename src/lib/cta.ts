@@ -106,6 +106,69 @@ export type CtaFamilyPlacement<F extends CtaFamilyName> =
 
 export type CtaDataProps = { "data-cta-id": string; "data-placement": string };
 
+// Phone, text and mail links (T-244). Each one says where it sits and carries
+// `<placement>.<call|text|email>` as its id, drawn by contactProps() in code
+// and by the content renderers for a link written in content/, so a content
+// editor never writes an attribute. A tap sends call_click, text_click or
+// email_click (src/lib/contact-click.ts), never cta_click.
+export const CONTACT_KINDS = ["call", "text", "email"] as const;
+export type ContactKind = (typeof CONTACT_KINDS)[number];
+
+export const CONTACT_PLACEMENTS = [
+  "sticky_bar",
+  "hero",
+  "footer",
+  "city_top",
+  "communities",
+  "contact_form",
+  "sell",
+  "property_tour",
+  "property_sell",
+  "card",
+  "northwoods_team",
+  "newsletter_confirmed",
+  "newsletter_street_call",
+  "newsletter_street_sms",
+  "river_report",
+  // Content's runs, drawn by src/content/runs.tsx.
+  "about",
+  "home_value",
+  "blog",
+  "blog_post",
+  "legal",
+  "fair_housing",
+] as const;
+export type ContactPlacement = (typeof CONTACT_PLACEMENTS)[number];
+
+// What a link's href makes it: a call, a text, an email, or none of them.
+export function contactKind(href: string): ContactKind | null {
+  const scheme = /^(tel|sms|mailto):/i.exec(href)?.[1]?.toLowerCase();
+  if (scheme === "tel") return "call";
+  if (scheme === "sms") return "text";
+  if (scheme === "mailto") return "email";
+  return null;
+}
+
+export function contactProps(kind: ContactKind, placement: ContactPlacement): CtaDataProps {
+  return { "data-cta-id": `${placement}.${kind}`, "data-placement": placement };
+}
+
+// The attributes for a phone, text or mail link, from its href. Any other
+// link gets none.
+export function contactPropsFor(href: string, placement: ContactPlacement): Partial<CtaDataProps> {
+  const kind = contactKind(href);
+  return kind ? contactProps(kind, placement) : {};
+}
+
+function contactCta(id: string): FixedCta | null {
+  const dot = id.lastIndexOf(".");
+  const placement = id.slice(0, dot);
+  const kind = id.slice(dot + 1);
+  if (dot < 0 || !(CONTACT_KINDS as readonly string[]).includes(kind)) return null;
+  if (!(CONTACT_PLACEMENTS as readonly string[]).includes(placement)) return null;
+  return { placements: [placement], intent: "contact" };
+}
+
 // The attributes for a fixed CTA. A CTA with one placement needs none named.
 export function ctaProps<I extends CtaId>(
   id: I,
@@ -167,7 +230,7 @@ function fixed(id: string): FixedCta | null {
 
 // Whether an id, and the placement it was drawn with, are registered.
 export function isRegisteredCta(id: string, placement?: string): boolean {
-  const known = fixed(id) ?? familyOf(id);
+  const known = fixed(id) ?? contactCta(id) ?? familyOf(id);
   if (!known) return false;
   return placement === undefined || known.placements.includes(placement);
 }
@@ -175,7 +238,7 @@ export function isRegisteredCta(id: string, placement?: string): boolean {
 // What a click on this CTA is for. A fixed id says; a family's link says if its
 // family does, or is read from where it goes.
 export function ctaIntent(id: string, destination: string | undefined): CtaIntent {
-  const known = fixed(id) ?? familyOf(id);
+  const known = fixed(id) ?? contactCta(id) ?? familyOf(id);
   if (known && "intent" in known && known.intent) return known.intent;
   return intentForDestination(destination);
 }

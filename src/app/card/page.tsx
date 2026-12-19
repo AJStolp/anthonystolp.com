@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ctaProps } from "@/lib/cta";
+import { contactProps, ctaProps } from "@/lib/cta";
 import { Phone, MessageSquare, Mail, Download, ArrowUpRight } from "lucide-react";
 import raw from "@content/pages/card";
 import { load } from "@/content/load";
 import { schema } from "@/content/schema/card";
 import { fillSlots } from "@/content/slots";
 import { getAgentProfile } from "@/lib/agent-profile";
+import { VCARD_PATH } from "@/lib/contact-click";
 import { OG_IMAGES } from "@/lib/og";
 
 // Every word on this card is in content/pages/card.ts (T-213); the name,
@@ -65,7 +66,7 @@ export default function CardPage() {
 
             {/* Primary: save contact */}
             <a
-              href="/card/vcard"
+              href={VCARD_PATH}
               {...ctaProps("card.vcard")}
               className="mt-7 flex w-full items-center justify-center gap-2 rounded-full bg-white px-6 py-4 text-[12px] font-semibold uppercase tracking-[0.2em] text-ink transition-colors hover:bg-white/85"
             >
@@ -75,15 +76,15 @@ export default function CardPage() {
 
             {/* Quick actions */}
             <div className="mt-3 grid grid-cols-3 gap-3">
-              <a href={telHref} className={quickAction}>
+              <a href={telHref} {...contactProps("call", "card")} className={quickAction}>
                 <Phone className="h-5 w-5" aria-hidden />
                 {copy.call}
               </a>
-              <a href={smsHref} className={quickAction}>
+              <a href={smsHref} {...contactProps("text", "card")} className={quickAction}>
                 <MessageSquare className="h-5 w-5" aria-hidden />
                 {copy.text}
               </a>
-              <a href={mailHref} className={quickAction}>
+              <a href={mailHref} {...contactProps("email", "card")} className={quickAction}>
                 <Mail className="h-5 w-5" aria-hidden />
                 {copy.email}
               </a>

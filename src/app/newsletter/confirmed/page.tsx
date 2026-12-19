@@ -5,6 +5,7 @@ import { load } from "@/content/load";
 import { schema } from "@/content/schema/newsletter-confirmed";
 import { getAgentProfile } from "@/lib/agent-profile";
 import { NEWSLETTER_ISSUES, newsletterIssuePath } from "@/lib/newsletter-issues";
+import { contactProps } from "@/lib/cta";
 import { telHref } from "@/lib/phone";
 import { PublicShell } from "@/components/PublicShell";
 
@@ -47,7 +48,7 @@ export default function NewsletterConfirmedPage() {
             {body.homeValue.text}
           </Link>
           {body.call}
-          <a href={telHref(cell)} data-placement="newsletter_confirmed" className={link}>
+          <a href={telHref(cell)} {...contactProps("call", "newsletter_confirmed")} className={link}>
             {cell}
           </a>
           {body.tail}

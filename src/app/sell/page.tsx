@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ctaProps, linkCtaProps } from "@/lib/cta";
+import { contactProps, ctaProps, linkCtaProps } from "@/lib/cta";
 import raw from "@content/pages/sell";
 import { load } from "@/content/load";
 import { Runs } from "@/content/runs";
@@ -115,7 +115,7 @@ export default function SellPage() {
           </Link>
           <a
             href={telHref(CELL)}
-            data-placement="sell"
+            {...contactProps("call", "sell")}
             className="inline-flex items-center justify-center border border-ink px-8 py-4 text-center text-[12px] uppercase tracking-[0.32em] text-ink transition-all hover:bg-ink hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/60 focus-visible:ring-offset-2 focus-visible:ring-offset-white"
           >
             {copy.call}

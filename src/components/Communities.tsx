@@ -9,7 +9,7 @@ import {
   type Community,
 } from "@/lib/communities";
 import { telHref } from "@/lib/phone";
-import { linkCtaProps } from "@/lib/cta";
+import { contactProps, linkCtaProps } from "@/lib/cta";
 import type { HomeCopy } from "@/content/schema/home";
 
 type Copy = HomeCopy["communities"];
@@ -67,7 +67,7 @@ export function Communities({ copy }: { copy: Copy }) {
           {copy.alsoServing.lead}{" "}
           <a
             href={telHref(cell)}
-            data-placement="communities"
+            {...contactProps("call", "communities")}
             className="text-ink underline underline-offset-4"
           >
             {cell}

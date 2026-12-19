@@ -14,6 +14,7 @@ import {
 import { Field, FIELD_TONES, Select } from "@/components/Field";
 import { Honeypot } from "@/components/Honeypot";
 import { postLead } from "@/lib/lead-submit";
+import { contactProps } from "@/lib/cta";
 import { telHref } from "@/lib/phone";
 import raw from "@content/site/forms";
 import { load } from "@/content/load";
@@ -200,7 +201,7 @@ export function LeadForm({
                 {copy.intro.lead}{" "}
                 <a
                   href={telHref(cell)}
-                  data-placement="contact_form"
+                  {...contactProps("call", "contact_form")}
                   className="text-white underline underline-offset-4"
                 >
                   {cell}
@@ -213,6 +214,7 @@ export function LeadForm({
           <div className="lead-fade mt-12">
             <a
               href={`mailto:${copy.email}`}
+              {...contactProps("email", "contact_form")}
               className="text-[13px] lowercase tracking-[0.12em] text-white/70 transition-colors hover:text-white"
             >
               {copy.email}
@@ -237,7 +239,7 @@ export function LeadForm({
                 {copy.sent.lead}{" "}
                 <a
                   href={telHref(cell)}
-                  data-placement="contact_form"
+                  {...contactProps("call", "contact_form")}
                   className="text-white underline underline-offset-4"
                 >
                   {cell}

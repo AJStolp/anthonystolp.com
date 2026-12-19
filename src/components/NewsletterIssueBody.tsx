@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { linkCtaProps } from "@/lib/cta";
+import { contactKind, contactPropsFor, linkCtaProps } from "@/lib/cta";
 import { issueLinkHref, type Inline, type IssueBlock } from "@/lib/newsletter-content";
 
 // A River Report issue's words on its archive page. The email draws the same
@@ -61,15 +61,17 @@ function Words({ inline }: { inline: Inline }) {
   if ("strong" in inline) return <strong className="text-ink">{inline.strong}</strong>;
   if ("br" in inline) return <br />;
   const href = issueLinkHref(inline, "web");
-  // Phone, text and mail links have tap events of their own (T-244); every
+  // A phone, text or mail link says where its tap came from (T-244); every
   // other link's cta_id is read from where it goes (T-239).
-  const cta = /^(tel|sms|mailto):/.test(href) ? {} : linkCtaProps("river_report", href);
+  const cta = contactKind(href)
+    ? contactPropsFor(href, inline.placement ?? "river_report")
+    : linkCtaProps("river_report", href);
   return href.startsWith("/") ? (
     <Link href={href} {...cta} className={link}>
       {inline.text}
     </Link>
   ) : (
-    <a href={href} data-placement={inline.placement} {...cta} className={link}>
+    <a href={href} {...cta} className={link}>
       {inline.text}
     </a>
   );

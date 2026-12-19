@@ -12,7 +12,7 @@ import {
   type NicheIntent,
 } from "@/lib/niche-pages";
 import { nichePath } from "@/lib/niche-paths";
-import { ctaProps, linkCtaProps } from "@/lib/cta";
+import { contactProps, ctaProps, linkCtaProps } from "@/lib/cta";
 import { getGeoSnapshot, type GeoSnapshot } from "@/lib/market-data/geo-stats";
 import { nearbyFor, sellerGuidesFor } from "@/lib/communities";
 import { OG_IMAGES } from "@/lib/og";
@@ -481,7 +481,7 @@ function CityPhoneLine() {
       {copy.phoneLine.lead}{" "}
       <a
         href={telHref(cell)}
-        data-placement="city_top"
+        {...contactProps("call", "city_top")}
         className="underline underline-offset-4"
       >
         {cell}

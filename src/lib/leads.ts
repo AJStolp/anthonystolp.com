@@ -7,6 +7,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { ActivityType, OptOut, Outcome, Stage } from "./lead-fields";
+import { phoneDigits } from "./phone";
 
 export const POSSIBLE_DUPLICATE_TAG = "Possible duplicate";
 
@@ -38,12 +39,6 @@ function check(error: Failure, doing: string): void {
 }
 
 const clean = (value: string | null | undefined): string | null => value?.trim() || null;
-
-/** Digits only, without a leading US 1, or null when it cannot be a phone. */
-export function phoneDigits(value: string | null | undefined): string | null {
-  const digits = (value ?? "").replace(/\D/g, "").replace(/^1(?=\d{10}$)/, "");
-  return digits.length >= 7 && digits.length <= 15 ? digits : null;
-}
 
 export function plainEmail(value: string | null | undefined): string | null {
   return clean(value)?.toLowerCase() ?? null;

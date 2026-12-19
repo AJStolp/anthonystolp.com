@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import type { SiteChromeCopy } from "@/content/schema/site-chrome";
+import { contactProps } from "@/lib/cta";
 import { smsHref, telHref } from "@/lib/phone";
 
 // Pages with their own call and text buttons, or no visitors to convert.
@@ -40,7 +41,7 @@ export function MobileContactBar({
       >
         <a
           href={telHref(cell)}
-          data-placement="sticky_bar"
+          {...contactProps("call", "sticky_bar")}
           aria-label={copy.callLabel}
           className="flex items-center justify-center py-4 text-[12px] uppercase tracking-[0.28em] text-ink"
         >
@@ -48,7 +49,7 @@ export function MobileContactBar({
         </a>
         <a
           href={smsHref(cell, copy.textMessage)}
-          data-placement="sticky_bar"
+          {...contactProps("text", "sticky_bar")}
           aria-label={copy.textLabel}
           className="flex items-center justify-center bg-ink py-4 text-[12px] uppercase tracking-[0.28em] text-white"
         >

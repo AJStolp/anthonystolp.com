@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { fakeSupabase, type FakeSupabase, type Row } from "@/test/fake-supabase";
-import { logActivity, phoneDigits, saveFormLead, saveLead, updateLead } from "./leads";
+import { logActivity, saveFormLead, saveLead, updateLead } from "./leads";
+import { phoneDigits } from "./phone";
 
 const UNIQUE = { lead_emails: ["lead_id", "email"], lead_phones: ["lead_id", "phone"] };
 let db: FakeSupabase;

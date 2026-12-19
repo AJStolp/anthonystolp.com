@@ -2,7 +2,7 @@
 // this decides whether it is a cta_click and with what, so the rule is tested
 // without a browser.
 
-import { ctaIntent } from "./cta";
+import { contactKind, ctaIntent } from "./cta";
 
 export const CTA_TEXT_MAX = 60;
 
@@ -15,11 +15,9 @@ export type CtaClick = {
   intent: ReturnType<typeof ctaIntent>;
 };
 
-// Links with events of their own. Phone, text and mail taps are
-// ContactClickTracking's and the tap ticket's (T-244); a listings link sends
-// search_outbound with its cta_id. Neither also sends cta_click.
-const OWN_EVENT_HREF = /^(tel|sms|mailto):/i;
-
+// Links with events of their own never also send cta_click: a phone, text or
+// mail tap sends call_click, text_click or email_click (T-244), and a listings
+// link sends search_outbound with its cta_id.
 // `page` is the address of the page clicked on, so "#alerts" resolves to that
 // page's own #alerts.
 export function ctaClickFor(target: EventTarget | null, page: string): CtaClick | null {
@@ -31,7 +29,7 @@ export function ctaClickFor(target: EventTarget | null, page: string): CtaClick 
 
   const tag = el.tagName.toLowerCase();
   const href = tag === "a" ? (el.getAttribute("href") ?? "") : "";
-  if (OWN_EVENT_HREF.test(href)) return null;
+  if (contactKind(href)) return null;
 
   const type = (el.getAttribute("type") ?? "").toLowerCase();
   // A button in a form submits it unless it says otherwise.

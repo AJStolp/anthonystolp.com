@@ -7,7 +7,7 @@ import { PropertyPhoto } from "@/components/PropertyPhoto";
 import { SaveHomeForm } from "@/components/SaveHomeForm";
 import { getAgentProfile } from "@/lib/agent-profile";
 import { smsHref, telHref } from "@/lib/phone";
-import { ctaProps } from "@/lib/cta";
+import { contactProps, ctaProps } from "@/lib/cta";
 import { PublicShell } from "@/components/PublicShell";
 import { ReviewQuote } from "@/components/ReviewQuote";
 import { reviewForProperty } from "@/lib/reviews";
@@ -461,7 +461,7 @@ function TourLine({
       <div className="mt-4 flex gap-3">
         <a
           href={telHref(cell)}
-          data-placement={placement}
+          {...contactProps("call", placement)}
           data-property-slug={slug}
           aria-label={copy.tour.callLabel}
           className={button}
@@ -470,7 +470,7 @@ function TourLine({
         </a>
         <a
           href={smsHref(cell, smsBody)}
-          data-placement={placement}
+          {...contactProps("text", placement)}
           data-property-slug={slug}
           aria-label={copy.tour.textLabel}
           className={button}

@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { authorSchema, crmRoute } from "@/lib/crm-api";
-import { addNote, phoneDigits, saveLead } from "@/lib/leads";
+import { addNote, saveLead } from "@/lib/leads";
+import { phoneDigits } from "@/lib/phone";
 import { getSupabase } from "@/lib/supabase-server";
 
 // Finds the person by email or phone, or adds them.

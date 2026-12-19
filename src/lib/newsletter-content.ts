@@ -3,6 +3,7 @@
 // (NewsletterIssueBody) and the email (newsletter-email.ts) both draw from it,
 // through getNewsletterIssueBody, so they cannot drift apart.
 
+import type { ContactPlacement } from "./cta";
 import { SITE_URL } from "./json-ld";
 
 export type IssueLink = {
@@ -14,7 +15,7 @@ export type IssueLink = {
   // ours never names the visitor's source (T-240).
   utm?: { campaign: string; content: string };
   // The page's data-placement, read by click tracking. Not in the email.
-  placement?: string;
+  placement?: ContactPlacement;
 };
 
 export type Inline = string | { strong: string } | { br: true } | IssueLink;

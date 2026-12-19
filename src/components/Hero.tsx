@@ -6,7 +6,7 @@ import { Fragment } from "react";
 import { STATUS_LABEL, type PropertyRow } from "@/lib/properties";
 import { PropertyPhoto } from "./PropertyPhoto";
 import { telHref } from "@/lib/phone";
-import { ctaProps } from "@/lib/cta";
+import { contactProps, ctaProps } from "@/lib/cta";
 import type { HomeCopy } from "@/content/schema/home";
 
 type Props = {
@@ -72,7 +72,7 @@ export function Hero({ featured, cell, seasonal, copy }: Props) {
 
             <a
               href={telHref(cell)}
-              data-placement="hero"
+              {...contactProps("call", "hero")}
               className={`${seasonal ? "mt-4" : "mt-6"} inline-block text-[14px] text-ink/75 underline-offset-4 transition-colors hover:text-ink hover:underline`}
             >
               {copy.call}

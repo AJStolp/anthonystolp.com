@@ -13,6 +13,9 @@ export type AgentProfile = {
   brokerage: string;               // "ExSell Experts | Epique Realty"
   phone: string;                   // "(262) 885-3310"
   mobilePhone: string;             // "(262) 483-7932" — direct cell, shown on the digital business card / vCard
+  // The call assistant's line, unset until T-238 switches the site to it. Its
+  // taps report number_label ai_line (src/lib/number-labels.ts).
+  assistantPhone?: string;
   websiteDomain: string;           // "anthonystolp.com"
   fromEmail: string;               // Resend sender, verified domain
   replyToEmail: string;            // where replies route

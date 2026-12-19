@@ -8,6 +8,7 @@ import { ContactClickTracking } from "@/components/ContactClickTracking";
 import { CtaClickTracking } from "@/components/CtaClickTracking";
 import { MobileContactBar } from "@/components/MobileContactBar";
 import { getAgentProfile } from "@/lib/agent-profile";
+import { numberLabels } from "@/lib/number-labels";
 import { OG_IMAGES } from "@/lib/og";
 import seoRaw from "@content/site/seo";
 import chromeRaw from "@content/site/chrome";
@@ -113,7 +114,7 @@ export default function RootLayout({
       <body className="min-h-dvh bg-white text-ink">
         <Pixels />
         <TrackingInit />
-        <ContactClickTracking />
+        <ContactClickTracking numbers={numberLabels(getAgentProfile())} />
         <CtaClickTracking />
         <LenisProvider>{children}</LenisProvider>
         <MobileContactBar cell={getAgentProfile().mobilePhone} copy={chrome.contactBar} />

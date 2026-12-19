@@ -7,6 +7,7 @@ import { z } from "zod";
 import { captureAttribution } from "@/lib/attribution";
 import type { schema as copySchema } from "@/content/schema/newsletter-signup";
 import { NEWSLETTER_SOURCE, NEWSLETTER_ZIPS, STREET_SMS_BODY } from "@/lib/newsletter";
+import { contactProps } from "@/lib/cta";
 import { smsHref, telHref } from "@/lib/phone";
 import { track } from "@/lib/track";
 import { getOrCreateVisitorId } from "@/lib/visitor";
@@ -331,14 +332,14 @@ export function NewsletterSignupForm({
           <div className="mt-6 flex flex-col gap-3 sm:flex-row">
             <a
               href={smsHref(cell, STREET_SMS_BODY)}
-              data-placement="newsletter_street_sms"
+              {...contactProps("text", "newsletter_street_sms")}
               className={buttonClass}
             >
               {copy.card.street.text}
             </a>
             <a
               href={telHref(cell)}
-              data-placement="newsletter_street_call"
+              {...contactProps("call", "newsletter_street_call")}
               className="inline-flex min-h-11 items-center justify-center border border-ink px-8 py-4 text-[12px] uppercase tracking-[0.28em] text-ink transition-all hover:bg-ink hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/60 focus-visible:ring-offset-2 focus-visible:ring-offset-white"
             >
               {copy.card.street.call}

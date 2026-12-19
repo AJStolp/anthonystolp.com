@@ -1,7 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { adminBodyRoute } from "@/lib/admin-api";
-import { addNote, phoneDigits, saveLead } from "@/lib/leads";
+import { addNote, saveLead } from "@/lib/leads";
+import { phoneDigits } from "@/lib/phone";
 import { getSupabase } from "@/lib/supabase-server";
 
 // Adds a person, or finds them when the email or phone is already here.
