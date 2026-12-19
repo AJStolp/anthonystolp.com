@@ -75,7 +75,7 @@ const jsonLd = {
 
 const H2 = "font-display text-2xl font-semibold tracking-[-0.01em] text-ink";
 const TEXT_LINK = "text-[14px] text-ink-soft/75 underline underline-offset-4 hover:text-ink";
-const FAQ_LINK = "underline underline-offset-4 hover:text-ink";
+const INLINE_LINK = "underline underline-offset-4 hover:text-ink";
 
 // The seller landing page (T-148). It explains how a sale with Anthony runs
 // and sends the visitor to the home value form or his phone. It has no form
@@ -144,6 +144,22 @@ export default function SellPage() {
         </ol>
       </section>
 
+      {/* Selling in Germantown (T-224), drawn once its words are in content/pages/sell.ts */}
+      {copy.germantown ? (
+        <section className="mx-auto max-w-3xl px-6 py-12">
+          <h2 className={H2}>{copy.germantown.heading}</h2>
+          <p className="mt-6 max-w-xl text-[15px] leading-[1.7] text-ink-soft/80">
+            <Runs runs={copy.germantown.body} linkClassName={`${INLINE_LINK} whitespace-nowrap`} placement="sell_germantown" />
+          </p>
+          <Link
+            href={copy.germantown.button.href}
+            className="mt-8 inline-flex min-h-11 w-full items-center justify-center border border-ink px-8 py-4 text-center text-[12px] uppercase tracking-[0.32em] text-ink transition-all hover:bg-ink hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/60 focus-visible:ring-offset-2 focus-visible:ring-offset-white sm:w-auto"
+          >
+            {copy.germantown.button.text}
+          </Link>
+        </section>
+      ) : null}
+
       {/* Proof */}
       <section className="mx-auto max-w-3xl px-6 py-12">
         <h2 className={H2}>{copy.sale.heading}</h2>
@@ -189,14 +205,14 @@ export default function SellPage() {
             <div key={f.q} className="py-6">
               <dt className="text-[15px] font-semibold text-ink">{f.q}</dt>
               <dd className="mt-2 max-w-xl text-[14px] leading-[1.7] text-ink-soft/75">
-                <Runs runs={f.a} linkClassName={FAQ_LINK} placement="sell" />
+                <Runs runs={f.a} linkClassName={INLINE_LINK} placement="sell" />
               </dd>
             </div>
           ))}
         </dl>
         <p className="mt-10 max-w-xl text-[15px] leading-[1.7] text-ink-soft/80">
           {copy.closing.lead}{" "}
-          <Link href={copy.closing.link.href} className="underline underline-offset-4 hover:text-ink">
+          <Link href={copy.closing.link.href} className={INLINE_LINK}>
             {copy.closing.link.text}
           </Link>
           {copy.closing.tail}
