@@ -8,6 +8,7 @@ import { captureAttribution } from "@/lib/attribution";
 import type { PropertyStatus } from "@/lib/properties";
 import { track } from "@/lib/track";
 import { Honeypot } from "@/components/Honeypot";
+import { postLead } from "@/lib/lead-submit";
 import raw from "@content/templates/property";
 import { load } from "@/content/load";
 import { schema as templateSchema } from "@/content/schema/template-property";
@@ -88,10 +89,8 @@ export function SaveHomeForm({ slug, address, status, variant }: Props) {
   const onSubmit = async (values: FormValues) => {
     setSubmitError(null);
     try {
-      const res = await fetch("/api/lead", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+      const reply = await postLead(
+        {
           source: SOURCE[variant],
           funnelStep: "completed",
           intent: "buy",
@@ -102,34 +101,32 @@ export function SaveHomeForm({ slug, address, status, variant }: Props) {
           address,
           propertyStatus: status,
           termsConsent: values.termsConsent,
-          hp_company: honeypot,
           landingPage: window.location.href,
           ...captureAttribution(),
-        }),
-      });
-      if (!res.ok) {
-        const data = (await res.json().catch(() => ({}))) as { error?: string };
-        throw new Error(data.error ?? words.failed);
+        },
+        honeypot,
+      );
+      // Only an accepted sign up is a success, or a conversion: the honeypot
+      // answers 200 too (T-217).
+      if (!reply.accepted) {
+        setSubmitError(words.failed);
+        return;
       }
-      const data = (await res.json().catch(() => ({}))) as { accepted?: boolean };
-      // The honeypot answers 200 too, so only a real sign up is a conversion.
-      if (data.accepted) {
-        const page_path = window.location.pathname;
-        if (variant === "save") {
-          track({
-            event: "save_home_lead",
-            properties: { property_slug: slug, status, page_path },
-          });
-        } else {
-          track({
-            event: "similar_homes_lead",
-            properties: { property_slug: slug, page_path },
-          });
-        }
+      const page_path = window.location.pathname;
+      if (variant === "save") {
+        track({
+          event: "save_home_lead",
+          properties: { property_slug: slug, status, page_path },
+        });
+      } else {
+        track({
+          event: "similar_homes_lead",
+          properties: { property_slug: slug, page_path },
+        });
       }
       setDone(true);
-    } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : words.failed);
+    } catch {
+      setSubmitError(words.failed);
     }
   };
 

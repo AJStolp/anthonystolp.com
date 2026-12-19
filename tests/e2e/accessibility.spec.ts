@@ -35,7 +35,7 @@ const PAGES = [
   ["a newsletter issue", "/newsletter/2026-12"],
   ["the newsletter confirmation", "/newsletter/confirmed"],
   ["the home value form", "/home-value"],
-  ["a home value city page", "/search/cedarburg-home-value"],
+  ["a home value city page", "/home-value/cedarburg-wi"],
   ["a property page", "/property/521-alta-loma"],
 ] as const;
 
@@ -129,7 +129,7 @@ const SHELL_PAGES = [
   ["the newsletter archive", "/newsletter"],
   ["a newsletter issue", "/newsletter/2026-12"],
   ["newsletter confirmed", "/newsletter/confirmed"],
-  ["a search page", "/search/cedarburg-home-value"],
+  ["a search page", "/home-value/cedarburg-wi"],
   ["a property page", "/property/521-alta-loma"],
 ] as const;
 

@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import { testEmail } from "./test-email";
 import { escapeRegExp, fillSlots, forms, home, sections } from "./site-copy";
+import { pageAt } from "../moved-pages";
 
 // T-089: "Homes for sale now", the town tiles right under the homepage hero.
 // Every tile is a plain link to the town's live search on exsellexperts.com,
@@ -147,7 +148,7 @@ test.describe("Homes for sale now, with JavaScript off", () => {
     const homes = page.locator("section#homes");
     for (const [key, name] of TOWNS) {
       const guide = homes.getByRole("link", { name: fillSlots(sections.townTiles.buyerGuide, { town: name }), exact: true });
-      await expect(guide).toHaveAttribute("href", `/search/${key}-homes-for-sale`);
+      await expect(guide).toHaveAttribute("href", pageAt(`${key}-homes-for-sale`));
       await expect(guide.locator("xpath=ancestor::a")).toHaveCount(0);
       const below = (await guide.boundingBox())!;
       const above = (await tile(homes, name).boundingBox())!;
@@ -352,7 +353,7 @@ test.describe("The homepage listing alert", () => {
   test("has a Town dropdown on the homepage, and none on a town page", async ({ request }) => {
     const homePage = await (await request.get("/")).text();
     expect(homePage).toContain(`>${forms.listingAlert.chooseTown}</option>`);
-    const town = await (await request.get("/search/cedarburg-homes-for-sale")).text();
+    const town = await (await request.get("/homes-for-sale/cedarburg-wi")).text();
     expect(town).toContain(fillSlots(forms.listingAlert.heading, { town: "Cedarburg" }));
     expect(town).not.toContain(forms.listingAlert.chooseTown);
   });

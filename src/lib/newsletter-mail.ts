@@ -213,6 +213,8 @@ export type ConfirmedSignup = {
   name: string | null;
   phone: string | null;
   smsConsent: boolean;
+  // A test signup (T-217): its person is saved as a test person too.
+  isTest: boolean;
 };
 
 // `firstConfirm` is the signup joining the list for the first time: no signup
@@ -244,7 +246,7 @@ export async function confirmNewsletter(
 
   const { data: lead, error } = await db
     .from("funnel_leads")
-    .select("id,agent_id,email,name,phone,sms_consent,source,newsletter_confirmed_at,unsubscribed_at")
+    .select("id,agent_id,email,name,phone,sms_consent,source,newsletter_confirmed_at,unsubscribed_at,is_test")
     .eq("id", leadId)
     .maybeSingle();
   if (error) {
@@ -259,6 +261,7 @@ export async function confirmNewsletter(
     name: (lead.name as string | null) ?? null,
     phone: (lead.phone as string | null) ?? null,
     smsConsent: lead.sms_consent === true,
+    isTest: lead.is_test === true,
   };
   if (lead.newsletter_confirmed_at && !lead.unsubscribed_at) {
     return { result: "confirmed", firstConfirm: false, signup };

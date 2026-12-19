@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { movedRedirects } from "./src/lib/niche-paths";
 
 // Pragmatic CSP. We rely on 'unsafe-inline'/'unsafe-eval' for scripts because
 // Next hydration and the gtag/fbq inline init (src/components/Pixels.tsx) are
@@ -58,6 +59,11 @@ const nextConfig: NextConfig = {
         hostname: "images.unsplash.com",
       },
     ],
+  },
+  // The five town and guide pages T-219 moved out of /search/: each old URL
+  // answers 301 with the new one, before any route is reached.
+  async redirects() {
+    return movedRedirects();
   },
   async headers() {
     return [

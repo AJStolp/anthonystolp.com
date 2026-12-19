@@ -9,6 +9,7 @@ import { fillSlots } from "../../src/content/slots";
 import privacy from "../../src/content/locked/privacy";
 import terms from "../../src/content/locked/terms";
 import fairHousing from "../../src/content/locked/fair-housing";
+import { pageAt } from "../moved-pages";
 
 // T-092: the town pages, the four seller guides and /buy each carry one
 // sentence in their copy that links to /home-value, and the sitemap gives the
@@ -38,7 +39,7 @@ const TOWNS: [slug: string, sentence: string][] = [
 ];
 const GUIDES = [
   "/search/selling-a-house-during-divorce-wisconsin",
-  "/search/selling-an-inherited-house-wisconsin",
+  "/guides/selling-an-inherited-house-wisconsin",
   "/search/selling-before-foreclosure-wisconsin",
   "/search/downsizing-in-wisconsin",
 ];
@@ -77,10 +78,10 @@ const ANY_TOWN_LINE = `${escapeRegExp(T.townHomeValue.lead)
 
 test.describe("The home value sentence, in the server HTML", () => {
   for (const [town, sentence] of TOWNS) {
-    test(`/search/${town}-homes-for-sale has the town sentence once, linking to /home-value`, async ({
+    test(`${pageAt(`${town}-homes-for-sale`)} has the town sentence once, linking to /home-value`, async ({
       request,
     }) => {
-      const html = await copy(request, `/search/${town}-homes-for-sale`);
+      const html = await copy(request, pageAt(`${town}-homes-for-sale`));
       expect(count(html, townLine(sentence))).toBe(1);
       expect(count(html, ANY_TOWN_LINE)).toBe(1);
       expect(count(html, GUIDE)).toBe(0);
@@ -90,8 +91,8 @@ test.describe("The home value sentence, in the server HTML", () => {
       expect(html.indexOf(QUESTIONS)).toBeGreaterThan(at);
     });
 
-    test(`/search/${town}-home-value has neither sentence`, async ({ request }) => {
-      const html = await copy(request, `/search/${town}-home-value`);
+    test(`${pageAt(`${town}-home-value`)} has neither sentence`, async ({ request }) => {
+      const html = await copy(request, pageAt(`${town}-home-value`));
       expect(count(html, ANY_TOWN_LINE)).toBe(0);
       expect(count(html, GUIDE)).toBe(0);
     });

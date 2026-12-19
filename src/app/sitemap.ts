@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { listAll } from "@/lib/niche-pages";
+import { nichePath } from "@/lib/niche-paths";
 import { getPublicPages } from "@/lib/properties";
 import home from "@content/pages/home";
 import buy from "@content/pages/buy";
@@ -58,7 +59,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const nicheEntries: MetadataRoute.Sitemap = niche
     .filter((p) => p.active)
     .map((p) => ({
-      url: `${SITE_URL}/search/${p.slug}`,
+      url: `${SITE_URL}${nichePath(p.slug)}`,
       lastModified: new Date(p.updated_at),
       changeFrequency: "weekly" as const,
       priority: 0.7,

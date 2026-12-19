@@ -293,7 +293,7 @@ test.describe("Signing up", () => {
       firstName: "Sam",
       postalCode: "53012",
       termsConsent: true,
-      hp_company: "",
+      hp_ref_x7: "",
       placement: "home",
       click: { gclid: "pw-river" },
     });
@@ -332,14 +332,16 @@ test.describe("Signing up", () => {
     await expect.poll(() => named("market_report_lead")).toEqual([{ placement: "footer", page_path: "/about", page_group: "about" }]);
   });
 
-  test("the honeypot's silent 200 shows success but fires no market_report_lead", async ({ page }) => {
+  // T-217: a 200 without `accepted` saved nothing, so it is not a success.
+  test("the honeypot's silent 200 shows the error, not success, and fires no market_report_lead", async ({ page }) => {
     const { leads, named, gtagEvents } = await watch(page, { status: 200, body: '{"ok":true}' });
     await gotoHydrated(page, "/blog");
     const c = card(page);
     await c.getByLabel(signup.card.email, { exact: true }).fill(testEmail("river-honeypot"));
     await c.getByLabel(CARD_CONSENT).check();
     await c.getByRole("button", { name: signup.card.button }).click();
-    await expect(c.getByRole("status")).toContainText(signup.card.sentHeading);
+    await expect(c.getByRole("alert")).toHaveText(filled(signup.errors.server));
+    await expect(c.getByRole("status")).toHaveText("");
     expect(leads).toHaveLength(1);
     await page.waitForTimeout(500);
     expect(await named("market_report_lead")).toEqual([]);

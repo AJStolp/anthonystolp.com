@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import { escapeRegExp, fillSlots, sections } from "./site-copy";
+import { pageAt } from "../moved-pages";
 
 // T-094: "[Town] homes for sale now" on the ten /search/*-homes-for-sale
 // pages. The page's own town is one big tile, its neighbors smaller tiles
@@ -60,9 +61,9 @@ const PAGES: [town: string, neighbors: string[]][] = [
 
 // Pages that must not get tiles: every home value page and the four guides.
 const NO_TILES = [
-  ...Object.keys(NAME).map((t) => `/search/${t}-home-value`),
+  ...Object.keys(NAME).map((t) => pageAt(`${t}-home-value`)),
   "/search/selling-a-house-during-divorce-wisconsin",
-  "/search/selling-an-inherited-house-wisconsin",
+  "/guides/selling-an-inherited-house-wisconsin",
   "/search/selling-before-foreclosure-wisconsin",
   "/search/downsizing-in-wisconsin",
 ];
@@ -125,7 +126,7 @@ test.describe("Town tiles, in the server HTML", () => {
     test(`${town}: one heading, ${neighbors.length + 1} tile links, and the rest as T-088 left it`, async ({
       request,
     }) => {
-      const html = await (await request.get(`/search/${town}-homes-for-sale`)).text();
+      const html = await (await request.get(pageAt(`${town}-homes-for-sale`))).text();
       // Counted in the whole response, so a copy in the RSC payload counts too.
       expect(count(html, fillSlots(sections.townTiles.townHeading, { town: NAME[town] }))).toBe(1);
       expect(count(html, "utm_term=town_tiles")).toBe(neighbors.length + 1);
@@ -155,7 +156,7 @@ test.describe("Town tiles, with JavaScript off", () => {
 
   for (const [town, neighbors] of PAGES) {
     test(`${town}: its own town big, then ${neighbors.join(", ")}`, async ({ page }) => {
-      await page.goto(`/search/${town}-homes-for-sale`);
+      await page.goto(pageAt(`${town}-homes-for-sale`));
       const section = tiles(page);
       await expect(page.locator("h1")).toHaveCount(1);
       await expect(section.getByRole("heading", { level: 2 })).toHaveText(
@@ -191,7 +192,7 @@ test.describe("Town tiles, with JavaScript off", () => {
 test.describe("Town tiles, with JavaScript on", () => {
   test("has no axe violations in the section", async ({ page }) => {
     await stubWrites(page);
-    await page.goto("/search/cedarburg-homes-for-sale");
+    await page.goto("/homes-for-sale/cedarburg-wi");
     const results = await new AxeBuilder({ page })
       .include('section[aria-labelledby="town-tiles-heading"]')
       .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
@@ -207,7 +208,7 @@ test.describe("Town tiles, with JavaScript on", () => {
     }) => {
       await stubWrites(page);
       await page.setViewportSize({ width, height: 900 });
-      await page.goto("/search/cedarburg-homes-for-sale");
+      await page.goto("/homes-for-sale/cedarburg-wi");
       await page.evaluate(() => document.fonts.ready);
       const doc = await page.evaluate(() => ({
         scroll: document.documentElement.scrollWidth,
@@ -226,7 +227,7 @@ test.describe("Town tiles, with JavaScript on", () => {
   }
 
   for (const [path, town] of [
-    ["/search/cedarburg-homes-for-sale", "grafton"],
+    ["/homes-for-sale/cedarburg-wi", "grafton"],
     ["/search/ozaukee-county-homes-for-sale", "ozaukee-county"],
   ] as const) {
     test(`a click on ${NAME[town]} on ${path} sends search_outbound and still opens the search`, async ({
