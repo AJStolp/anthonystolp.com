@@ -26,6 +26,8 @@ export type FakeOptions = {
   // select can be narrowed to how its rows are read, e.g.
   // "funnel_leads:select:many" or "funnel_leads:select:maybeSingle".
   failOps?: Set<string>;
+  // Every rpc answers with an error, as when the database is down.
+  failRpc?: boolean;
 };
 
 export type FakeSupabase = ReturnType<typeof fakeSupabase>;
@@ -117,7 +119,8 @@ export function fakeSupabase(seed: Record<string, Row[]> = {}, opts: FakeOptions
       if (error) return { data: null, error };
       const out = rows.map((r) => ({ ...r }));
       if (shape === "single" && out.length !== 1) {
-        return { data: null, error: { message: `expected one row, got ${out.length}` } };
+        // PostgREST's code for .single() matching no row, or more than one.
+        return { data: null, error: { code: "PGRST116", message: `expected one row, got ${out.length}` } };
       }
       if (shape !== "many") return { data: out[0] ?? null, error: null };
       return { data: op.kind === "select" || returning ? out : null, error: null };
@@ -163,10 +166,17 @@ export function fakeSupabase(seed: Record<string, Row[]> = {}, opts: FakeOptions
     return builder;
   }
 
-  const client = {
-    from,
-    // The rate limiter's increment_rate_limit: always under the limit.
-    rpc: async () => ({ data: true, error: null }),
-  } as unknown as SupabaseClient;
-  return { client, tables, inserts };
+  // The rate limiter's increment_rate_limit, as 0009_rate_limits.sql keeps
+  // it: a count per key, true while it is at or under p_max. The fake has one
+  // window, as long as the fake lives. Each key's count is in `rateLimits`.
+  const rateLimits: Record<string, number> = {};
+  const rpc = async (name: string, args: { p_key: string; p_max: number }) => {
+    if (name !== "increment_rate_limit") throw new Error(`fake: unsupported rpc ${name}`);
+    if (opts.failRpc) return { data: null, error: { message: "rpc unavailable" } };
+    rateLimits[args.p_key] = (rateLimits[args.p_key] ?? 0) + 1;
+    return { data: rateLimits[args.p_key]! <= args.p_max, error: null };
+  };
+
+  const client = { from, rpc } as unknown as SupabaseClient;
+  return { client, tables, inserts, rateLimits };
 }

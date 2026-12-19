@@ -58,7 +58,9 @@ Lazy construction is deliberate: Vercel builds run without env vars, so a module
 - Side effects run in `after()` or unawaited promises so they never block the response: AI draft via Claude, saving the person, tracking backfill, farm loop close. Keep them that way.
 - Public POST endpoints run `runLeadDefenses()` from `src/lib/bot-defense.ts`: origin allowlist, honeypot (`hp_ref_x7`, which trips a **silent 200** with no `accepted`), and a Supabase RPC rate limiter with an in memory sliding window fallback. `/api/lead` records each submission it turns away, honeypot, origin, rate limit or validation, as a `lead_rejected` row in `tracking_events` (`src/lib/lead-rejections.ts`).
 - Every form posts through `postLead()` in `src/lib/lead-submit.ts` and shows success only for an ok answer with `accepted: true`; anything else is the form's own error.
-- A test submission is marked `is_test` on its `funnel_leads` row and its `leads` person, by the one rule in `src/lib/test-lead.ts`. It is saved and alerted like any other, and gets no AI draft.
+- A test submission is marked `is_test` on its `funnel_leads` row and its `leads` person, by the one rule in `src/lib/test-lead.ts`. It is saved and alerted like any other, and gets no AI draft. Its answer also carries `notificationId`, the Resend id of the "new lead" email.
+- A lost part of a lead, the `funnel_leads` row, the person or the "new lead" email, alerts Anthony after the response (`src/lib/lead-alerts.ts`): a `lead_alert` row in `tracking_events` every time, and an `[ALERT]` email at most once per source in each 15 minute window.
+- The live lead check (`tests/live`, `bun run check:live-leads`) submits every form for real, as test submissions, and runs only through `playwright.live.config.ts`, which refuses without `E2E_LIVE=1` and a `PLAYWRIGHT_BASE_URL`, in CI, and in a factory checkout. Production only with Anthony's go ahead. `tests/e2e/lead-check-rehearsal.spec.ts` runs its form drivers with `/api/lead` stubbed.
 
 ### Visitor identity thread
 
@@ -66,7 +68,9 @@ An anonymous visitor is stitched to a lead by `visitorId`:
 
 `/n/[token]` (offline QR, postcard, card redirect) mints `anthonystolp_vid` and `anthonystolp_token` → `src/lib/track.ts` sends every event to `/api/track` with that id → on lead submit, prior `tracking_events` rows are backfilled with the new `lead_id`, and the token's `context` resolves offline attribution.
 
-`/n/[token]` and `createToken()` both enforce same origin targets to prevent open redirects.
+Printed pieces (signs, flyers, postcards, cards) get their short links in `/admin/links` (T-248): each token's `context` holds `utm_source`, `utm_medium`, `utm_campaign` and `utm_content`, `/n/[token]` sets them on the target so `persistAttribution` banks them, and the page lists each token's scans and the leads that carried its cookie, with its QR code as PNG and SVG. Only the production deployment records a scan (`VERCEL_ENV`), as `/api/track` does.
+
+`/n/[token]` and `createToken()` both accept only a path on this site, never a host, `//` or a backslash (`isSafeTargetPath` in `src/lib/short-links.ts`), so neither is an open redirect.
 
 ### Single tenant seam
 

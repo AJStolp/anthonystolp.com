@@ -1,12 +1,16 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { checkRateLimit, getClientIp } from "@/lib/bot-defense";
 import { bumpHit, resolveToken } from "@/lib/link-tokens";
+import { redirectUrl, scanEventName } from "@/lib/short-links";
 import { getSupabase } from "@/lib/supabase-server";
 
 const VISITOR_COOKIE = "anthonystolp_vid";
 const TOKEN_COOKIE = "anthonystolp_token";
 const VISITOR_MAX_AGE = 60 * 60 * 24 * 365;
 const TOKEN_MAX_AGE = 60 * 60 * 24 * 30;
-const FALLBACK_PATH = "/";
+// Scans recorded per IP per minute. A person scanning a sign twice is well
+// under it; a script inflating a sign's count is not.
+const SCANS_PER_MINUTE = 20;
 
 export async function GET(
   req: NextRequest,
@@ -15,49 +19,26 @@ export async function GET(
   const { token } = await params;
   const row = await resolveToken(token);
 
-  // Build redirect target. Unknown/expired tokens silently land on home —
-  // we don't leak which slugs are valid, but we don't dead-end a real visitor.
-  let targetUrl = new URL(row?.target_url ?? FALLBACK_PATH, req.url);
-
-  // Open-redirect guard: never bounce a visitor off our own origin. Relative
-  // target_urls (the common case, e.g. "/search/…") resolve same-origin and
-  // pass; an admin-stored absolute off-site URL falls back to home instead.
-  if (targetUrl.origin !== new URL(req.url).origin) {
-    targetUrl = new URL(FALLBACK_PATH, req.url);
-  }
-
+  // Unknown or expired tokens land on home: we don't leak which slugs are
+  // valid, but we don't dead-end a real visitor. A known token goes to its
+  // target with its UTM tags set, so persistAttribution banks them. Only a
+  // path on this site is ever followed (redirectUrl), never another host.
+  const targetUrl = redirectUrl(row?.target_url ?? null, row?.context ?? null, req.url);
   if (!row) {
     return NextResponse.redirect(targetUrl, { status: 302 });
   }
 
-  // Mint or reuse visitor id so the upcoming tracking event + later /api/lead
+  // Mint or reuse visitor id so the scan's event and a later /api/lead
   // submission share the same identity.
-  let visitorId = req.cookies.get(VISITOR_COOKIE)?.value;
-  if (!visitorId) visitorId = crypto.randomUUID();
+  const visitorId = req.cookies.get(VISITOR_COOKIE)?.value ?? crypto.randomUUID();
 
-  // Best-effort tracking insert. Failures must not break the redirect.
-  try {
-    const supabase = getSupabase();
-    await supabase.from("tracking_events").insert({
-      visitor_id: visitorId,
-      agent_id: row.agent_id ?? process.env.DEFAULT_AGENT_ID ?? null,
-      event: "farm_visit",
-      properties: { token, ...(row.context ?? {}) },
-      path: `/n/${token}`,
-      referrer: req.headers.get("referer") ?? null,
-      user_agent: req.headers.get("user-agent") ?? null,
-      ip:
-        req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
-        req.headers.get("x-real-ip") ??
-        null,
-    });
-  } catch (err) {
-    console.error("[/n/[token]] tracking insert failed:", err);
+  // Only the production deployment records a scan, as /api/track records only
+  // there: a dev server reads .env.local, which points at the live Supabase.
+  // Recording never blocks the redirect, and a visitor over the rate limit is
+  // still sent on, just not counted.
+  if (process.env.VERCEL_ENV === "production") {
+    await recordScan(req, token, row.agent_id, row.context, visitorId);
   }
-
-  bumpHit(token).catch((err) =>
-    console.error("[/n/[token]] bumpHit failed:", err),
-  );
 
   const res = NextResponse.redirect(targetUrl, { status: 302 });
   const secure = req.nextUrl.protocol === "https:";
@@ -76,4 +57,40 @@ export async function GET(
     maxAge: TOKEN_MAX_AGE,
   });
   return res;
+}
+
+async function recordScan(
+  req: NextRequest,
+  token: string,
+  agentId: string | null,
+  context: Record<string, unknown> | null,
+  visitorId: string,
+): Promise<void> {
+  const ip = getClientIp(req);
+  try {
+    const limited = await checkRateLimit({
+      key: `scan:${ip ?? "anonymous"}`,
+      max: SCANS_PER_MINUTE,
+      windowMs: 60_000,
+    });
+    if (limited) return;
+
+    const supabase = getSupabase();
+    const [insert] = await Promise.all([
+      supabase.from("tracking_events").insert({
+        visitor_id: visitorId,
+        agent_id: agentId ?? process.env.DEFAULT_AGENT_ID ?? null,
+        event: scanEventName(context),
+        properties: { ...(context ?? {}), token },
+        path: `/n/${token}`,
+        referrer: req.headers.get("referer") ?? null,
+        user_agent: req.headers.get("user-agent") ?? null,
+        ip,
+      }),
+      bumpHit(token).catch((err) => console.error("[/n/[token]] bumpHit failed:", err)),
+    ]);
+    if (insert.error) console.error("[/n/[token]] tracking insert failed:", insert.error);
+  } catch (err) {
+    console.error("[/n/[token]] recording the scan failed:", err);
+  }
 }
