@@ -101,7 +101,6 @@ export function SaveHomeForm({ slug, address, status, variant }: Props) {
           address,
           propertyStatus: status,
           termsConsent: values.termsConsent,
-          landingPage: window.location.href,
           ...captureAttribution(),
         },
         honeypot,

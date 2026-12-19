@@ -12,6 +12,8 @@ import {
   type LeadFailure,
 } from "@/lib/lead-alerts";
 import { isTestSubmission } from "@/lib/test-lead";
+import { resolveFirstTouch } from "@/lib/first-touch";
+import { landingPath, normalizeUtmValue } from "@/lib/landing-path";
 import { getSupabase } from "@/lib/supabase-server";
 import { resolveToken, type LinkTokenContext } from "@/lib/link-tokens";
 import { saveFormLead, type LeadDetails } from "@/lib/leads";
@@ -39,15 +41,38 @@ import { sendNewsletterConfirm } from "@/lib/newsletter-mail";
 // produce a useful row + email. Backward-compatible with the original
 // LeadForm payload (name/email/intent/termsConsent).
 
+// Every UTM value is trimmed, lowercased and cut at 100 characters (T-240), so
+// "Facebook " and "facebook" are one source.
+const utmValue = z.string().transform(normalizeUtmValue).optional();
 const utmSchema = z
   .object({
-    source: z.string().optional(),
-    medium: z.string().optional(),
-    campaign: z.string().optional(),
-    term: z.string().optional(),
-    content: z.string().optional(),
+    source: utmValue,
+    medium: utmValue,
+    campaign: utmValue,
+    term: utmValue,
+    content: utmValue,
   })
   .optional();
+
+// The visitor's first page load as their browser kept it (T-240). A malformed
+// one is dropped, never a reason to turn the lead away; /api/lead then finds
+// the first touch from the visitor's earliest event alone.
+const firstTouchSchema = z
+  .object({
+    referrerHost: z.string().trim().toLowerCase().max(253).optional(),
+    landingPath: z.string().max(2048).transform((v, ctx) => {
+      const path = landingPath(v);
+      if (path === null) {
+        ctx.addIssue({ code: "custom", message: "unreadable landing path" });
+        return z.NEVER;
+      }
+      return path;
+    }),
+    utm: utmSchema,
+    at: z.string().datetime(),
+  })
+  .optional()
+  .catch(undefined);
 
 // Paid-click identifiers stamped on the landing URL by the ad platform. Google
 // sends wbraid/gbraid instead of gclid on iOS-privacy traffic, so all three are
@@ -134,7 +159,14 @@ const schema = z.object({
   utm: utmSchema,
   click: clickSchema,
   referrer: z.string().max(2048).optional(),
-  landingPage: z.string().max(2048).optional(),
+  // Kept as its path with only UTM tags and click ids (T-240): a query can
+  // hold what a visitor typed, as ?address= once did.
+  landingPage: z
+    .string()
+    .max(2048)
+    .transform((v) => landingPath(v) ?? undefined)
+    .optional(),
+  firstTouch: firstTouchSchema,
   // Which signup on the page sent it, e.g. "home" or "footer" (T-113).
   placement: z.string().max(64).optional(),
 });
@@ -358,6 +390,7 @@ export async function POST(req: Request) {
         termsConsent: lead.termsConsent,
         visitorId: lead.visitorId,
         landingPage: lead.landingPage,
+        firstTouch: lead.firstTouch,
         placement: lead.source,
       };
       after(async () => {
@@ -456,6 +489,10 @@ async function persistLead(
     return { id: null, failure: err };
   }
 
+  // The earlier of the visitor's first event on record and the first touch
+  // their browser kept, which Safari may have cut short (T-240).
+  const firstTouch = await resolveFirstTouch(supabase, lead.visitorId, lead.firstTouch);
+
   const row = {
     agent_id: process.env.DEFAULT_AGENT_ID ?? null,
     source: lead.source,
@@ -498,6 +535,7 @@ async function persistLead(
     is_test: ctx.isTest,
     raw: {
       ...(lead as unknown as Record<string, unknown>),
+      firstTouch,
       ...(ctx.linkToken ? { link_token: ctx.linkToken } : {}),
     },
   };

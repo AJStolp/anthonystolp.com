@@ -89,7 +89,7 @@ describe("/newsletter/2026-12", () => {
     });
   });
 
-  test("every link is the file's, in order, with the web tags it names, and the sources last", () => {
+  test("every link is the file's, in order, with no UTM tags, and the sources last", () => {
     const expected = body.blocks.flatMap((b) =>
       b.kind === "p"
         ? b.content.flatMap((c) =>
@@ -100,9 +100,8 @@ describe("/newsletter/2026-12", () => {
           : [],
     );
     expect(links(issueHtml)).toEqual(expected);
-    const tagged = links(issueHtml).filter((l) => l.href.includes("utm_"));
-    expect(tagged.length).toBeGreaterThan(0);
-    for (const l of tagged) expect(l.href).toContain("utm_source=river-report&utm_medium=web&");
+    // The archive page is a page of this site: its links name no source (T-240).
+    expect(links(issueHtml).filter((l) => l.href.includes("utm_"))).toEqual([]);
   });
 
   test("the street text and call links come from the phone helpers with their placements", () => {
@@ -148,11 +147,8 @@ Read it here: https://anthonystolp.com/reviews?utm_source=river-report&utm_mediu
 
 const SELLING_CTA = `If you're thinking about selling, start with an honest range for your home, based on what actually sold near you, sent within 24 hours. No algorithm guess and no pressure to list. You can see how selling with me works on https://anthonystolp.com/sell?utm_source=river-report&utm_medium=email&utm_campaign=river-report&utm_content=sell, and you can request a free home value from there: https://anthonystolp.com/home-value?utm_source=river-report&utm_medium=email&utm_campaign=river-report&utm_content=home-value. Or text me your street at (262) 483-7932.`;
 
-const WEB_LINKS = [
-  "/reviews?utm_source=river-report&utm_medium=web&utm_campaign=river-report&utm_content=review",
-  "/sell?utm_source=river-report&utm_medium=web&utm_campaign=river-report&utm_content=sell",
-  "/home-value?utm_source=river-report&utm_medium=web&utm_campaign=river-report&utm_content=home-value",
-];
+// The archive page's links carry no UTM tags (T-240).
+const WEB_LINKS = ["`/reviews`", "`/sell`", "`/home-value`"];
 
 const doc = await Bun.file(`${import.meta.dir}/../../docs/newsletter/standing-blocks.md`).text();
 
@@ -170,6 +166,7 @@ describe("docs/newsletter/standing-blocks.md", () => {
 
   test("uses the standing campaign, not the launch one, and no em dash", () => {
     expect(doc).not.toContain("river-report-launch");
+    expect(doc).not.toContain("utm_medium=web");
     expect(doc).not.toContain("\u2014");
   });
 });

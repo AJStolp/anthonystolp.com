@@ -90,3 +90,33 @@ describe("/api/track on the production deployment", () => {
     });
   });
 });
+
+// T-240: the earliest page_view is a visitor's first touch, so its path keeps
+// its UTM tags and click ids, and never what a visitor typed.
+describe("/api/track keeps no typed address and normalized UTM values", () => {
+  async function send(body: Record<string, unknown>) {
+    setVercelEnv("production");
+    return POST(
+      new Request("http://localhost:3000/api/track", {
+        method: "POST",
+        headers: { "content-type": "application/json", origin: "http://localhost:3000", "x-forwarded-for": "127.0.0.2" },
+        body: JSON.stringify({ visitorId: "visitor-12345678", event: "page_view", ...body }),
+      }),
+    );
+  }
+
+  test("the path loses address, lat and lng and keeps the tags", async () => {
+    await send({ path: "/home-value?address=123%20Main%20St&lat=43.29&lng=-87.98&utm_source=Facebook&gclid=Cj0K" });
+    expect(calls.inserts[0]).toMatchObject({ path: "/home-value?utm_source=facebook&gclid=Cj0K" });
+    expect(JSON.stringify(calls.inserts[0])).not.toMatch(/address|Main|lat=|lng=/);
+  });
+
+  test("UTM values in the properties are trimmed, lowercased and capped at 100", async () => {
+    await send({
+      event: "cta_click",
+      path: "/sell",
+      properties: { cta_id: "hero.value", utm_source: " Facebook ", utm_campaign: "C".repeat(150), utm_medium: "  " },
+    });
+    expect(calls.inserts[0]!.properties).toEqual({ cta_id: "hero.value", utm_source: "facebook", utm_campaign: "c".repeat(100) });
+  });
+});

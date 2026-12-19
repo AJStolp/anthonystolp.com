@@ -9,8 +9,9 @@ export type IssueLink = {
   text: string;
   // A path on this site, or a full tel:, sms: or https: address.
   href: string;
-  // Set on a tagged River Report link. The page and the email add the same
-  // tags except utm_medium, which is "web" on the page and "email" in the email.
+  // Set on a tagged River Report link. Only the email adds the tags, with
+  // utm_medium "email": the archive page is a page of this site, and a link of
+  // ours never names the visitor's source (T-240).
   utm?: { campaign: string; content: string };
   // The page's data-placement, read by click tracking. Not in the email.
   placement?: string;
@@ -31,9 +32,10 @@ export type IssueBlock =
   | { kind: "sources"; items: { label: string; href: string }[] };
 
 export function issueLinkHref(link: IssueLink, medium: "web" | "email"): string {
+  if (medium === "web") return link.href;
   let href = link.href;
   if (link.utm) {
-    href += `?utm_source=river-report&utm_medium=${medium}&utm_campaign=${link.utm.campaign}&utm_content=${link.utm.content}`;
+    href += `?utm_source=river-report&utm_medium=email&utm_campaign=${link.utm.campaign}&utm_content=${link.utm.content}`;
   }
-  return medium === "email" && href.startsWith("/") ? `${SITE_URL}${href}` : href;
+  return href.startsWith("/") ? `${SITE_URL}${href}` : href;
 }

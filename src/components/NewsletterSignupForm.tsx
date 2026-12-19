@@ -126,7 +126,6 @@ export function NewsletterSignupForm({
           ...(values.zip ? { postalCode: values.zip } : {}),
           termsConsent: values.termsConsent,
           visitorId: getOrCreateVisitorId(),
-          landingPage: window.location.href,
           placement,
           ...captureAttribution(),
         },
