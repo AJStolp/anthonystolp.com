@@ -26,15 +26,12 @@ export function HomeValueAddressForm({ slug, label, placeholder, submit }: Props
     // Storage refused: the form submits the old way rather than lose it.
     if (!address || !handOffAddress(address)) return;
     e.preventDefault();
-    data.delete("address");
-    const query = new URLSearchParams();
-    for (const [key, value] of data) {
-      if (typeof value === "string") query.append(key, value);
-    }
-    const qs = query.toString();
-    // A full load, as the GET form was, so the landing page records its UTMs
-    // the same way it always has.
-    window.location.assign(qs ? `/home-value?${qs}` : "/home-value");
+    // It carries no UTM tags: the box is a link of ours, and a link of ours
+    // never names the visitor's source (T-240). The cta_click on the button
+    // says which box it was. A full load, as the GET form makes with
+    // JavaScript off, so /home-value starts the same way on either path.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    window.location.assign("/home-value");
   };
 
   return (
@@ -55,8 +52,6 @@ export function HomeValueAddressForm({ slug, label, placeholder, submit }: Props
         placeholder={placeholder}
         className={`min-w-0 flex-1 border border-ink/30 bg-white px-4 py-4 text-[15px] text-ink outline-none ${FIELD_TONES.light.placeholder} focus-visible:border-ink focus-visible:ring-2 focus-visible:ring-ink/60`}
       />
-      <input type="hidden" name="utm_source" value="niche" />
-      <input type="hidden" name="utm_campaign" value={slug} />
       <button
         type="submit"
         {...ctaProps("niche.sell_submit")}

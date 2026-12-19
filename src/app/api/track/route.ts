@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { checkOrigin, checkRateLimit, getClientIp } from "@/lib/bot-defense";
+import { landingPath, normalizeUtmValue, UTM_PARAMS } from "@/lib/landing-path";
 import { getSupabase } from "@/lib/supabase-server";
 
 const schema = z.object({
@@ -13,6 +14,23 @@ const schema = z.object({
   path: z.string().max(2048).optional(),
   referrer: z.string().max(2048).optional(),
 });
+
+const UTM_KEYS: ReadonlySet<string> = new Set(UTM_PARAMS);
+
+// An event's properties with each UTM value trimmed, lowercased and cut at 100
+// characters, as /api/lead stores them (T-240). An empty one is dropped.
+function normalizeUtmProperties(properties: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(properties)) {
+    if (UTM_KEYS.has(key) && typeof value === "string") {
+      const normalized = normalizeUtmValue(value);
+      if (normalized) out[key] = normalized;
+    } else {
+      out[key] = value;
+    }
+  }
+  return out;
+}
 
 export async function POST(req: Request) {
   // Only the production deployment records events. A local dev server reads
@@ -71,8 +89,11 @@ export async function POST(req: Request) {
     visitor_id: visitorId,
     agent_id: process.env.DEFAULT_AGENT_ID ?? null,
     event,
-    properties: properties ?? null,
-    path: path ?? null,
+    properties: properties ? normalizeUtmProperties(properties) : null,
+    // The path with only its UTM tags and click ids (T-240): the earliest
+    // page_view per visitor is their first touch, and a query can hold what a
+    // visitor typed, as ?address= once did.
+    path: path ? landingPath(path) : null,
     referrer: referrer ?? null,
     user_agent: userAgent,
     ip,

@@ -83,12 +83,12 @@ describe("the Issue 1 email", () => {
     expect(decode(hidden![1])).toBe(issue.preheader);
   });
 
-  test("links are the page's links in the same order, in full, with utm_medium=email", () => {
-    const expected = hrefs(pageBody()).map((h) => {
-      const full = h.startsWith("/") ? `https://anthonystolp.com${h}` : h;
-      return full.replace("utm_medium=web", "utm_medium=email");
-    });
-    expect(hrefs(body(render().html))).toEqual(expected);
+  // The page's links carry no tags (T-240); the email adds them to the tagged ones.
+  test("links are the page's links in the same order, in full, plus the email's tags", () => {
+    const expected = hrefs(pageBody()).map((h) => (h.startsWith("/") ? `https://anthonystolp.com${h}` : h));
+    const untagged = hrefs(body(render().html)).map((h) => h.replace(/\?utm_source=river-report&utm_medium=email&[^"]*$/, ""));
+    expect(untagged).toEqual(expected);
+    expect(hrefs(pageBody()).filter((h) => h.includes("utm_"))).toEqual([]);
   });
 
   test("exactly three links are tagged, and none is relative or tagged web", () => {

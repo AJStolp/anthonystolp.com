@@ -18,7 +18,8 @@ export function TrackingInit() {
   useEffect(() => {
     getOrCreateVisitorId();
     // Runs before the page_view below, so an ad click is banked even if the
-    // visitor navigates away from the landing page before converting.
+    // visitor navigates away from the landing page before converting, and the
+    // visitor's first page load is kept as their first touch (T-240).
     persistAttribution();
     // The listings email gate is gone (T-088); clear the key it left behind.
     // Remove this line after 2027-01-01.

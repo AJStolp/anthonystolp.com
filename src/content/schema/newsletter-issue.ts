@@ -5,8 +5,8 @@ import { Href, Text, Updated } from "./shared";
 export const files = /^newsletter\/\d{4}-\d{2}\.ts$/;
 
 /**
- * A River Report link. `utm`, on a tagged link, is the campaign and content tags the page and the
- * email both add, with utm_medium "web" on the page and "email" in the email.
+ * A River Report link. `utm`, on a tagged link, is the campaign and content tags the email adds,
+ * with utm_medium "email". The archive page adds none: it is a page of this site (T-240).
  */
 const IssueLink = z.strictObject({
   text: Text,

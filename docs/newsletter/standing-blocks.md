@@ -6,13 +6,13 @@ Copy each block word for word. Do not edit, shorten, combine or invent quotes, s
 
 ## Links
 
-After December 2026, every link uses `utm_source=river-report` and `utm_campaign=river-report`, with `utm_content` naming the link. The blocks below are written for the email, with `utm_medium=email`. On the archive page at `/newsletter/<slug>`, use the same link with `utm_medium=web`, as a relative path:
+After December 2026, every link in the email uses `utm_source=river-report`, `utm_medium=email` and `utm_campaign=river-report`, with `utm_content` naming the link. The blocks below are written for the email. On the archive page at `/newsletter/<slug>`, use the plain relative path with no UTM tags: the archive page is a page of this site, and a link of ours never names the visitor's source (T-240). An issue's content file gives each link its `utm` once, and the email adds the tags from it.
 
 | Link | Email | Archive page |
 |---|---|---|
-| Reviews | `https://anthonystolp.com/reviews?utm_source=river-report&utm_medium=email&utm_campaign=river-report&utm_content=review` | `/reviews?utm_source=river-report&utm_medium=web&utm_campaign=river-report&utm_content=review` |
-| Sell | `https://anthonystolp.com/sell?utm_source=river-report&utm_medium=email&utm_campaign=river-report&utm_content=sell` | `/sell?utm_source=river-report&utm_medium=web&utm_campaign=river-report&utm_content=sell` |
-| Home value | `https://anthonystolp.com/home-value?utm_source=river-report&utm_medium=email&utm_campaign=river-report&utm_content=home-value` | `/home-value?utm_source=river-report&utm_medium=web&utm_campaign=river-report&utm_content=home-value` |
+| Reviews | `https://anthonystolp.com/reviews?utm_source=river-report&utm_medium=email&utm_campaign=river-report&utm_content=review` | `/reviews` |
+| Sell | `https://anthonystolp.com/sell?utm_source=river-report&utm_medium=email&utm_campaign=river-report&utm_content=sell` | `/sell` |
+| Home value | `https://anthonystolp.com/home-value?utm_source=river-report&utm_medium=email&utm_campaign=river-report&utm_content=home-value` | `/home-value` |
 
 ## Review quote block
 
