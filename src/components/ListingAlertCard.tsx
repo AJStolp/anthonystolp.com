@@ -9,6 +9,7 @@ import { BEDS, PRICE_RANGES } from "@/lib/listing-leads";
 import { track } from "@/lib/track";
 import { FIELD_TONES, Select } from "@/components/Field";
 import { Honeypot } from "@/components/Honeypot";
+import { postLead } from "@/lib/lead-submit";
 import raw from "@content/site/forms";
 import { load } from "@/content/load";
 import { schema as formsSchema } from "@/content/schema/site-forms";
@@ -119,10 +120,8 @@ export function ListingAlertCard({
     setSubmitError(null);
     const chosenTown = towns ? values.town : town;
     try {
-      const res = await fetch("/api/lead", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+      const reply = await postLead(
+        {
           source: "listing-alert",
           funnelStep: "completed",
           intent: "buy",
@@ -134,32 +133,30 @@ export function ListingAlertCard({
           ...(values.beds ? { beds: values.beds } : {}),
           termsConsent: values.termsConsent,
           riverReport: values.riverReport,
-          hp_company: honeypot,
           landingPage: window.location.href,
           ...captureAttribution(),
-        }),
+        },
+        honeypot,
+      );
+      // Only an accepted sign up is a success, or a conversion: the honeypot
+      // answers 200 too (T-217).
+      if (!reply.accepted) {
+        setSubmitError(copy.failed);
+        return;
+      }
+      track({
+        event: "listing_alert_lead",
+        properties: {
+          town: chosenTown,
+          ...(values.priceRange ? { price_range: values.priceRange } : {}),
+          ...(values.beds ? { beds: values.beds } : {}),
+          page_path: window.location.pathname,
+        },
       });
-      if (!res.ok) {
-        const data = (await res.json().catch(() => ({}))) as { error?: string };
-        throw new Error(data.error ?? copy.failed);
-      }
-      const data = (await res.json().catch(() => ({}))) as { accepted?: boolean };
-      // The honeypot answers 200 too, so only a real sign up is a conversion.
-      if (data.accepted) {
-        track({
-          event: "listing_alert_lead",
-          properties: {
-            town: chosenTown,
-            ...(values.priceRange ? { price_range: values.priceRange } : {}),
-            ...(values.beds ? { beds: values.beds } : {}),
-            page_path: window.location.pathname,
-          },
-        });
-      }
       setSignedUpTown(chosenTown);
       setDone(true);
-    } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : copy.failed);
+    } catch {
+      setSubmitError(copy.failed);
     }
   };
 

@@ -692,7 +692,7 @@ test.describe("Static pages", () => {
     let body: Record<string, unknown> = {};
     await page.route("**/api/lead", async (r) => {
       body = JSON.parse(r.request().postData() ?? "{}");
-      await r.fulfill({ status: 200, contentType: "application/json", body: '{"ok":true}' });
+      await r.fulfill({ status: 200, contentType: "application/json", body: '{"ok":true,"accepted":true}' });
     });
     await page.goto("/home-value");
     await page.getByLabel(form.fields.address).fill("123 Main St Cedarburg");
@@ -849,7 +849,7 @@ test.describe("Paid-click attribution", () => {
       await route.fulfill({
         status: 200,
         contentType: "application/json",
-        body: JSON.stringify({ ok: true, leadId: "00000000-0000-0000-0000-000000000000" }),
+        body: JSON.stringify({ ok: true, leadId: "00000000-0000-0000-0000-000000000000", accepted: true }),
       });
     });
     await submit();
@@ -1050,7 +1050,7 @@ test.describe("Conversion events", () => {
     expect(await conversionEvents(page)).toContain("market_report_lead");
   });
 
-  test("the honeypot's silent 200 fires no conversion", async ({ page }) => {
+  test("the honeypot's silent 200 shows the error and fires no conversion", async ({ page }) => {
     await page.goto("/#contact");
     await expect
       .poll(() => page.evaluate(() => typeof (window as unknown as { gtag?: unknown }).gtag), {
@@ -1059,9 +1059,18 @@ test.describe("Conversion events", () => {
       .toBe("function");
 
     // Exactly what src/lib/bot-defense.ts returns on a trip: a bare ok, no
-    // `accepted`. The form still shows success — that is the point of the trap —
-    // but a bot must never land in the conversion data Smart Bidding learns from.
-    await submitWithStubbedLead(page, { ok: true }, () => submitContactForm(page));
+    // `accepted`. Nothing was saved, so the form shows its error rather than
+    // success (T-217), and a bot never lands in the conversion data Smart
+    // Bidding learns from.
+    await submitWithStubbedLead(page, { ok: true }, async () => {
+      const contact = page.locator("section#contact");
+      await contact.scrollIntoViewIfNeeded();
+      await contact.getByLabel(forms.contact.name, { exact: true }).fill(`${RUN_STAMP} Playwright`);
+      await contact.getByLabel(forms.contact.emailLabel, { exact: true }).fill(testEmail("conv-trap"));
+      await contact.getByLabel(/i agree to the/i).check();
+      await contact.getByRole("button", { name: forms.contact.send, exact: true }).click();
+      await expect(contact.getByRole("alert")).toBeVisible({ timeout: 15_000 });
+    });
     expect(await conversionEvents(page)).not.toContain("contact_form_lead");
   });
 });

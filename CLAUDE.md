@@ -56,7 +56,9 @@ Lazy construction is deliberate: Vercel builds run without env vars, so a module
 - `funnelStep: "address-only" | "completed"` supports two step capture. Passing `leadId` updates an existing row, but only when `visitorId` also matches, so a guessable UUID cannot drive an unbounded update.
 - **Email is the durable channel.** Supabase write failures are logged and do not block the send. Only a failed email returns non 2xx.
 - Side effects run in `after()` or unawaited promises so they never block the response: AI draft via Claude, saving the person, tracking backfill, farm loop close. Keep them that way.
-- Public POST endpoints run `runLeadDefenses()` from `src/lib/bot-defense.ts`: origin allowlist, honeypot (`hp_company`, which trips a **silent 200**), and a Supabase RPC rate limiter with an in memory sliding window fallback.
+- Public POST endpoints run `runLeadDefenses()` from `src/lib/bot-defense.ts`: origin allowlist, honeypot (`hp_ref_x7`, which trips a **silent 200** with no `accepted`), and a Supabase RPC rate limiter with an in memory sliding window fallback. `/api/lead` records each submission it turns away, honeypot, origin, rate limit or validation, as a `lead_rejected` row in `tracking_events` (`src/lib/lead-rejections.ts`).
+- Every form posts through `postLead()` in `src/lib/lead-submit.ts` and shows success only for an ok answer with `accepted: true`; anything else is the form's own error.
+- A test submission is marked `is_test` on its `funnel_leads` row and its `leads` person, by the one rule in `src/lib/test-lead.ts`. It is saved and alerted like any other, and gets no AI draft.
 
 ### Visitor identity thread
 
@@ -163,7 +165,7 @@ No evidence line, no commit. An agent may commit; an implementer never closes it
 
 ### 2. Submit the funnel, do not just render it
 
-This site's job is capturing leads, and every failure that matters is invisible from the page. A form that renders perfectly can drop the row, skip the email, lose the `visitorId` stitch, or trip the honeypot and return a **silent 200** that looks exactly like success.
+This site's job is capturing leads, and every failure that matters is invisible from the page. A form that renders perfectly can drop the row, skip the email, lose the `visitorId` stitch, or trip the honeypot and return a **silent 200** that the form must show as an error, never as success.
 
 Run `bun dev`, submit through the actual surface you changed, then confirm all three: the row in `/admin/leads`, the Resend email arriving, and the `visitorId` carried through. Read the browser console and the network tab, since a CSP violation is the usual cause of "the code is right but nothing happens," and it only appears in production unless you check.
 

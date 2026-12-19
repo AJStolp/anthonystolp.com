@@ -18,6 +18,7 @@ import { getOrCreateVisitorId } from "@/lib/visitor";
 import { track } from "@/lib/track";
 import { Field, FIELD_TONES } from "@/components/Field";
 import { Honeypot } from "@/components/Honeypot";
+import { postLead } from "@/lib/lead-submit";
 import { BNDRYIQ_LIVE } from "@/lib/home-value";
 import type { HomeValueForm } from "@/content/schema/home-value";
 
@@ -30,6 +31,9 @@ import type { HomeValueForm } from "@/content/schema/home-value";
 const BNDRYIQ_ORIGIN = "https://www.bndryiq.com";
 const BNDRYIQ_ORIGINS = new Set([BNDRYIQ_ORIGIN, "https://bndryiq.vercel.app"]);
 const BNDRYIQ_EMBED_PATH = "/embed/valuation";
+
+// What the form says when a request was not saved, whatever the reason.
+const SUBMIT_FAILED = "Something went wrong. Try again?";
 
 type BndryiqEstimate = {
   low: number;
@@ -211,10 +215,8 @@ export function HomeValueFunnel({ cell, copy }: { cell: string; copy: HomeValueF
 
   const handleSubmit = useCallback(
     async (values: ContactValues) => {
-      const res = await fetch("/api/lead", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+      const reply = await postLead(
+        {
           source: "home-value",
           funnelStep: "completed",
           intent: "sell",
@@ -223,19 +225,18 @@ export function HomeValueFunnel({ cell, copy }: { cell: string; copy: HomeValueF
           lat: values.homeAddress ? undefined : address?.lat,
           lng: values.homeAddress ? undefined : address?.lng,
           homeAddress: undefined,
-          hp_company: honeypot,
           ...(attributionRef.current ?? {}),
           // Extra fields persisted via the raw payload; /api/lead also reads
           // visitorId and bndryiqEstimate at the top level (handled by the
           // permissive zod passthrough plus explicit columns in DB).
           visitorId: getOrCreateVisitorId(),
           bndryiqEstimate: estimate,
-        }),
-      });
-      if (!res.ok) {
-        const data = (await res.json().catch(() => ({}))) as { error?: string };
-        throw new Error(data.error ?? "Something went wrong. Try again?");
-      }
+        },
+        honeypot,
+      );
+      // Only an accepted request is a success, or a conversion: the honeypot
+      // answers 200 too (T-217). The form below shows the error.
+      if (!reply.accepted) throw new Error(SUBMIT_FAILED);
       track({
         event: "home_value_lead",
         properties: {
@@ -402,10 +403,8 @@ function ContactFormInline({
     setSubmitError(null);
     try {
       await onSubmit(v);
-    } catch (err) {
-      setSubmitError(
-        err instanceof Error ? err.message : "Something went wrong. Try again?",
-      );
+    } catch {
+      setSubmitError(SUBMIT_FAILED);
     }
   };
 

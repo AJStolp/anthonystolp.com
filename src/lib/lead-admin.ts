@@ -24,6 +24,8 @@ export type Person = {
   do_not_text: boolean;
   do_not_email: boolean;
   sms_consent: boolean;
+  // Saved from a test submission (T-217).
+  is_test: boolean;
   created_at: string;
 };
 export type PersonPhone = { id: string; phone: string; status: PhoneStatus };
@@ -42,7 +44,7 @@ export type HistoryItem = {
 export type PersonDetail = ListedPerson & { history: HistoryItem[] };
 
 const PERSON_COLUMNS =
-  "id,first_name,last_name,address,city,state,postal_code,county,mls_number,listing_status,source,stage,score,tags,do_not_contact,do_not_call,do_not_text,do_not_email,sms_consent,created_at";
+  "id,first_name,last_name,address,city,state,postal_code,county,mls_number,listing_status,source,stage,score,tags,do_not_contact,do_not_call,do_not_text,do_not_email,sms_consent,is_test,created_at";
 
 function check(error: { message: string } | null, doing: string): void {
   if (error) throw new Error(`${doing}: ${error.message}`);

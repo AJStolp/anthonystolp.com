@@ -8,6 +8,7 @@ import { captureAttribution, type Attribution } from "@/lib/attribution";
 import { track } from "@/lib/track";
 import { Field } from "@/components/Field";
 import { Honeypot } from "@/components/Honeypot";
+import { postLead } from "@/lib/lead-submit";
 import raw from "@content/templates/property";
 import { load } from "@/content/load";
 import { schema as templateSchema } from "@/content/schema/template-property";
@@ -62,35 +63,31 @@ export function PropertySignInForm({ propertySlug }: { propertySlug: string }) {
   const onSubmit = async (values: FormValues) => {
     setSubmitError(null);
     try {
-      const res = await fetch("/api/lead", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+      const reply = await postLead(
+        {
           ...values,
           source: "open-house",
           propertySlug,
-          hp_company: honeypot,
           landingPage:
             typeof window !== "undefined" ? window.location.href : undefined,
           ...(attributionRef.current ?? {}),
-        }),
+        },
+        honeypot,
+      );
+      // Only an accepted sign in is a success, or a conversion: the honeypot
+      // answers 200 too (T-217).
+      if (!reply.accepted) {
+        setSubmitError(copy.failed);
+        return;
+      }
+      track({
+        event: "open_house_lead",
+        properties: { propertySlug, hasAgent: values.hasAgent },
       });
-      if (!res.ok) {
-        const data = (await res.json().catch(() => ({}))) as { error?: string };
-        throw new Error(data.error ?? copy.failed);
-      }
-      const data = (await res.json().catch(() => ({}))) as { accepted?: boolean };
-      // See LeadForm: the honeypot answers 200 too, so gate on `accepted`.
-      if (data.accepted) {
-        track({
-          event: "open_house_lead",
-          properties: { propertySlug, hasAgent: values.hasAgent },
-        });
-      }
       setSubmitted(true);
       reset();
-    } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : copy.failed);
+    } catch {
+      setSubmitError(copy.failed);
     }
   };
 
