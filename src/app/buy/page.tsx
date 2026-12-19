@@ -7,6 +7,7 @@ import { ALERT_TOWNS } from "@/lib/alert-towns";
 import { agentJsonLd, brokerageJsonLd } from "@/lib/json-ld";
 import { COMMUNITIES } from "@/lib/communities";
 import { getActiveDirectory } from "@/lib/niche-pages";
+import { nichePath } from "@/lib/niche-paths";
 import { OG_IMAGES } from "@/lib/og";
 import { PublicShell } from "@/components/PublicShell";
 import raw from "@content/pages/buy";
@@ -160,7 +161,7 @@ export default async function BuyPage() {
             {areas.map((d) => (
               <li key={d.slug}>
                 <Link
-                  href={`/search/${d.slug}`}
+                  href={nichePath(d.slug)}
                   className="text-[14px] text-ink-soft/75 underline-offset-4 hover:text-ink hover:underline"
                 >
                   {copy.areas.linkPrefix} {shortGeo(d.geo)}

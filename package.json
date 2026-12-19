@@ -12,6 +12,7 @@
     "test:e2e": "bun tools/ensure-local-deps.mjs && playwright test",
     "test:e2e:ui": "bun tools/ensure-local-deps.mjs && playwright test --ui",
     "test:a11y": "bun tools/ensure-local-deps.mjs && playwright test accessibility",
+    "check:live-leads": "bun tools/ensure-local-deps.mjs && playwright test -c playwright.live.config.ts",
     "audit:deps": "bun tools/audit-dependencies.mjs",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build && bun tools/check-storybook-build.ts",

@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { AdminNavLinks } from "@/components/admin/AdminNavLinks";
 import { NichePageForm, faqsToText } from "@/components/admin/NichePageForm";
 import { getBySlug } from "@/lib/niche-pages";
+import { nichePath } from "@/lib/niche-paths";
 
 export const metadata: Metadata = {
   title: "Edit niche page",
@@ -46,7 +47,7 @@ export default async function EditNichePage({
             </p>
             <h1 className="mt-1 font-display text-2xl font-semibold tracking-[-0.02em] text-ink md:text-3xl">
               Edit{" "}
-              <span className="font-mono text-xl">/search/{page.slug}</span>
+              <span className="font-mono text-xl">{nichePath(page.slug)}</span>
             </h1>
           </div>
           <Link

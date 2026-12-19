@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import T from "../../content/templates/search";
 import { testEmail } from "./test-email";
 import { fillSlots, forms } from "./site-copy";
+import { pageAt } from "../moved-pages";
 
 // T-106: the six Washington County pages (West Bend, Hartford, Germantown,
 // homes for sale and home value) went live as niche_pages rows on 2026-11-26.
@@ -63,10 +64,10 @@ async function gotoHydrated(page: Page, path: string) {
 test.describe("Washington County pages, market snapshot", () => {
   for (const [slug, name] of TOWNS) {
     for (const suffix of ["homes-for-sale", "home-value"]) {
-      test(`/search/${slug}-${suffix} shows the ${name} snapshot and says what it covers`, async ({
+      test(`${pageAt(`${slug}-${suffix}`)} shows the ${name} snapshot and says what it covers`, async ({
         page,
       }) => {
-        const res = await page.goto(`/search/${slug}-${suffix}`);
+        const res = await page.goto(pageAt(`${slug}-${suffix}`));
         expect(res?.status()).toBe(200);
         const { heading, note } = SNAPSHOT[slug];
         await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
@@ -85,7 +86,7 @@ test.describe("Washington County buy pages, in the server HTML", () => {
     test(`${slug}: the hero opens the ${name} search, never Ozaukee County's`, async ({
       request,
     }) => {
-      const html = await (await request.get(`/search/${slug}-homes-for-sale`)).text();
+      const html = await (await request.get(pageAt(`${slug}-homes-for-sale`))).text();
       const hero = [...html.matchAll(/href="([^"]*utm_term=town_page[^"]*)"/g)].map((m) =>
         m[1].replace(/&amp;/g, "&"),
       );
