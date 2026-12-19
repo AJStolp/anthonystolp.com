@@ -111,7 +111,7 @@ export default {
     {
       paragraph: [
         "If you are wondering what your Germantown home could sell for, start with my ",
-        { text: "Germantown home value page", href: "/search/germantown-home-value" },
+        { text: "Germantown home value page", href: "/home-value/germantown-wi" },
         ". Send me your address and a few details, and within 24 hours you will have a free price range from me, built from local sales, with my reasons written out. You can also use the main ",
         { text: "home value page", href: "/home-value" },
         ", or call or text me at ",

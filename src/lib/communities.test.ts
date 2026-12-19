@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { nearbyFor, sellerGuidesFor } from "./communities";
+import { pageAt } from "../../tests/moved-pages";
 
 // T-160: Google crawled 21 town, county and guide pages and left them out of
 // the index. A page's same-intent links came from the first six directory
@@ -17,17 +18,18 @@ const OZAUKEE = [
   "ozaukee-county",
 ];
 const WASHINGTON = ["west-bend", "hartford", "germantown"];
-const GUIDES = [
-  "/search/selling-a-house-during-divorce-wisconsin",
-  "/search/selling-an-inherited-house-wisconsin",
-  "/search/selling-before-foreclosure-wisconsin",
-  "/search/downsizing-in-wisconsin",
+const GUIDE_SLUGS = [
+  "selling-a-house-during-divorce-wisconsin",
+  "selling-an-inherited-house-wisconsin",
+  "selling-before-foreclosure-wisconsin",
+  "downsizing-in-wisconsin",
 ];
+const GUIDES = GUIDE_SLUGS.map(pageAt);
 
 const SUFFIX = { buy: "homes-for-sale", sell: "home-value" } as const;
 const hrefsOf = (links: { href: string }[]) => links.map((l) => l.href);
 const paths = (slugs: string[], intent: "buy" | "sell") =>
-  slugs.map((s) => `/search/${s}-${SUFFIX[intent]}`);
+  slugs.map((s) => pageAt(`${s}-${SUFFIX[intent]}`));
 
 describe("nearbyFor", () => {
   for (const intent of ["buy", "sell"] as const) {
@@ -60,11 +62,12 @@ describe("nearbyFor", () => {
 
     test(`a ${intent} page never links to itself or to the other intent`, () => {
       for (const slug of [...OZAUKEE, ...WASHINGTON]) {
-        const own = `/search/${slug}-${suffix}`;
+        const own = pageAt(`${slug}-${suffix}`);
         const links = hrefsOf(nearbyFor(`${slug}-${suffix}`, intent));
         expect(links, own).not.toContain(own);
         expect(links, own).toHaveLength(9);
-        expect(links.every((h) => h.endsWith(`-${suffix}`)), own).toBe(true);
+        const sameIntent = new Set(paths([...OZAUKEE, ...WASHINGTON], intent));
+        expect(links.every((h) => sameIntent.has(h)), own).toBe(true);
       }
     });
   }
@@ -81,9 +84,8 @@ describe("nearbyFor", () => {
   });
 
   test("every seller guide links all ten town and county home value pages", () => {
-    for (const guide of GUIDES) {
-      const slug = guide.replace("/search/", "");
-      expect(hrefsOf(nearbyFor(slug, "sell")), guide).toEqual([
+    for (const slug of GUIDE_SLUGS) {
+      expect(hrefsOf(nearbyFor(slug, "sell")), slug).toEqual([
         ...paths(OZAUKEE, "sell"),
         ...paths(WASHINGTON, "sell"),
       ]);
@@ -99,10 +101,9 @@ describe("sellerGuidesFor", () => {
   });
 
   test("a guide links the other three, not itself", () => {
-    for (const guide of GUIDES) {
-      const slug = guide.replace("/search/", "");
-      expect(hrefsOf(sellerGuidesFor(slug, "sell")), guide).toEqual(
-        GUIDES.filter((g) => g !== guide),
+    for (const slug of GUIDE_SLUGS) {
+      expect(hrefsOf(sellerGuidesFor(slug, "sell")), slug).toEqual(
+        GUIDES.filter((g) => g !== pageAt(slug)),
       );
     }
   });

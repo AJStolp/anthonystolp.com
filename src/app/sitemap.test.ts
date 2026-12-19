@@ -117,6 +117,25 @@ describe("sitemap lastModified", () => {
     expect(entry(entries, "/property/bad-time").lastModified).toBeUndefined();
   });
 
+  // T-219: five town and guide pages moved out of /search/. Each is listed at
+  // its new URL with its row's own updated time, and its old URL is gone.
+  test("a moved town or guide page is listed at its new URL only, with its row's updated time", async () => {
+    pages = [
+      { slug: "cedarburg-home-value", active: true, updated_at: "2026-11-20T10:00:00.000Z" },
+      { slug: "selling-an-inherited-house-wisconsin", active: true, updated_at: "2026-11-21T10:00:00.000Z" },
+      { slug: "mequon-homes-for-sale", active: true, updated_at: "2026-11-22T10:00:00.000Z" },
+    ];
+    const entries = await sitemap();
+    expect(entry(entries, "/home-value/cedarburg-wi").lastModified).toEqual(new Date("2026-11-20T10:00:00.000Z"));
+    expect(entry(entries, "/guides/selling-an-inherited-house-wisconsin").lastModified).toEqual(
+      new Date("2026-11-21T10:00:00.000Z"),
+    );
+    expect(entry(entries, "/search/mequon-homes-for-sale").lastModified).toEqual(new Date("2026-11-22T10:00:00.000Z"));
+    const urls = entries.map((e) => e.url);
+    expect(urls).not.toContain(`${SITE}/search/cedarburg-home-value`);
+    expect(urls).not.toContain(`${SITE}/search/selling-an-inherited-house-wisconsin`);
+  });
+
   test("the property and niche lookups failing still leaves every core page", async () => {
     const down = async () => {
       throw new Error("Supabase down");

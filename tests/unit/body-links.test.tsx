@@ -5,6 +5,7 @@ import { Communities } from "@/components/Communities";
 import raw from "@content/pages/home";
 import { load } from "@/content/load";
 import { schema } from "@/content/schema/home";
+import { pageAt } from "../moved-pages";
 
 // The section's words are in content/pages/home.ts (T-212).
 const home = load(schema, raw, "pages/home.ts");
@@ -27,10 +28,10 @@ const HOME_VALUES = [
   "west-bend",
   "hartford",
   "germantown",
-].map((s) => `/search/${s}-home-value`);
+].map((s) => pageAt(`${s}-home-value`));
 const GUIDES = [
   "/search/selling-a-house-during-divorce-wisconsin",
-  "/search/selling-an-inherited-house-wisconsin",
+  "/guides/selling-an-inherited-house-wisconsin", // moved by T-219
   "/search/selling-before-foreclosure-wisconsin",
   "/search/downsizing-in-wisconsin",
 ];
@@ -56,7 +57,8 @@ describe("/home-value, before the footer", () => {
   });
 
   test("the links sit below the home value form and its questions", () => {
-    const first = body.indexOf('href="/search/');
+    const first = Math.min(...[...HOME_VALUES, ...GUIDES].map((path) => body.indexOf(`href="${path}"`)));
+    expect(first).toBeGreaterThan(-1);
     expect(first).toBeGreaterThan(body.indexOf('id="faq"'));
   });
 });

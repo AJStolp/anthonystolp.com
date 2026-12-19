@@ -5,6 +5,7 @@ import raw from "@content/site/sections";
 import { load } from "@/content/load";
 import { schema } from "@/content/schema/site-sections";
 import { fillSlots } from "@/content/slots";
+import { pageAt } from "../moved-pages";
 
 // The tiles' words are marketing's, in content/site/sections.ts (T-212), so
 // they are read from there; the classes and URLs stay written out below.
@@ -132,9 +133,10 @@ describe("the homepage town tiles", () => {
     const guides = [...html.matchAll(/<\/a><a\b[^>]*\shref="([^"]+)"[^>]*>([^<]*)<\/a><\/li>/g)].map(
       (m) => [m[1], m[2]],
     );
-    expect(guides.filter(([href]) => href.startsWith("/search/"))).toEqual(
+    const buyerGuides = new Set(HOME_TOWNS.map((key) => pageAt(`${key}-homes-for-sale`)));
+    expect(guides.filter(([href]) => buyerGuides.has(href))).toEqual(
       HOME_TOWNS.map((key) => [
-        `/search/${key}-homes-for-sale`,
+        pageAt(`${key}-homes-for-sale`),
         fillSlots(copy.buyerGuide, { town: NAME[key] }),
       ]),
     );

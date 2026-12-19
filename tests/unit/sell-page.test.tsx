@@ -23,7 +23,7 @@ const copy = load(schema, raw, "pages/sell.ts");
 // dropped from the code cannot also drop out of what is expected.
 const GUIDES = [
   "/search/selling-a-house-during-divorce-wisconsin",
-  "/search/selling-an-inherited-house-wisconsin",
+  "/guides/selling-an-inherited-house-wisconsin", // moved by T-219
   "/search/selling-before-foreclosure-wisconsin",
   "/search/downsizing-in-wisconsin",
 ];
