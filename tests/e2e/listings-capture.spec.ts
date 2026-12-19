@@ -50,18 +50,18 @@ async function watch(page: Page) {
 
 test.describe("Listing alert on a town page", () => {
   test("is in the server HTML twice, on buy town pages only", async ({ request }) => {
-    const town = await (await request.get("/search/cedarburg-homes-for-sale")).text();
+    const town = await (await request.get("/homes-for-sale/cedarburg-wi")).text();
     const heading = fillSlots(forms.listingAlert.heading, { town: "Cedarburg" });
     expect(town.split(heading).length - 1).toBe(2);
     expect(town).not.toContain('role="dialog"');
 
-    const sell = await (await request.get("/search/cedarburg-home-value")).text();
+    const sell = await (await request.get("/home-value/cedarburg-wi")).text();
     expect(sell).not.toContain(heading);
   });
 
   test("signs up with the town, price and beds, and says so on the page", async ({ page }) => {
     const { leads, events } = await watch(page);
-    await page.goto("/search/cedarburg-homes-for-sale");
+    await page.goto("/homes-for-sale/cedarburg-wi");
 
     const card = page
       .getByRole("region", { name: fillSlots(forms.listingAlert.heading, { town: "Cedarburg" }) })
@@ -95,7 +95,7 @@ test.describe("Listing alert on a town page", () => {
         town: "Cedarburg",
         price_range: "300k-500k",
         beds: "3",
-        page_path: "/search/cedarburg-homes-for-sale",
+        page_path: "/homes-for-sale/cedarburg-wi",
       });
     await expect
       .poll(async () => (await events()).filter((e) => e.event === "listing_alert_view").length)

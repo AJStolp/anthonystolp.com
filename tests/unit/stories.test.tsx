@@ -24,7 +24,7 @@ import * as newsletterStories from "../../src/components/NewsletterSignup.storie
 import * as signInStories from "../../src/components/PropertySignInForm.stories";
 import * as publicShellStories from "../../src/components/PublicShell.stories";
 import * as saveHomeStories from "../../src/components/SaveHomeForm.stories";
-import { FAILED_MESSAGE, leadPosts } from "../../src/storybook/site-api";
+import { leadPosts } from "../../src/storybook/site-api";
 import { CELL, SOLD_LISTING, VISITOR } from "../../src/storybook/fixtures";
 import { REQUIRED_STORIES } from "../../src/storybook/required-stories";
 import chromeRaw from "../../content/site/chrome";
@@ -154,10 +154,18 @@ const SUITES: Suite[] = [
         expect(markup(el.querySelector("form"))).toBeNull();
         expect(onlyLead()).toMatchObject({ name: VISITOR.name, email: VISITOR.email });
       },
+      // The form's own neutral error, never the server's words (T-217).
       SubmitFailed: (el) => {
-        expect(q(el).getByRole("alert").textContent).toBe(FAILED_MESSAGE);
+        expect(q(el).getByRole("alert").textContent).toBe(forms.contact.failed);
         expect((q(el).getByLabelText(forms.contact.emailLabel) as HTMLInputElement).value).toBe(VISITOR.email);
         expect(onlyLead()).toMatchObject({ email: VISITOR.email });
+      },
+      // A 200 without `accepted` saved nothing: the same error, no "Got it."
+      NotSaved: (el) => {
+        expect(q(el).getByRole("alert").textContent).toBe(forms.contact.failed);
+        expect(q(el).queryByText(forms.contact.sent.heading)).toBeNull();
+        expect((q(el).getByLabelText(forms.contact.emailLabel) as HTMLInputElement).value).toBe(VISITOR.email);
+        expect(onlyLead()).toMatchObject({ email: VISITOR.email, hp_ref_x7: "" });
       },
       IntentPrefill: (el) => {
         expect((q(el).getByLabelText(forms.contact.intent) as HTMLSelectElement).value).toBe("sell");

@@ -7,6 +7,7 @@ import { about, asHtml, buy, homeValue, runsText } from "./copy/buy-home-value-a
 import northwoods from "../../content/pages/northwoods";
 import searchTemplate from "../../content/templates/search";
 import propertyTemplate from "../../content/templates/property";
+import { pageAt } from "../moved-pages";
 
 // The open house sign in's words, from content/templates/property.ts (T-220).
 const SIGN_IN = propertyTemplate.signIn;
@@ -226,7 +227,7 @@ test.describe("Titles fit in a search result", () => {
   for (const path of [
     "/northwoods",
     "/search/selling-a-house-during-divorce-wisconsin",
-    "/search/selling-an-inherited-house-wisconsin",
+    "/guides/selling-an-inherited-house-wisconsin",
     "/search/selling-before-foreclosure-wisconsin",
     "/search/downsizing-in-wisconsin",
   ]) {
@@ -308,7 +309,7 @@ test.describe("Niche landing pages", () => {
   test("a home value city page's address box carries the address to /home-value, out of the URL", async ({ page }) => {
     const loaded: string[] = [];
     page.on("framenavigated", (f) => { if (f === page.mainFrame()) loaded.push(f.url()); });
-    await page.goto("/search/cedarburg-home-value");
+    await page.goto("/home-value/cedarburg-wi");
     await expect(page.getByRole("heading", { name: /what is my cedarburg home worth/i })).toBeVisible();
     const address = page.getByLabel(searchTemplate.cta.sell.label);
     await expect(address).toHaveAttribute("placeholder", fillSlots(searchTemplate.cta.sell.townPlaceholder, { town: "Cedarburg" }));
@@ -355,7 +356,7 @@ const LISTING_LINKS: {
       ["ozaukee-county", "Ozaukee County", "county-Ozaukee"],
     ] as const
   ).map(([key, town, place]) => ({
-    path: `/search/${key}-homes-for-sale`,
+    path: pageAt(`${key}-homes-for-sale`),
     text: fillSlots(searchTemplate.cta.buy.townLink, { town }),
     pathname: `/properties/${place},%20WI/`,
     listingType: "Residential" as const,
@@ -421,7 +422,7 @@ test.describe("Listings links work with JavaScript off", () => {
   });
 
   for (const [path, line] of [
-    ["/search/cedarburg-homes-for-sale", alertsLine("Cedarburg")],
+    ["/homes-for-sale/cedarburg-wi", alertsLine("Cedarburg")],
     ["/search/thiensville-homes-for-sale", alertsLine("Thiensville")],
     ["/northwoods", alertsLine()],
     ["/buy", alertsLine()],
@@ -438,7 +439,7 @@ test.describe("Listings links work with JavaScript off", () => {
   }
 
   test("a town page's alerts target is its listing alert card", async ({ page }) => {
-    await page.goto("/search/cedarburg-homes-for-sale");
+    await page.goto("/homes-for-sale/cedarburg-wi");
     await expect(
       page.locator("#alerts").getByRole("heading", { name: fillSlots(forms.listingAlert.heading, { town: "Cedarburg" }) }),
     ).toHaveCount(1);
@@ -691,7 +692,7 @@ test.describe("Static pages", () => {
     let body: Record<string, unknown> = {};
     await page.route("**/api/lead", async (r) => {
       body = JSON.parse(r.request().postData() ?? "{}");
-      await r.fulfill({ status: 200, contentType: "application/json", body: '{"ok":true}' });
+      await r.fulfill({ status: 200, contentType: "application/json", body: '{"ok":true,"accepted":true}' });
     });
     await page.goto("/home-value");
     await page.getByLabel(form.fields.address).fill("123 Main St Cedarburg");
@@ -848,7 +849,7 @@ test.describe("Paid-click attribution", () => {
       await route.fulfill({
         status: 200,
         contentType: "application/json",
-        body: JSON.stringify({ ok: true, leadId: "00000000-0000-0000-0000-000000000000" }),
+        body: JSON.stringify({ ok: true, leadId: "00000000-0000-0000-0000-000000000000", accepted: true }),
       });
     });
     await submit();
@@ -1049,7 +1050,7 @@ test.describe("Conversion events", () => {
     expect(await conversionEvents(page)).toContain("market_report_lead");
   });
 
-  test("the honeypot's silent 200 fires no conversion", async ({ page }) => {
+  test("the honeypot's silent 200 shows the error and fires no conversion", async ({ page }) => {
     await page.goto("/#contact");
     await expect
       .poll(() => page.evaluate(() => typeof (window as unknown as { gtag?: unknown }).gtag), {
@@ -1058,9 +1059,18 @@ test.describe("Conversion events", () => {
       .toBe("function");
 
     // Exactly what src/lib/bot-defense.ts returns on a trip: a bare ok, no
-    // `accepted`. The form still shows success — that is the point of the trap —
-    // but a bot must never land in the conversion data Smart Bidding learns from.
-    await submitWithStubbedLead(page, { ok: true }, () => submitContactForm(page));
+    // `accepted`. Nothing was saved, so the form shows its error rather than
+    // success (T-217), and a bot never lands in the conversion data Smart
+    // Bidding learns from.
+    await submitWithStubbedLead(page, { ok: true }, async () => {
+      const contact = page.locator("section#contact");
+      await contact.scrollIntoViewIfNeeded();
+      await contact.getByLabel(forms.contact.name, { exact: true }).fill(`${RUN_STAMP} Playwright`);
+      await contact.getByLabel(forms.contact.emailLabel, { exact: true }).fill(testEmail("conv-trap"));
+      await contact.getByLabel(/i agree to the/i).check();
+      await contact.getByRole("button", { name: forms.contact.send, exact: true }).click();
+      await expect(contact.getByRole("alert")).toBeVisible({ timeout: 15_000 });
+    });
     expect(await conversionEvents(page)).not.toContain("contact_form_lead");
   });
 });

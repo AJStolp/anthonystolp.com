@@ -9,6 +9,8 @@ export type LeadReply =
   | "accepted"
   /** The server failed: 500 with an error message. */
   | "failed"
+  /** The honeypot's silent 200: `{ ok: true }` with no `accepted`. Nothing was saved. */
+  | "not-accepted"
   /** Never answers, so the form stays on its submitting state. */
   | "pending";
 
@@ -37,6 +39,7 @@ function leadResponse(reply: LeadReply): Promise<Response> {
   if (reply === "failed") {
     return Promise.resolve(Response.json({ error: FAILED_MESSAGE }, { status: 500 }));
   }
+  if (reply === "not-accepted") return Promise.resolve(Response.json({ ok: true }));
   return Promise.resolve(Response.json({ accepted: true }));
 }
 

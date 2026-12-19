@@ -23,7 +23,14 @@ mock.module("@/lib/supabase-server", () => ({
     return db.client;
   },
 }));
-mock.module("@/lib/ai-draft", () => ({ generateDraft: async () => null }));
+// Each AI draft asked for, by the lead's email.
+const drafts: (string | null)[] = [];
+mock.module("@/lib/ai-draft", () => ({
+  generateDraft: async (input: { email: string | null }) => {
+    drafts.push(input.email);
+    return null;
+  },
+}));
 // after() work is held here, and a test that needs it runs it with flush().
 const deferred: (() => Promise<unknown> | unknown)[] = [];
 const nextServer = await import("next/server");
@@ -75,6 +82,7 @@ async function submit(source: string) {
 beforeEach(() => {
   sent.length = 0;
   deferred.length = 0;
+  drafts.length = 0;
   db = null;
 });
 
@@ -117,7 +125,7 @@ describe("a River Report signup", () => {
           funnelStep: "completed",
           intent: "exploring",
           termsConsent: true,
-          hp_company: "",
+          hp_ref_x7: "",
           placement: "footer",
           ...fields,
         }),
@@ -253,7 +261,7 @@ describe("a lead form's River Report box", () => {
           timeframe: "1-3mo",
           address: "W63 N706 Washington Ave, Cedarburg, WI 53012",
           termsConsent: true,
-          hp_company: "",
+          hp_ref_x7: "",
           ...fields,
         }),
       }),
@@ -467,5 +475,182 @@ describe("the person each form saves", () => {
     } finally {
       console.error = error;
     }
+  });
+});
+
+// T-217: every submission turned away is recorded in tracking_events, with
+// the client's real address, and the answer is what it always was.
+describe("a submission turned away", () => {
+  const post = (body: unknown, headers: Record<string, string> = {}) =>
+    POST(
+      new Request("http://localhost:3000/api/lead", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          origin: "http://localhost:3000",
+          "user-agent": "Mozilla/5.0 (Macintosh) Test",
+          "x-forwarded-for": `203.0.113.${++ip}, 10.0.0.1`,
+          ...headers,
+        },
+        body: typeof body === "string" ? body : JSON.stringify(body),
+      }),
+    );
+  const lead = {
+    source: "contact-form",
+    funnelStep: "completed",
+    name: "Sam Tester",
+    email: "sam@example.com",
+    visitorId: "v-123",
+  };
+  const rejected = () => (db!.tables.tracking_events ?? []).filter((r) => r.event === "lead_rejected");
+
+  test("a tripped honeypot: the silent 200, no row, no email, and a record with the real address", async () => {
+    db = fakeSupabase({ funnel_leads: [] });
+    const trap = "Acme Widgets Incorporated, a company name that runs long";
+    const res = await post({ ...lead, hp_ref_x7: trap });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as Record<string, unknown>;
+    expect(body).toEqual({ ok: true });
+    expect(body.accepted).toBeUndefined();
+    // Nothing is written before the response.
+    expect(rejected()).toHaveLength(0);
+    await flush();
+    expect(db.tables.funnel_leads).toHaveLength(0);
+    expect(db.tables.leads ?? []).toHaveLength(0);
+    expect(sent).toHaveLength(0);
+    expect(drafts).toHaveLength(0);
+    const [row] = rejected();
+    expect(row).toMatchObject({
+      visitor_id: "v-123",
+      event: "lead_rejected",
+      path: "/api/lead",
+      ip: `203.0.113.${ip}`,
+      user_agent: "Mozilla/5.0 (Macintosh) Test",
+      properties: { reason: "honeypot", source: "contact-form", trap: trap.slice(0, 40) },
+    });
+    // Only a prefix of the trap, and nothing else from the body.
+    expect(JSON.stringify(row)).not.toContain("sam@example.com");
+    expect(JSON.stringify(row)).not.toContain("Sam Tester");
+  });
+
+  test("the old field name is no longer the trap", async () => {
+    db = fakeSupabase({ funnel_leads: [] }, { unique: LEAD_TABLES });
+    const res = await post({ ...lead, hp_company: "Acme" });
+    expect(await res.json()).toMatchObject({ ok: true, accepted: true });
+    await flush();
+    expect(db.tables.funnel_leads).toHaveLength(1);
+    expect(rejected()).toHaveLength(0);
+  });
+
+  test("a foreign origin: 403, recorded as origin", async () => {
+    db = fakeSupabase({ funnel_leads: [] });
+    const res = await post(lead, { origin: "https://spam.example" });
+    expect(res.status).toBe(403);
+    await flush();
+    expect(db.tables.funnel_leads).toHaveLength(0);
+    expect(rejected()).toMatchObject([{ properties: { reason: "origin", source: "contact-form" } }]);
+  });
+
+  test("a rate limit: 429, recorded as rate_limit", async () => {
+    db = fakeSupabase({ funnel_leads: [] });
+    (db.client as unknown as { rpc: () => Promise<unknown> }).rpc = async () => ({ data: false, error: null });
+    const res = await post(lead);
+    expect(res.status).toBe(429);
+    await flush();
+    expect(rejected()).toMatchObject([{ properties: { reason: "rate_limit", source: "contact-form" } }]);
+  });
+
+  test("a body that fails validation, or is not JSON: 400, recorded as validation", async () => {
+    db = fakeSupabase({ funnel_leads: [] });
+    expect((await post({ ...lead, email: "not an email" })).status).toBe(400);
+    expect((await post("{not json")).status).toBe(400);
+    await flush();
+    expect(db.tables.funnel_leads).toHaveLength(0);
+    expect(rejected()).toMatchObject([
+      { visitor_id: "v-123", properties: { reason: "validation", source: "contact-form" } },
+      { visitor_id: "unknown", properties: { reason: "validation" } },
+    ]);
+  });
+
+  test("a record that cannot be written changes nothing about the answer", async () => {
+    db = fakeSupabase({ funnel_leads: [] }, { failTables: ["tracking_events"] });
+    const error = console.error;
+    const errors: string[] = [];
+    console.error = (...args: unknown[]) => void errors.push(args.map(String).join(" "));
+    try {
+      const res = await post({ ...lead, hp_ref_x7: "x" });
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ ok: true });
+      await flush();
+    } finally {
+      console.error = error;
+    }
+    expect(errors.some((e) => e.includes("rejection not recorded"))).toBe(true);
+  });
+});
+
+// T-217: a test submission is saved and alerted, marked is_test, and gets no
+// AI draft. Its person is a test person.
+describe("a test submission", () => {
+  const send = (fields: Record<string, unknown>) =>
+    POST(
+      new Request("http://localhost:3000/api/lead", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          origin: "http://localhost:3000",
+          "x-forwarded-for": `10.0.7.${++ip}`,
+        },
+        body: JSON.stringify({
+          source: "contact-form",
+          funnelStep: "completed",
+          name: "Sam Tester",
+          firstName: "Sam",
+          lastName: "Tester",
+          hp_ref_x7: "",
+          ...fields,
+        }),
+      }),
+    );
+
+  test.each([
+    ["a Resend test inbox", { email: "delivered+pw-1-contact@resend.dev" }],
+    ["Anthony's address with an e2e tag", { email: "anthony+e2e-contact@exsellexperts.com" }],
+    ["a campaign starting e2e", { email: "anthony@exsellexperts.com", utm: { campaign: "e2e-test-20261207" } }],
+  ])("%s: marked, alerted, a test person, no AI draft", async (_name, fields) => {
+    db = fakeSupabase({ funnel_leads: [] }, { unique: LEAD_TABLES });
+    const res = await send(fields);
+    expect(await res.json()).toMatchObject({ ok: true, accepted: true });
+    await flush();
+    expect(db.tables.funnel_leads[0]).toMatchObject({ is_test: true });
+    expect(sent.filter((m) => m.to === "anthony@exsellexperts.com")).toHaveLength(1);
+    expect(db.tables.leads).toMatchObject([{ first_name: "Sam", is_test: true }]);
+    expect(drafts).toHaveLength(0);
+  });
+
+  test("a real one: not marked, and its AI draft is asked for", async () => {
+    db = fakeSupabase({ funnel_leads: [] }, { unique: LEAD_TABLES });
+    await send({ email: "sam@example.com", utm: { campaign: "spring-sellers" } });
+    await flush();
+    expect(db.tables.funnel_leads[0]).toMatchObject({ is_test: false });
+    expect(db.tables.leads![0]).not.toHaveProperty("is_test");
+    expect(drafts).toEqual(["sam@example.com"]);
+  });
+
+  test("never joins the real person it matches", async () => {
+    db = fakeSupabase({ funnel_leads: [] }, { unique: LEAD_TABLES });
+    await send({ email: "sam@example.com", phone: "262-555-0100" });
+    await send({ email: "delivered+pw-1-x@resend.dev", phone: "262-555-0100" });
+    await flush();
+    expect(db.tables.leads).toHaveLength(2);
+    expect(db.tables.leads!.map((p) => p.is_test === true)).toEqual([false, true]);
+  });
+
+  test("its River Report box signs up a test row too", async () => {
+    db = fakeSupabase({ funnel_leads: [] }, { unique: LEAD_TABLES });
+    await send({ email: "anthony@exsellexperts.com", utm: { campaign: "test-river" }, riverReport: true, termsConsent: true });
+    await flush();
+    const signup = db.tables.funnel_leads.find((r) => r.source === "market-report-subscribe");
+    expect(signup).toMatchObject({ is_test: true });
   });
 });

@@ -9,7 +9,7 @@ const SITE_URL = "https://anthonystolp.com";
 const AGENT_ID = `${SITE_URL}/#agent`;
 // A city page that exists in niche_pages. The test fails rather than skips if
 // the row is missing, because then the schema check has nothing to check.
-const CITY_PAGE = "/search/cedarburg-homes-for-sale";
+const CITY_PAGE = "/homes-for-sale/cedarburg-wi";
 
 async function html(request: APIRequestContext, path: string): Promise<string> {
   const res = await request.get(path);

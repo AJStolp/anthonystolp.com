@@ -14,7 +14,7 @@ const { PersonPanel } = await import("@/components/admin/PersonPanel");
 const pat: ListedPerson = {
   id: "p1", first_name: "Pat", last_name: "Example", address: "1 Main St", city: "Grafton", state: "WI", postal_code: "53024",
   county: "Ozaukee", mls_number: "MM1234567", listing_status: "Expired", source: "Test", stage: "new", score: null, tags: ["Seller"],
-  do_not_contact: false, do_not_call: false, do_not_text: false, do_not_email: false, sms_consent: false, created_at: "2026-12-01T00:00:00Z",
+  do_not_contact: false, do_not_call: false, do_not_text: false, do_not_email: false, sms_consent: false, is_test: false, created_at: "2026-12-01T00:00:00Z",
   phones: [{ id: "f1", phone: "2625550100", status: "good" }], emails: [{ id: "e1", email: "pat@example.com" }],
 };
 const router = {} as AppRouterInstance;
@@ -105,6 +105,49 @@ describe("/admin/leads", () => {
       expect(forms).toContain("No leads in this view.");
       for (const name of ["people", "active", "closed", "partial"]) expect(forms).toContain(`/admin/leads?tab=${name}`);
     }
+  });
+
+  // T-217: test submissions are marked Test, and a toggle hides them.
+  test("test leads are shown marked Test, and hidden on request, on every tab", async () => {
+    const form = (id: string, name: string, is_test: boolean) => ({
+      id, name, is_test, source: "contact-form", funnel_step: "completed", status: "new",
+      email: null, phone: null, created_at: "2026-12-18T00:00:00Z",
+    });
+    db = fakeSupabase({
+      funnel_leads: [form("f1", "Real Rita", false), form("f2", "Playwright Pete", true)],
+      leads: [
+        { ...pat, phones: undefined, emails: undefined },
+        { ...pat, id: "p2", first_name: "Tess", last_name: "Probe", is_test: true, phones: undefined, emails: undefined },
+      ],
+      lead_phones: [],
+      lead_emails: [],
+    });
+    const at = async (tab: string, test?: string) =>
+      render(await Page({ searchParams: Promise.resolve({ tab, test }) }));
+
+    const all = await at("active");
+    expect(all).toContain("Real Rita");
+    expect(all).toContain("Playwright Pete");
+    expect(all).toContain(">Test<");
+    expect(all).toContain('href="/admin/leads?tab=active&amp;test=hide"');
+    expect(all).toContain("Hide test leads");
+
+    const hidden = await at("active", "hide");
+    expect(hidden).toContain("Real Rita");
+    expect(hidden).not.toContain("Playwright Pete");
+    expect(hidden).toContain("Show test leads");
+    expect(hidden).toContain('href="/admin/leads?tab=active"');
+    // The other tabs keep it hidden.
+    expect(hidden).toContain('href="/admin/leads?tab=people&amp;test=hide"');
+
+    const people = await at("people");
+    expect(people).toContain("Tess Probe");
+    expect(people).toContain("Test. New");
+    expect(people).toContain("People (2)");
+    const realPeople = await at("people", "hide");
+    expect(realPeople).not.toContain("Tess Probe");
+    expect(realPeople).toContain("Pat Example");
+    expect(realPeople).toContain("People (1)");
   });
 
   test("says so when leads do not load, with no database message", async () => {

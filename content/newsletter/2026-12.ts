@@ -81,7 +81,7 @@ export default {
       content: [
         { strong: "Cedarburg right now." },
         " Realtor.com's Cedarburg numbers for November 2026 show ",
-        { text: "56 homes for sale", href: "/search/cedarburg-homes-for-sale" },
+        { text: "56 homes for sale", href: "/homes-for-sale/cedarburg-wi" },
         ", up 26% from a year ago. The median listing price is $499,900, down about 15% from a year earlier. Homes are selling in a median of 31 days at about 98% of asking. I broke down the rest in my ",
         { text: "Cedarburg market update for November", href: "/blog/cedarburg-market-nov-2026" },
         ".",

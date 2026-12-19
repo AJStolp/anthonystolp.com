@@ -13,6 +13,7 @@ import {
 } from "@/lib/attribution";
 import { Field, FIELD_TONES, Select } from "@/components/Field";
 import { Honeypot } from "@/components/Honeypot";
+import { postLead } from "@/lib/lead-submit";
 import { telHref } from "@/lib/phone";
 import raw from "@content/site/forms";
 import { load } from "@/content/load";
@@ -157,35 +158,25 @@ export function LeadForm({
   const onSubmit = async (values: FormValues) => {
     setSubmitError(null);
     try {
-      const res = await fetch("/api/lead", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...values,
-          source,
-          hp_company: honeypot,
-          ...(attributionRef.current ?? {}),
-        }),
+      const reply = await postLead(
+        { ...values, source, ...(attributionRef.current ?? {}) },
+        honeypot,
+      );
+      // Success only when the lead was accepted: the honeypot answers 200 too,
+      // and a form that says "Got it." when nothing was saved loses the
+      // person (T-217).
+      if (!reply.accepted) {
+        setSubmitError(failed);
+        return;
+      }
+      track({
+        event: "contact_form_lead",
+        properties: { intent: values.intent },
       });
-      if (!res.ok) {
-        const data = (await res.json().catch(() => ({}))) as { error?: string };
-        throw new Error(data.error ?? failed);
-      }
-      const data = (await res.json().catch(() => ({}))) as { accepted?: boolean };
-      // Gate on `accepted`: the honeypot also answers 200, and a bot counting
-      // as a conversion is worse than a missed one.
-      if (data.accepted) {
-        track({
-          event: "contact_form_lead",
-          properties: { intent: values.intent },
-        });
-      }
       setSubmitted(true);
       reset();
-    } catch (err) {
-      setSubmitError(
-        err instanceof Error ? err.message : failed,
-      );
+    } catch {
+      setSubmitError(failed);
     }
   };
 
