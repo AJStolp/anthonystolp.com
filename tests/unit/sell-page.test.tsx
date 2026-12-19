@@ -1,9 +1,10 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, mock, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import SellPage from "@/app/sell/page";
 import raw from "@content/pages/sell";
 import { load } from "@/content/load";
 import { schema } from "@/content/schema/sell";
+import { runsText, type Inline } from "@/content/schema/shared";
 
 // The page's words are marketing's, in content/pages/sell.ts (T-207), so the
 // expected text is read from there: a copy change must not fail this file.
@@ -80,5 +81,67 @@ describe("/sell, inside main", () => {
     const h1s = main.match(/<h1\b[^>]*>[\s\S]*?<\/h1>/g) ?? [];
     expect(h1s).toHaveLength(1);
     expect(h1s[0]?.replace(/<[^>]+>/g, "").replace(/&#x27;|&apos;/g, "'")).toBe(copy.h1);
+  });
+});
+
+// T-278: an FAQ answer is plain words, or runs when it holds a link. The
+// page draws each answer's words and links inside its <dd>, and the FAQPage
+// structured data carries the same words without the link.
+type Answer = string | Inline[];
+const asRuns = (a: Answer): Inline[] => (typeof a === "string" ? [a] : a);
+const decode = (s: string) => s.replace(/<!-- -->/g, "").replace(/&#x27;|&apos;/g, "'").replace(/&amp;/g, "&").replace(/&quot;/g, '"');
+
+function faqOf(page: string) {
+  const dds = [...page.matchAll(/<dd\b[^>]*>([\s\S]*?)<\/dd>/g)].map((m) => m[1]);
+  return dds.map((dd) => ({
+    text: decode(dd.replace(/<[^>]+>/g, "")).replace(/\s+/g, " ").trim(),
+    links: [...dd.matchAll(/<a\b[^>]*\shref="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g)].map((m) => ({ href: m[1], text: decode(m[2]) })),
+  }));
+}
+
+function faqJsonLd(page: string): { name: string; acceptedAnswer: { text: string } }[] {
+  const nodes = [...page.matchAll(/<script type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)].flatMap(
+    (m) => (JSON.parse(m[1]) as { "@graph": Record<string, unknown>[] })["@graph"],
+  );
+  return nodes.find((n) => n["@type"] === "FAQPage")!.mainEntity as { name: string; acceptedAnswer: { text: string } }[];
+}
+
+function expectFaq(page: string, items: { q: string; a: Answer }[]) {
+  expect(faqOf(page.slice(page.indexOf('<main id="main"'), page.indexOf("</main>")))).toEqual(
+    items.map((f) => ({
+      text: runsText(asRuns(f.a)),
+      links: asRuns(f.a).flatMap((r) => (typeof r !== "string" && r.href ? [{ href: r.href, text: r.text }] : [])),
+    })),
+  );
+  expect(faqJsonLd(page).map((e) => [e.name, e.acceptedAnswer.text])).toEqual(items.map((f) => [f.q, runsText(asRuns(f.a))]));
+}
+
+describe("/sell FAQ", () => {
+  test("draws every answer in the file, and its structured data says the same words", () => {
+    expectFaq(html, copy.faq.items);
+  });
+
+  // The page reads its copy once, when it loads, so a fixture copy is loaded
+  // into a second instance of the page and the real file put back after.
+  test("an answer that holds a link draws it in the answer, and the structured data keeps only the words", async () => {
+    const areas: Inline[] = [
+      "Ozaukee County first. Selling in Germantown? Here is ",
+      { text: "how I price a Germantown home", href: "/blog/selling-a-home-in-germantown-wi" },
+      ".",
+    ];
+    const items = raw.faq.items.map((f, i) => (i === raw.faq.items.length - 1 ? { ...f, a: areas } : f));
+    mock.module("@content/pages/sell", () => ({ default: { ...raw, faq: { ...raw.faq, items } } }));
+    try {
+      // The query makes Bun load the page again, apart from the instance above.
+      const second = "@/app/sell/page?faq-link";
+      const { default: Page } = (await import(second)) as typeof import("@/app/sell/page");
+      const page = renderToStaticMarkup(<Page />);
+      expectFaq(page, items);
+      expect(faqOf(page).at(-1)!.links).toEqual([
+        { href: "/blog/selling-a-home-in-germantown-wi", text: "how I price a Germantown home" },
+      ]);
+    } finally {
+      mock.module("@content/pages/sell", () => ({ default: raw }));
+    }
   });
 });

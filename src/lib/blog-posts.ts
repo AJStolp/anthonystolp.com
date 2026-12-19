@@ -13,6 +13,8 @@ export type BlogPost = {
   // The post's file under content/blog/, and the last part of the URL.
   slug: string;
   title: string;
+  // The <title> and og:title when set (T-278); everything else says `title`.
+  seoTitle?: string;
   description: string;
   datePublished: string;
   // The day the post's words last changed: its `updated` in the list.
@@ -24,6 +26,7 @@ export type BlogPost = {
 export const BLOG_POSTS: BlogPost[] = load(listSchema, raw, "blog/posts.ts").posts.map((p) => ({
   slug: p.slug,
   title: p.title,
+  seoTitle: p.seoTitle,
   description: p.description,
   datePublished: p.published,
   dateModified: p.updated,

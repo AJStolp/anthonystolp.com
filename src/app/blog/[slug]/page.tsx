@@ -35,12 +35,15 @@ async function postFor(params: Props["params"]) {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { post } = await postFor(params);
   const path = blogPostPath(post.slug);
+  // A shorter title for search results and link previews, when the post has
+  // one (T-278). The H1 and the Article headline below keep the full title.
+  const title = post.seoTitle ?? post.title;
   return {
-    title: post.title,
+    title,
     description: post.description,
     alternates: { canonical: path },
     openGraph: {
-      title: post.title,
+      title,
       description: post.description,
       type: "article",
       url: path,

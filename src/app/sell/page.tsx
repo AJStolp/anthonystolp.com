@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import raw from "@content/pages/sell";
 import { load } from "@/content/load";
+import { Runs } from "@/content/runs";
+import { runsText } from "@/content/schema/shared";
 import { schema } from "@/content/schema/sell";
 import { getAgentProfile } from "@/lib/agent-profile";
 import { GUIDES } from "@/lib/communities";
@@ -16,6 +18,9 @@ import { ReviewQuote } from "@/components/ReviewQuote";
 const copy = load(schema, raw, "pages/sell.ts");
 
 const CELL = getAgentProfile().mobilePhone;
+
+// An FAQ answer is plain words, or runs when it holds a link (T-278).
+const FAQ = copy.faq.items.map((f) => ({ q: f.q, a: typeof f.a === "string" ? [f.a] : f.a }));
 
 // The seller's own review of the sale this page shows as proof (T-176).
 const SALE_REVIEW = reviewForProperty("521-alta-loma");
@@ -59,10 +64,10 @@ const jsonLd = {
     brokerageJsonLd,
     {
       "@type": "FAQPage",
-      mainEntity: copy.faq.items.map((f) => ({
+      mainEntity: FAQ.map((f) => ({
         "@type": "Question",
         name: f.q,
-        acceptedAnswer: { "@type": "Answer", text: f.a },
+        acceptedAnswer: { "@type": "Answer", text: runsText(f.a) },
       })),
     },
   ],
@@ -70,6 +75,7 @@ const jsonLd = {
 
 const H2 = "font-display text-2xl font-semibold tracking-[-0.01em] text-ink";
 const TEXT_LINK = "text-[14px] text-ink-soft/75 underline underline-offset-4 hover:text-ink";
+const FAQ_LINK = "underline underline-offset-4 hover:text-ink";
 
 // The seller landing page (T-148). It explains how a sale with Anthony runs
 // and sends the visitor to the home value form or his phone. It has no form
@@ -179,11 +185,11 @@ export default function SellPage() {
       <section className="mx-auto max-w-3xl px-6 py-12 pb-24">
         <h2 className={H2}>{copy.faq.heading}</h2>
         <dl className="mt-6 divide-y divide-ink/10 border-t border-ink/10">
-          {copy.faq.items.map((f) => (
+          {FAQ.map((f) => (
             <div key={f.q} className="py-6">
               <dt className="text-[15px] font-semibold text-ink">{f.q}</dt>
               <dd className="mt-2 max-w-xl text-[14px] leading-[1.7] text-ink-soft/75">
-                {f.a}
+                <Runs runs={f.a} linkClassName={FAQ_LINK} placement="sell" />
               </dd>
             </div>
           ))}
