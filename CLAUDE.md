@@ -58,7 +58,9 @@ Lazy construction is deliberate: Vercel builds run without env vars, so a module
 - Side effects run in `after()` or unawaited promises so they never block the response: AI draft via Claude, saving the person, tracking backfill, farm loop close. Keep them that way.
 - Public POST endpoints run `runLeadDefenses()` from `src/lib/bot-defense.ts`: origin allowlist, honeypot (`hp_ref_x7`, which trips a **silent 200** with no `accepted`), and a Supabase RPC rate limiter with an in memory sliding window fallback. `/api/lead` records each submission it turns away, honeypot, origin, rate limit or validation, as a `lead_rejected` row in `tracking_events` (`src/lib/lead-rejections.ts`).
 - Every form posts through `postLead()` in `src/lib/lead-submit.ts` and shows success only for an ok answer with `accepted: true`; anything else is the form's own error.
-- A test submission is marked `is_test` on its `funnel_leads` row and its `leads` person, by the one rule in `src/lib/test-lead.ts`. It is saved and alerted like any other, and gets no AI draft.
+- A test submission is marked `is_test` on its `funnel_leads` row and its `leads` person, by the one rule in `src/lib/test-lead.ts`. It is saved and alerted like any other, and gets no AI draft. Its answer also carries `notificationId`, the Resend id of the "new lead" email.
+- A lost part of a lead, the `funnel_leads` row, the person or the "new lead" email, alerts Anthony after the response (`src/lib/lead-alerts.ts`): a `lead_alert` row in `tracking_events` every time, and an `[ALERT]` email at most once per source in each 15 minute window.
+- The live lead check (`tests/live`, `bun run check:live-leads`) submits every form for real, as test submissions, and runs only through `playwright.live.config.ts`, which refuses without `E2E_LIVE=1` and a `PLAYWRIGHT_BASE_URL`, in CI, and in a factory checkout. Production only with Anthony's go ahead. `tests/e2e/lead-check-rehearsal.spec.ts` runs its form drivers with `/api/lead` stubbed.
 
 ### Visitor identity thread
 
