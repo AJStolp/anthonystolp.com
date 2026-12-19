@@ -12,6 +12,7 @@ import { track } from "@/lib/track";
 import { getOrCreateVisitorId } from "@/lib/visitor";
 import { FIELD_TONES, Select } from "@/components/Field";
 import { Honeypot } from "@/components/Honeypot";
+import { postLead } from "@/lib/lead-submit";
 
 // The River Report signup (T-113), replacing the homepage's monthly zip code
 // report form. "card" is the full signup for pages, "compact" the one line
@@ -115,10 +116,8 @@ export function NewsletterSignupForm({
   const onSubmit = async (values: FormValues) => {
     setSubmitError(null);
     try {
-      const res = await fetch("/api/lead", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+      const reply = await postLead(
+        {
           source: NEWSLETTER_SOURCE,
           funnelStep: "completed",
           intent: "exploring",
@@ -126,22 +125,20 @@ export function NewsletterSignupForm({
           ...(values.firstName ? { firstName: values.firstName } : {}),
           ...(values.zip ? { postalCode: values.zip } : {}),
           termsConsent: values.termsConsent,
-          hp_company: honeypot,
           visitorId: getOrCreateVisitorId(),
           landingPage: window.location.href,
           placement,
           ...captureAttribution(),
-        }),
+        },
+        honeypot,
+      );
+      // Only an accepted signup is a success, or a conversion: the honeypot
+      // answers 200 too (T-217).
+      if (!reply.accepted) throw new Error("lead not accepted");
+      track({
+        event: "market_report_lead",
+        properties: { ...(values.zip ? { zip: values.zip } : {}), placement },
       });
-      if (!res.ok) throw new Error(`lead ${res.status}`);
-      const data = (await res.json().catch(() => ({}))) as { accepted?: boolean };
-      // The honeypot answers 200 too, so only a real signup is a conversion.
-      if (data.accepted) {
-        track({
-          event: "market_report_lead",
-          properties: { ...(values.zip ? { zip: values.zip } : {}), placement },
-        });
-      }
       setSentTo(values.email);
     } catch {
       setSubmitError(copy.errors.server);

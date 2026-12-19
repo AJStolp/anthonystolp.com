@@ -57,7 +57,11 @@ export async function GET(req: Request): Promise<Response> {
     if (outcome.firstConfirm) {
       const { signup } = outcome;
       const person = newsletterFormLead(signup);
-      const details = { ...person, tags: [...(person.tags ?? []), person.source] };
+      const details = {
+        ...person,
+        tags: [...(person.tags ?? []), person.source],
+        isTest: signup.isTest,
+      };
       after(() => saveFormLead(getSupabase, details, signup.leadId));
     }
     return NextResponse.redirect(new URL("/newsletter/confirmed", url), 303);

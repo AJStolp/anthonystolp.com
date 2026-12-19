@@ -167,6 +167,20 @@ describe("the confirm click and the person it saves", () => {
     expect(db.tables.lead_phones).toMatchObject([{ phone: "2625550100" }]);
   });
 
+  // T-217: the newsletter confirm path keeps the test flag the signup row has.
+  test("a test signup saves a test person, and a real one a real person", async () => {
+    db = tables([signup({ is_test: true })]);
+    await confirm(LID, confirmToken(LID));
+    await flush();
+    expect(people()).toMatchObject([{ first_name: "Sam", is_test: true }]);
+
+    db = tables([signup()]);
+    await confirm(LID, confirmToken(LID));
+    await flush();
+    expect(people()).toHaveLength(1);
+    expect(people()[0]).not.toHaveProperty("is_test");
+  });
+
   test("a signup with no name is not given a made up one", async () => {
     db = tables([signup({ name: null })]);
     await confirm(LID, confirmToken(LID));

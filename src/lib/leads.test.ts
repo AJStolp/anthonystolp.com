@@ -57,6 +57,33 @@ describe("saveLead", () => {
     expect(rows("leads")).toHaveLength(3);
   });
 
+  // T-217: a test submission's person is a test person, kept apart.
+  test("a test person is added with is_test, and joins the test person they match", async () => {
+    const saved = await saveLead(db.client, { ...sam, isTest: true });
+    expect(rows("leads")[0]).toMatchObject({ first_name: "Sam", is_test: true });
+    expect(await saveLead(db.client, { source: "x", email: "sam@example.com", isTest: true })).toEqual({
+      id: saved.id,
+      created: false,
+    });
+    expect(rows("leads")).toHaveLength(1);
+  });
+
+  test("a test submission never joins a real person, nor a real one a test person", async () => {
+    const real = await saveLead(db.client, sam);
+    const test = await saveLead(db.client, { source: "x", phone: "262-555-0100", isTest: true });
+    expect(test.created).toBe(true);
+    expect(test.id).not.toBe(real.id);
+    expect(rows("leads").find((r) => r.id === real.id)).not.toHaveProperty("is_test");
+    expect(rows("leads").find((r) => r.id === test.id)!.is_test).toBe(true);
+    // Each kind still finds its own.
+    expect(await saveLead(db.client, { source: "x", phone: "2625550100" })).toEqual({ id: real.id, created: false });
+    expect(await saveLead(db.client, { source: "x", phone: "2625550100", isTest: true })).toEqual({
+      id: test.id,
+      created: false,
+    });
+    expect(rows("leads")).toHaveLength(2);
+  });
+
   test("something that is not a phone is not saved as one", () => {
     expect(phoneDigits("call me")).toBeNull();
     expect(phoneDigits("12345")).toBeNull();

@@ -25,6 +25,8 @@ export type LeadDetails = {
   county?: string | null;
   mlsNumber?: string | null;
   listingStatus?: string | null;
+  /** Saved from a test submission (T-217, src/lib/test-lead.ts). */
+  isTest?: boolean;
 };
 
 export type SavedLead = { id: string; created: boolean };
@@ -64,18 +66,34 @@ async function leadsWith(
   return (data ?? []).map((row) => row.lead_id as string);
 }
 
+/** The leads among these that are test people, or real ones, in order. */
+async function ofKind(db: SupabaseClient, ids: string[], isTest: boolean): Promise<string[]> {
+  if (!ids.length) return ids;
+  const { data, error } = await db.from("leads").select("id,is_test").in("id", ids);
+  check(error, "reading the matches");
+  const kind = new Set(
+    (data ?? []).filter((row) => (row.is_test === true) === isTest).map((row) => row.id as string),
+  );
+  return ids.filter((id) => kind.has(id));
+}
+
 /**
  * The person this email and phone belong to. When the email is one person's
  * and the phone another's, nobody is picked and `conflict` is true: joining
  * two people by mistake is worse than having one twice.
+ *
+ * Only people of the submission's own kind are matched (T-217): a test
+ * submission never joins a real person, say by a phone typed in a check, and
+ * a real one never joins a test person.
  */
 async function findPerson(
   db: SupabaseClient,
   email: string | null,
   phone: string | null,
+  isTest: boolean,
 ): Promise<{ id: string | null; conflict: boolean }> {
-  const byEmail = await leadsWith(db, "lead_emails", "email", email);
-  const byPhone = await leadsWith(db, "lead_phones", "phone", phone);
+  const byEmail = await ofKind(db, await leadsWith(db, "lead_emails", "email", email), isTest);
+  const byPhone = await ofKind(db, await leadsWith(db, "lead_phones", "phone", phone), isTest);
   if (byEmail.length && byPhone.length) {
     const both = byEmail.find((id) => byPhone.includes(id));
     return both ? { id: both, conflict: false } : { id: null, conflict: true };
@@ -123,14 +141,16 @@ async function addContact(
 
 /**
  * Finds the person or adds them. A person already here keeps every detail they
- * have: only blank ones are filled in, and new tags are added.
+ * have: only blank ones are filled in, and new tags are added. A test
+ * submission's person is added with is_test.
  */
 export async function saveLead(db: SupabaseClient, details: LeadDetails): Promise<SavedLead> {
   const email = plainEmail(details.email);
   const phone = phoneDigits(details.phone);
   const columns = columnsOf(details);
   const tags = [...new Set((details.tags ?? []).map((tag) => tag.trim()).filter(Boolean))];
-  const { id, conflict } = await findPerson(db, email, phone);
+  const isTest = details.isTest === true;
+  const { id, conflict } = await findPerson(db, email, phone, isTest);
 
   if (id) {
     const { data: known, error } = await db.from("leads").select("*").eq("id", id).single();
@@ -158,6 +178,7 @@ export async function saveLead(db: SupabaseClient, details: LeadDetails): Promis
       source: details.source,
       tags: conflict ? [...tags, POSSIBLE_DUPLICATE_TAG] : tags,
       sms_consent: details.smsConsent === true,
+      ...(isTest ? { is_test: true } : {}),
     })
     .select("id")
     .single();
