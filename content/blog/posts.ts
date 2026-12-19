@@ -17,7 +17,7 @@ export default {
       description:
         "New construction is planned in West Bend and Port Washington. Here is what was approved or filed, and what it could mean if you own a home nearby.",
       published: "2026-12-15",
-      updated: "2026-12-15",
+      updated: "2026-12-18",
       footerLabel: "New construction in West Bend and Port Washington",
     },
     {
@@ -26,7 +26,7 @@ export default {
       description:
         "Cedarburg still favors sellers, but buyers have more listings than a year ago. Anthony Stolp breaks down October and November 2026 market numbers.",
       published: "2026-11-26",
-      updated: "2026-11-26",
+      updated: "2026-12-18",
       footerLabel: "Cedarburg market, November 2026",
     },
   ],

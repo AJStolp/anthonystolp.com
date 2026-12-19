@@ -35,7 +35,7 @@ export default {
         "Sources: ",
         {
           text: "West Bend Daily News, December 9, 2026, on the Silver Creek developer agreement",
-          href: "https://westbenddailynews-wi.newsmemory.com/rss.php?date=20261209&edition=West+Bend+Daily+News&subsection=Local&page=wb_03a_1209.pdf.0&id=art_1.xml&device=",
+          href: "https://www.gmtoday.com/daily_news/news/west-bend-silver-creek-subdivision/article_0a3a0c63-b2f0-5c30-b381-49774d2ce49b.html",
         },
         ", and ",
         {

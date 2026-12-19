@@ -8,13 +8,13 @@ export default {
   body: [
     {
       paragraph: [
-        "I'm Anthony Stolp, a Realtor with ExSell Experts | Epique Realty. I work Cedarburg and the rest of Ozaukee County every week, and I have a strong team behind me when a deal needs extra hands. You still work with me, start to finish. Official November closings are not out yet, so this update uses the latest October reports plus a mid November look at what is listed in town right now.",
+        "I'm Anthony Stolp, a Realtor with ExSell Experts | Epique Realty. I work Cedarburg and the rest of Ozaukee County every week, and I have a strong team behind me when a deal needs extra hands. You still work with me, start to finish. Published November 26, 2026. Official November closings were not out yet when this update was written, so it uses the latest October reports plus a mid November look at what was listed in town then.",
       ],
     },
     { heading: "What the numbers say" },
     {
       paragraph: [
-        "Realtor.com's Cedarburg key indicators, as of November 2026, put the median listing price at $499,900, down 6.11% from the prior month and 15.26% from a year earlier. There were 56 active listings, up 35.90% from the prior month and 26.19% from a year earlier. The median time a listing had been on the market was 31 days, shorter than the prior month but 40.91% longer than a year earlier. Homes that sold were coming in at 98% of asking, or about 1.53% below the list price, and the median sold price was $508,000.",
+        "Realtor.com's Cedarburg key indicators for October 2026 put the median listing price at $499,900, down 6.11% from the prior month and 15.26% from a year earlier. The median time a listing had been on the market was 31 days, shorter than the prior month but 40.91% longer than a year earlier. Homes that sold were coming in at 98% of asking, and the median sold price was $508,000.",
       ],
     },
     {
@@ -34,7 +34,7 @@ export default {
     },
     {
       paragraph: [
-        "The Greater Milwaukee Association of REALTORS, using Metro MLS data in its November 13, 2026 release, counted Ozaukee a little differently (monthly totals are cut off on the 10th of the following month): 103 October sales, up 8.4% from 95, and 150 listings, up 23.0% from 122. Metro MLS Monthly Metrics for October put the four county median (Milwaukee, Ozaukee, Washington, and Waukesha) at $374,030, up 1.4%, with 2.6 months of supply and 98.2% of original list price received. The same WRA report puts the average 30 year fixed mortgage rate at 7.33% in October 2026, up from 6.25% in October 2025.",
+        "The Greater Milwaukee Association of REALTORS, using Metro MLS data in its November 13, 2026 release, counted Ozaukee a little differently (monthly totals are cut off on the 10th of the following month): 103 October sales, up 8.4% from 95, and 150 listings, up 23.0% from 122. Metro MLS Monthly Metrics for October put the four county median (Milwaukee, Ozaukee, Washington, and Waukesha) at $374,030, up 1.4%, with 2.6 months of supply and 98.2% of original list price received. The same WRA report puts the average 30 year fixed mortgage rate at 7.33% in October 2026, up from 6.25% in October 2025. These monthly figures come from third party reports, are deemed reliable but not guaranteed, and reflect small local sample sizes.",
       ],
     },
     { heading: "What it means for sellers" },
@@ -48,7 +48,7 @@ export default {
       paragraph: [
         "You have more choices than you did earlier this year. Compare the ",
         { text: "homes for sale in Cedarburg", href: "/search/cedarburg-homes-for-sale" },
-        ", look at how long a home has been listed, and do not be shy about asking for repairs or a credit when the condition or the price is off. The 98% sale to list figure from Realtor.com for November, and the 99.59% Metro MLS figure for October in Cedarburg, both say there is a little room to talk. That is not an invitation to lowball a sharp listing and hope it sits. Good homes in the Cedarburg School District still go quickly. A 7.33% average 30 year fixed rate in October is a real headwind. If you find the right house, talk with your lender about the payment today and what a later refinance would look like.",
+        ", look at how long a home has been listed, and do not be shy about asking for repairs or a credit when the condition or the price is off. The 98% sale to list figure from Realtor.com for October, and the 99.59% Metro MLS figure for October in Cedarburg, both say there is a little room to talk. That is not an invitation to lowball a sharp listing and hope it sits. A well priced, well presented home can still sell quickly. A 7.33% average 30 year fixed rate in October is a real headwind. If you find the right house, talk with your lender about the payment today and what a later refinance would look like.",
       ],
     },
     { heading: "A note on winter timing" },
