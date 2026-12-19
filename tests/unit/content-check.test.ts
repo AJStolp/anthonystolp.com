@@ -196,6 +196,30 @@ describe("content:check reads a post's or an issue's link against its list", () 
   });
 });
 
+// T-278: a /sell FAQ answer may be a list of runs, so it can link a post.
+describe("content:check reads a /sell FAQ answer that holds a link", () => {
+  /** The file's last FAQ answer, its words kept and a link to `href` after them. */
+  const lastAnswerLinking = (href: string) => (text: string) => {
+    const at = [...text.matchAll(/(\s)a: "([^"]*)"/g)].at(-1);
+    if (!at || at.index === undefined) throw new Error("no answer in the fixture");
+    const runs = `${at[1]}a: ["${at[2]} ", { text: "how I price a Germantown home", href: "${href}" }, "."]`;
+    return text.slice(0, at.index) + runs + text.slice(at.index + at[0].length);
+  };
+  const withLists = (sell: (text: string) => string) =>
+    fixture({ "blog/posts.ts": same, "newsletter/issues.ts": same, "pages/sell.ts": sell });
+
+  test("an answer linking a post the list has passes", async () => {
+    const post = (await import("@content/blog/posts")).default.posts.at(-1)!.slug;
+    const { problems } = await check(withLists(lastAnswerLinking(`/blog/${post}`)));
+    expect(problems).toEqual([]);
+  });
+
+  test("an answer linking a post the list does not have is refused", async () => {
+    const { problems } = await check(withLists(lastAnswerLinking("/blog/no-such-post")));
+    expect(problems).toContain('content/pages/sell.ts: "/blog/no-such-post" is not a post in content/blog/posts.ts');
+  });
+});
+
 describe("content:check reads call and text links", () => {
   test("refuses an unknown token in a link, and a link with no number", async () => {
     expect((await check(sellWith(withHrefs("tel:{cell}", "sms:{cell}?body=Hi Anthony, ")))).problems).toEqual([]);

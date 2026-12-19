@@ -16,6 +16,12 @@ export const Slug = z
 const Post = z.strictObject({
   slug: Slug,
   title: Text,
+  /**
+   * The title search results and link previews show, when it should be shorter than `title`
+   * (T-278). It is the page's <title> and og:title; the H1, the /blog card, the footer and the
+   * Article headline keep `title`. Leave it out and every one of them says `title`.
+   */
+  seoTitle: Text.optional(),
   description: SeoDescription,
   published: Updated,
   updated: Updated,
@@ -25,7 +31,7 @@ const Post = z.strictObject({
 /**
  * `content/blog/posts.ts`: every post under /blog, newest first (T-111). The /blog index, the
  * footer's "Market updates" list, the sitemap and each post's own page read a post's title,
- * description and dates from here. A post's words are in its own file, `content/blog/<slug>.ts`.
+ * search title, description and dates from here. A post's words are in its own file, `content/blog/<slug>.ts`.
  */
 export const schema = z.strictObject({
   posts: z
