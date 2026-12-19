@@ -317,9 +317,8 @@ test.describe("Niche landing pages", () => {
     await page.getByRole("button", { name: searchTemplate.cta.sell.submit }).click();
     await page.waitForURL(/\/home-value(\?|$)/);
     await expect(page.getByLabel(form.fields.address)).toHaveValue("123 Main St Cedarburg");
-    const url = new URL(page.url());
-    expect(url.searchParams.get("utm_source")).toBe("niche");
-    expect(url.searchParams.get("utm_campaign")).toBe("cedarburg-home-value");
+    // A link of ours names no source, so the visitor's own stays (T-240).
+    expect(new URL(page.url()).search).toBe("");
     for (const u of loaded) {
       const q = new URL(u).searchParams;
       expect({ url: u, keys: ["address", "lat", "lng"].filter((k) => q.has(k)) }).toEqual({ url: u, keys: [] });

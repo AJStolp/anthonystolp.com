@@ -402,7 +402,7 @@ export default async function PropertyPage({
                   {copy.sold.body}
                 </p>
                 <Link
-                  href={`/home-value?utm_source=property&utm_campaign=${p.slug}`}
+                  href="/home-value"
                   {...ctaProps("property.sell_cta")}
                   className="group mt-8 inline-flex items-center justify-center gap-3 border border-white/40 px-7 py-4 text-[11px] uppercase tracking-[0.32em] text-white transition-all hover:border-white hover:bg-white hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
                 >

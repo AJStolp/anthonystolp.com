@@ -133,7 +133,6 @@ export function ListingAlertCard({
           ...(values.beds ? { beds: values.beds } : {}),
           termsConsent: values.termsConsent,
           riverReport: values.riverReport,
-          landingPage: window.location.href,
           ...captureAttribution(),
         },
         honeypot,

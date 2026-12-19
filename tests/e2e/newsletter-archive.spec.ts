@@ -48,11 +48,8 @@ const LINKS = issueFile.blocks.flatMap((b) =>
   b.kind === "p"
     ? b.content.flatMap((c) =>
         typeof c !== "string" && "href" in c
-          ? [
-              c.utm
-                ? `${c.href}?utm_source=river-report&utm_medium=web&utm_campaign=${c.utm.campaign}&utm_content=${c.utm.content}`
-                : fillHref(c.href),
-            ]
+          ? // The page adds no UTM tags: only the email does (T-240).
+            [fillHref(c.href)]
           : [],
       )
     : b.kind === "sources"
