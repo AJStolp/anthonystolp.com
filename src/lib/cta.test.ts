@@ -62,6 +62,9 @@ describe("page_group", () => {
     expect(pageGroup("/search/cedarburg-homes-for-sale")).toBe("town_page");
     expect(pageGroup("/search/cedarburg-home-value")).toBe("town_home_value");
     expect(pageGroup("/search/downsizing-in-wisconsin")).toBe("guide");
+    expect(pageGroup("/homes-for-sale/cedarburg-wi")).toBe("town_page");
+    expect(pageGroup("/home-value/cedarburg-wi")).toBe("town_home_value");
+    expect(pageGroup("/guides/selling-an-inherited-house-wisconsin")).toBe("guide");
     expect(pageGroup("/property/e2e-fixture-active")).toBe("property");
     expect(pageGroup("/newsletter/2026-12")).toBe("river_report");
     expect(pageGroup("/blog/cedarburg-market-nov-2026")).toBe("blog");

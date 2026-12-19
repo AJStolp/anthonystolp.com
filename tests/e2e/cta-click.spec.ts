@@ -103,13 +103,13 @@ test.describe("cta_click", () => {
 
   test("town page", async ({ page }) => {
     const sent = await watch(page);
-    await open(page, "/search/cedarburg-homes-for-sale", sent);
+    await open(page, "/homes-for-sale/cedarburg-wi", sent);
     await cta(page, "alerts_line.link", "town_page").first().click();
     await expectOneCtaClick(sent, { cta_id: "alerts_line.link", placement: "town_page" });
     // "#alerts" is this page's own card.
     const click = (await sent()).find((s) => s.event === "cta_click");
-    expect(click?.properties).toMatchObject({ destination: "/search/cedarburg-homes-for-sale#alerts", page_group: "town_page" });
-    await expectPhoneTapOnly(page, "/search/cedarburg-homes-for-sale", sent, "a[href^='tel:'][data-placement='city_top']");
+    expect(click?.properties).toMatchObject({ destination: "/homes-for-sale/cedarburg-wi#alerts", page_group: "town_page" });
+    await expectPhoneTapOnly(page, "/homes-for-sale/cedarburg-wi", sent, "a[href^='tel:'][data-placement='city_top']");
   });
 
   test("a listings link sends search_outbound with its id, and no cta_click", async ({ page }) => {

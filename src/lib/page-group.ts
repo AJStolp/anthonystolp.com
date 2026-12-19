@@ -42,6 +42,10 @@ export function pageGroup(pathname: string): PageGroup {
     if (path.endsWith("-home-value")) return "town_home_value";
     return "guide";
   }
+  // The pages T-219 moved out of /search/ keep their group at the new address.
+  if (path.startsWith("/homes-for-sale/")) return "town_page";
+  if (path.startsWith("/home-value/")) return "town_home_value";
+  if (path.startsWith("/guides/")) return "guide";
   if (path.startsWith("/property/")) return "property";
   if (path === "/blog" || path.startsWith("/blog/")) return "blog";
   if (path === "/newsletter" || path.startsWith("/newsletter/")) return "river_report";

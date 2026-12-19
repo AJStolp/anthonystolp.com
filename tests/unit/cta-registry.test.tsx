@@ -177,3 +177,24 @@ describe("a CTA's words never make its id", () => {
     expect(id("a different label entirely")).toBe("sell.home-value");
   });
 });
+
+// The town page template serves /search/[slug] and the pages T-219 moved to
+// /homes-for-sale/, /home-value/ and /guides/. It needs a niche_pages row to
+// render, so its links are checked in the source: every one but a phone link
+// carries a CTA id, which is what a merge that drops them would break.
+describe("the town page template", () => {
+  test("every link in NichePage carries a CTA id", () => {
+    const src = readFileSync(join(import.meta.dir, "../../src/components/NichePage.tsx"), "utf8");
+    const tags = [...src.matchAll(/<(?:Link|a)\s[^>]*?href=\{[\s\S]*?(?:\/>|>)/g)].map((m) => m[0]);
+    expect(tags.length).toBeGreaterThanOrEqual(7);
+    const missing = tags.filter((t) => !/telHref/.test(t) && !/(?:ctaProps|linkCtaProps)\(/.test(t));
+    expect(missing).toEqual([]);
+  });
+
+  test("its moved routes draw that template", () => {
+    for (const route of ["homes-for-sale/[place]", "home-value/[place]", "guides/[guide]"]) {
+      const src = readFileSync(join(import.meta.dir, `../../src/app/${route}/page.tsx`), "utf8");
+      expect(src).toContain("renderNichePage");
+    }
+  });
+});
