@@ -8,7 +8,15 @@ import { captureAttribution } from "@/lib/attribution";
 import type { PropertyStatus } from "@/lib/properties";
 import { track } from "@/lib/track";
 import { Honeypot } from "@/components/Honeypot";
-import { postLead } from "@/lib/lead-submit";
+import { leadErrorType, postLead, type LeadReply } from "@/lib/lead-submit";
+import { sourceFormId } from "@/lib/form-ids";
+import {
+  formContext,
+  leadFormError,
+  leadFormInvalid,
+  leadFormSubmit,
+  onLeadFormStart,
+} from "@/lib/lead-form-events";
 import raw from "@content/templates/property";
 import { load } from "@/content/load";
 import { schema as templateSchema } from "@/content/schema/template-property";
@@ -39,11 +47,16 @@ type Props = {
 
 // The lead source each variant posts to /api/lead.
 const SOURCE = { save: "save-home", similar: "similar-homes" } as const;
+// Where it sits, on its form events and its lead (T-243).
+const PLACEMENT = "property";
 
 // A button on every property page that opens a small inline email form
 // (T-078). Never a modal: the page stays open and crawlable.
 export function SaveHomeForm({ slug, address, status, variant }: Props) {
   const copy = words[variant];
+  // save_home or similar_homes (T-243).
+  const formId = sourceFormId(SOURCE[variant]);
+  const onStart = onLeadFormStart(formId, PLACEMENT);
   const [open, setOpen] = useState(false);
   const [done, setDone] = useState(false);
   const [honeypot, setHoneypot] = useState("");
@@ -88,10 +101,13 @@ export function SaveHomeForm({ slug, address, status, variant }: Props) {
 
   const onSubmit = async (values: FormValues) => {
     setSubmitError(null);
+    leadFormSubmit(formId, PLACEMENT);
+    let reply: LeadReply | null = null;
     try {
-      const reply = await postLead(
+      reply = await postLead(
         {
           source: SOURCE[variant],
+          formId,
           funnelStep: "completed",
           intent: "buy",
           firstName: values.firstName,
@@ -105,28 +121,30 @@ export function SaveHomeForm({ slug, address, status, variant }: Props) {
         },
         honeypot,
       );
-      // Only an accepted sign up is a success, or a conversion: the honeypot
-      // answers 200 too (T-217).
-      if (!reply.accepted) {
-        setSubmitError(words.failed);
-        return;
-      }
-      const page_path = window.location.pathname;
-      if (variant === "save") {
-        track({
-          event: "save_home_lead",
-          properties: { property_slug: slug, status, page_path },
-        });
-      } else {
-        track({
-          event: "similar_homes_lead",
-          properties: { property_slug: slug, page_path },
-        });
-      }
-      setDone(true);
     } catch {
-      setSubmitError(words.failed);
+      // The request never reached the server: the same error.
     }
+    // Only an accepted sign up is a success, or a conversion: the honeypot
+    // answers 200 too (T-217).
+    if (!reply?.accepted) {
+      leadFormError(formId, leadErrorType(reply));
+      setSubmitError(words.failed);
+      return;
+    }
+    const page_path = window.location.pathname;
+    const context = formContext(formId, PLACEMENT);
+    if (variant === "save") {
+      track({
+        event: "save_home_lead",
+        properties: { ...context, property_slug: slug, status, page_path },
+      });
+    } else {
+      track({
+        event: "similar_homes_lead",
+        properties: { ...context, property_slug: slug, page_path },
+      });
+    }
+    setDone(true);
   };
 
   return (
@@ -147,7 +165,13 @@ export function SaveHomeForm({ slug, address, status, variant }: Props) {
           </button>
           <div id={panelId} hidden={!open}>
             <p className="mt-5 text-[14px] leading-[1.7] text-ink/75">{copy.intro}</p>
-            <form onSubmit={handleSubmit(onSubmit)} noValidate className="mt-4 space-y-5">
+            <form
+              onSubmit={handleSubmit(onSubmit, (invalid) => leadFormInvalid(formId, invalid))}
+              onFocus={onStart}
+              onInput={onStart}
+              noValidate
+              className="mt-4 space-y-5"
+            >
               <Honeypot value={honeypot} onChange={setHoneypot} />
               <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                 <div>

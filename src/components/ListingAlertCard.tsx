@@ -9,7 +9,15 @@ import { BEDS, PRICE_RANGES } from "@/lib/listing-leads";
 import { track } from "@/lib/track";
 import { FIELD_TONES, Select } from "@/components/Field";
 import { Honeypot } from "@/components/Honeypot";
-import { postLead } from "@/lib/lead-submit";
+import { leadErrorType, postLead, type LeadReply } from "@/lib/lead-submit";
+import { newsletterCheckboxId, type FormPlacement } from "@/lib/form-ids";
+import {
+  formContext,
+  leadFormError,
+  leadFormInvalid,
+  leadFormSubmit,
+  onLeadFormStart,
+} from "@/lib/lead-form-events";
 import raw from "@content/site/forms";
 import { load } from "@/content/load";
 import { schema as formsSchema } from "@/content/schema/site-forms";
@@ -54,13 +62,21 @@ const labelClass = "block text-[11px] uppercase tracking-[0.28em] text-ink-soft/
 // labelled dropdown, and the lead, listing_alert_lead and the "You're set"
 // line carry that choice. The heading, the intro, the button and the view
 // event keep `town`, which there is "Ozaukee County".
+//
+// `placement` says which card it is on its form events and its lead (T-243):
+// the homepage's, /buy's, or a town page's first or last.
+const FORM_ID = "listing_alert";
+
 export function ListingAlertCard({
   town,
   towns,
+  placement = "town_page",
 }: {
   town: string;
   towns?: readonly string[];
+  placement?: FormPlacement<typeof FORM_ID>;
 }) {
+  const onStart = onLeadFormStart(FORM_ID, placement);
   const rootRef = useRef<HTMLElement | null>(null);
   const [done, setDone] = useState(false);
   const [signedUpTown, setSignedUpTown] = useState(town);
@@ -119,10 +135,15 @@ export function ListingAlertCard({
   const onSubmit = async (values: FormValues) => {
     setSubmitError(null);
     const chosenTown = towns ? values.town : town;
+    leadFormSubmit(FORM_ID, placement);
+    // The River Report box makes a signup of its own.
+    if (values.riverReport) leadFormSubmit(newsletterCheckboxId(FORM_ID), placement);
+    let reply: LeadReply | null = null;
     try {
-      const reply = await postLead(
+      reply = await postLead(
         {
           source: "listing-alert",
+          formId: FORM_ID,
           funnelStep: "completed",
           intent: "buy",
           firstName: values.firstName,
@@ -137,26 +158,28 @@ export function ListingAlertCard({
         },
         honeypot,
       );
-      // Only an accepted sign up is a success, or a conversion: the honeypot
-      // answers 200 too (T-217).
-      if (!reply.accepted) {
-        setSubmitError(copy.failed);
-        return;
-      }
-      track({
-        event: "listing_alert_lead",
-        properties: {
-          town: chosenTown,
-          ...(values.priceRange ? { price_range: values.priceRange } : {}),
-          ...(values.beds ? { beds: values.beds } : {}),
-          page_path: window.location.pathname,
-        },
-      });
-      setSignedUpTown(chosenTown);
-      setDone(true);
     } catch {
-      setSubmitError(copy.failed);
+      // The request never reached the server: the same error.
     }
+    // Only an accepted sign up is a success, or a conversion: the honeypot
+    // answers 200 too (T-217).
+    if (!reply?.accepted) {
+      leadFormError(FORM_ID, leadErrorType(reply));
+      setSubmitError(copy.failed);
+      return;
+    }
+    track({
+      event: "listing_alert_lead",
+      properties: {
+        ...formContext(FORM_ID, placement),
+        town: chosenTown,
+        ...(values.priceRange ? { price_range: values.priceRange } : {}),
+        ...(values.beds ? { beds: values.beds } : {}),
+        page_path: window.location.pathname,
+      },
+    });
+    setSignedUpTown(chosenTown);
+    setDone(true);
   };
 
   return (
@@ -183,7 +206,13 @@ export function ListingAlertCard({
           <p className="mt-4 max-w-xl text-[15px] leading-[1.7] text-ink-soft/80">
             {fillSlots(copy.intro, { town })}
           </p>
-          <form onSubmit={handleSubmit(onSubmit)} noValidate className="mt-6 space-y-6">
+          <form
+            onSubmit={handleSubmit(onSubmit, (invalid) => leadFormInvalid(FORM_ID, invalid))}
+            onFocus={onStart}
+            onInput={onStart}
+            noValidate
+            className="mt-6 space-y-6"
+          >
             <Honeypot value={honeypot} onChange={setHoneypot} />
             {towns ? (
               <div>

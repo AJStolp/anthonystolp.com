@@ -29,7 +29,7 @@ const COMPACT_CONSENT = startsWith(copy.compact.consent);
 const meta = {
   title: "Public/NewsletterSignup",
   component: NewsletterSignup,
-  args: { cell: CELL, placement: "storybook", variant: "card" },
+  args: { cell: CELL, placement: "home", variant: "card" },
   decorators: [
     (Story) => (
       <div className="mx-auto max-w-3xl p-6">

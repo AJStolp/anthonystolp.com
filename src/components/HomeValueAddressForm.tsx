@@ -4,6 +4,7 @@ import type { FormEvent } from "react";
 import { FIELD_TONES } from "@/components/Field";
 import { handOffAddress } from "@/lib/address-handoff";
 import { ctaProps } from "@/lib/cta";
+import { leadFormError, leadFormSubmit, onLeadFormStart } from "@/lib/lead-form-events";
 
 type Props = {
   slug: string;
@@ -19,10 +20,20 @@ type Props = {
 // Ahrefs script record every page URL (T-250). With JavaScript off it is still
 // a GET form, so the address arrives as ?address= and the funnel cuts it from
 // the address bar; neither script runs without JavaScript anyway.
+//
+// It is the niche_address form (T-243): a focus sends lead_form_start, the
+// browser refusing an empty box sends lead_form_error, and a submit sends
+// lead_form_submit beside the button's cta_click. Both go by sendBeacon, so
+// the move to /home-value does not cut them off.
+const FORM_ID = "niche_address";
+const PLACEMENT = "town_page";
+
 export function HomeValueAddressForm({ slug, label, placeholder, submit }: Props) {
+  const onStart = onLeadFormStart(FORM_ID, PLACEMENT);
   const onSubmit = (e: FormEvent<HTMLFormElement>) => {
     const data = new FormData(e.currentTarget);
     const address = String(data.get("address") ?? "").trim();
+    if (address) leadFormSubmit(FORM_ID, PLACEMENT);
     // Storage refused: the form submits the old way rather than lose it.
     if (!address || !handOffAddress(address)) return;
     e.preventDefault();
@@ -39,6 +50,8 @@ export function HomeValueAddressForm({ slug, label, placeholder, submit }: Props
       action="/home-value"
       method="get"
       onSubmit={onSubmit}
+      onFocus={onStart}
+      onInput={onStart}
       className="flex w-full max-w-xl flex-col gap-3 sm:flex-row"
     >
       <label htmlFor={`hv-address-${slug}`} className="sr-only">
@@ -48,6 +61,7 @@ export function HomeValueAddressForm({ slug, label, placeholder, submit }: Props
         id={`hv-address-${slug}`}
         name="address"
         required
+        onInvalid={() => leadFormError(FORM_ID, "validation", "address")}
         autoComplete="street-address"
         placeholder={placeholder}
         className={`min-w-0 flex-1 border border-ink/30 bg-white px-4 py-4 text-[15px] text-ink outline-none ${FIELD_TONES.light.placeholder} focus-visible:border-ink focus-visible:ring-2 focus-visible:ring-ink/60`}

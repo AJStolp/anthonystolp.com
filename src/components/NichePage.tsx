@@ -466,7 +466,7 @@ export async function renderNichePage(slug: string): Promise<ReactNode> {
           </section>
         ) : null}
 
-        {listingAlerts ? <ListingAlertCard town={geoShort} /> : null}
+        {listingAlerts ? <ListingAlertCard town={geoShort} placement="town_page_end" /> : null}
       </section>
     </PublicShell>
   );

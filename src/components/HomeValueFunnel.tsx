@@ -18,8 +18,17 @@ import { getOrCreateVisitorId } from "@/lib/visitor";
 import { track } from "@/lib/track";
 import { Field, FIELD_TONES } from "@/components/Field";
 import { Honeypot } from "@/components/Honeypot";
-import { postLead } from "@/lib/lead-submit";
+import { leadErrorType, postLead, type LeadReply } from "@/lib/lead-submit";
 import { BNDRYIQ_LIVE } from "@/lib/home-value";
+import { newsletterCheckboxId } from "@/lib/form-ids";
+import {
+  formContext,
+  leadFormError,
+  leadFormInvalid,
+  leadFormStep,
+  leadFormSubmit,
+  onLeadFormStart,
+} from "@/lib/lead-form-events";
 import type { HomeValueForm } from "@/content/schema/home-value";
 
 // ── Bndryiq embed contract ─────────────────────────────────────────────────
@@ -34,6 +43,16 @@ const BNDRYIQ_EMBED_PATH = "/embed/valuation";
 
 // What the form says when a request was not saved, whatever the reason.
 const SUBMIT_FAILED = "Something went wrong. Try again?";
+
+// The form's id and where it sits, on its events and its lead (T-243).
+const FORM_ID = "home_value";
+const PLACEMENT = "home_value";
+
+// Its steps, in order (T-243): bndryiq's estimate, while bndryiq is shown,
+// then the contact form. With bndryiq hidden the contact form, which asks for
+// the address too, is the only step.
+const STEPS = BNDRYIQ_LIVE ? (["estimate", "contact"] as const) : (["contact"] as const);
+const stepIndex = (step: (typeof STEPS)[number]) => (STEPS as readonly string[]).indexOf(step) + 1;
 
 type BndryiqEstimate = {
   low: number;
@@ -112,6 +131,8 @@ export function HomeValueFunnel({ cell, copy }: { cell: string; copy: HomeValueF
   const [estimate, setEstimate] = useState<BndryiqEstimate | null>(null);
   const [submitted, setSubmitted] = useState(false);
   const [honeypot, setHoneypot] = useState("");
+  // The estimate step is reported once, however many estimates bndryiq sends.
+  const estimateStepSent = useRef(false);
 
   // Take the handed over address, mint the visitor id and build the iframe
   // URL, on first mount.
@@ -166,6 +187,10 @@ export function HomeValueFunnel({ cell, copy }: { cell: string; copy: HomeValueF
           if (typeof data.address !== "string" || !data.estimate) return;
           setAddress({ address: data.address, lat: data.lat, lng: data.lng });
           setEstimate(data.estimate);
+          if (!estimateStepSent.current) {
+            estimateStepSent.current = true;
+            leadFormStep(FORM_ID, "estimate", stepIndex("estimate"));
+          }
           track({
             event: "estimate_seen",
             properties: {
@@ -215,9 +240,15 @@ export function HomeValueFunnel({ cell, copy }: { cell: string; copy: HomeValueF
 
   const handleSubmit = useCallback(
     async (values: ContactValues) => {
-      const reply = await postLead(
+      leadFormSubmit(FORM_ID, PLACEMENT, "contact");
+      // The River Report box makes a signup of its own.
+      if (values.riverReport) leadFormSubmit(newsletterCheckboxId(FORM_ID), PLACEMENT);
+      let reply: LeadReply | null = null;
+      try {
+        reply = await postLead(
         {
           source: "home-value",
+          formId: FORM_ID,
           funnelStep: "completed",
           intent: "sell",
           ...values,
@@ -233,13 +264,21 @@ export function HomeValueFunnel({ cell, copy }: { cell: string; copy: HomeValueF
           bndryiqEstimate: estimate,
         },
         honeypot,
-      );
+        );
+      } catch {
+        // The request never reached the server: the same error.
+      }
       // Only an accepted request is a success, or a conversion: the honeypot
       // answers 200 too (T-217). The form below shows the error.
-      if (!reply.accepted) throw new Error(SUBMIT_FAILED);
+      if (!reply?.accepted) {
+        leadFormError(FORM_ID, leadErrorType(reply));
+        throw new Error(SUBMIT_FAILED);
+      }
+      leadFormStep(FORM_ID, "contact", stepIndex("contact"));
       track({
         event: "home_value_lead",
         properties: {
+          ...formContext(FORM_ID, PLACEMENT),
           hasEstimate: !!estimate,
           timeframe: values.timeframe,
         },
@@ -273,7 +312,7 @@ export function HomeValueFunnel({ cell, copy }: { cell: string; copy: HomeValueF
                 <PersonalAnalysisBlock
                   copy={copy}
                   address={address}
-                  estimate={estimate}
+                  hasPrefill={presetAddress !== null}
                   onSubmit={handleSubmit}
                 />
               </>
@@ -285,7 +324,7 @@ export function HomeValueFunnel({ cell, copy }: { cell: string; copy: HomeValueF
                 copy={copy}
                 address={null}
                 askAddress={presetAddress?.address ?? ""}
-                estimate={null}
+                hasPrefill={presetAddress !== null}
                 onSubmit={handleSubmit}
               />
             )}
@@ -310,12 +349,12 @@ function PoweredBy({ copy }: { copy: HomeValueForm }) {
 function PersonalAnalysisBlock({
   copy,
   address,
-  estimate,
+  hasPrefill,
   onSubmit,
 }: {
   copy: HomeValueForm;
   address: BndryiqAddress | null;
-  estimate: BndryiqEstimate | null;
+  hasPrefill: boolean;
   onSubmit: (v: ContactValues) => Promise<void>;
 }) {
   const a = copy.analysis;
@@ -338,7 +377,7 @@ function PersonalAnalysisBlock({
       <ContactFormInline
         copy={copy}
         address={address}
-        estimate={estimate}
+        hasPrefill={hasPrefill}
         onSubmit={onSubmit}
       />
     </div>
@@ -346,18 +385,19 @@ function PersonalAnalysisBlock({
 }
 
 // `askAddress` is set (to the prefill, often "") when the form must ask for
-// the address itself, because bndryiq is hidden.
+// the address itself, because bndryiq is hidden. `hasPrefill` says the page
+// opened with an address typed elsewhere, for lead_form_start (T-243).
 function ContactFormInline({
   copy,
   address,
   askAddress,
-  estimate,
+  hasPrefill,
   onSubmit,
 }: {
   copy: HomeValueForm;
   address: BndryiqAddress | null;
   askAddress?: string;
-  estimate: BndryiqEstimate | null;
+  hasPrefill: boolean;
   onSubmit: (v: ContactValues) => Promise<void>;
 }) {
   const asking = askAddress !== undefined;
@@ -379,25 +419,15 @@ function ContactFormInline({
     },
   });
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [hasStarted, setHasStarted] = useState(false);
+  // The first focus or input sends lead_form_start, once (T-243). It replaced
+  // form_started, which never fired in production.
+  const onStart = onLeadFormStart(FORM_ID, PLACEMENT, hasPrefill);
   const timeframeId = useId();
   const messageId = useId();
   const smsId = useId();
   const termsId = useId();
   const termsErrorId = useId();
   const riverReportId = useId();
-
-  const startOnce = () => {
-    if (hasStarted) return;
-    setHasStarted(true);
-    track({
-      event: "form_started",
-      properties: {
-        source: "home-value",
-        hasEstimate: !!estimate,
-      },
-    });
-  };
 
   const internalSubmit = async (v: ContactValues) => {
     setSubmitError(null);
@@ -410,8 +440,9 @@ function ContactFormInline({
 
   return (
     <form
-      onSubmit={handleSubmit(internalSubmit)}
-      onFocus={startOnce}
+      onSubmit={handleSubmit(internalSubmit, (invalid) => leadFormInvalid(FORM_ID, invalid))}
+      onFocus={onStart}
+      onInput={onStart}
       noValidate
       className="mt-10 space-y-8"
     >

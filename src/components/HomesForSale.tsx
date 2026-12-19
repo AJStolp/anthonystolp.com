@@ -58,7 +58,7 @@ export function HomesForSale({ copy }: { copy: HomeCopy["homes"] }) {
         {/* The alert card with a town dropdown (T-095). Its own top margin
             is pulled in so it sits under the line above. */}
         <div className="[&>section]:mt-5">
-          <ListingAlertCard town="Ozaukee County" towns={ALERT_TOWNS} />
+          <ListingAlertCard town="Ozaukee County" towns={ALERT_TOWNS} placement="home" />
         </div>
       </div>
     </section>

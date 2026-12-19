@@ -398,7 +398,10 @@ test.describe("The homepage listing alert", () => {
       town: "Grafton",
       termsConsent: true,
     });
-    await expect.poll(() => sent("listing_alert_lead")).toEqual([{ town: "Grafton", page_path: "/", page_group: "home" }]);
+    // It names its form and the homepage's card (T-243).
+    await expect.poll(() => sent("listing_alert_lead")).toEqual([
+      { form_id: "listing_alert", placement: "home", town: "Grafton", page_path: "/", page_group: "home" },
+    ]);
   });
 
   test("sends nothing until a town is picked, and says so on the dropdown", async ({ page }) => {

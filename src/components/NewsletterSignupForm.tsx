@@ -12,7 +12,15 @@ import { track } from "@/lib/track";
 import { getOrCreateVisitorId } from "@/lib/visitor";
 import { FIELD_TONES, Select } from "@/components/Field";
 import { Honeypot } from "@/components/Honeypot";
-import { postLead } from "@/lib/lead-submit";
+import { leadErrorType, postLead, type LeadReply } from "@/lib/lead-submit";
+import { newsletterFormId, type NewsletterPlacement } from "@/lib/form-ids";
+import {
+  formContext,
+  leadFormError,
+  leadFormInvalid,
+  leadFormSubmit,
+  onLeadFormStart,
+} from "@/lib/lead-form-events";
 
 // The River Report signup (T-113), replacing the homepage's monthly zip code
 // report form. "card" is the full signup for pages, "compact" the one line
@@ -58,7 +66,8 @@ export type NewsletterSignupProps = {
   // Anthony's cell, agent.mobilePhone, passed in from the server.
   cell: string;
   // Where it sits, sent with the lead and the events: "home", "footer", ...
-  placement: string;
+  // Its form id is newsletter_<placement> (T-243).
+  placement: NewsletterPlacement;
   // The homepage keeps id="market-report" so old links still land on it.
   id?: string;
   // The "Curious what your neighbors sold for?" block under the card.
@@ -72,6 +81,8 @@ export function NewsletterSignupForm({
   streetCta = false,
   copy,
 }: Omit<NewsletterSignupProps, "variant"> & { copy: NewsletterSignupCopy }) {
+  const formId = newsletterFormId(placement);
+  const onStart = onLeadFormStart(formId, placement);
   const rootRef = useRef<HTMLElement | null>(null);
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [honeypot, setHoneypot] = useState("");
@@ -115,10 +126,13 @@ export function NewsletterSignupForm({
 
   const onSubmit = async (values: FormValues) => {
     setSubmitError(null);
+    leadFormSubmit(formId, placement);
+    let reply: LeadReply | null = null;
     try {
-      const reply = await postLead(
+      reply = await postLead(
         {
           source: NEWSLETTER_SOURCE,
+          formId,
           funnelStep: "completed",
           intent: "exploring",
           email: values.email,
@@ -131,18 +145,23 @@ export function NewsletterSignupForm({
         },
         honeypot,
       );
-      // Only an accepted signup is a success, or a conversion: the honeypot
-      // answers 200 too (T-217).
-      if (!reply.accepted) throw new Error("lead not accepted");
-      track({
-        event: "market_report_lead",
-        properties: { ...(values.zip ? { zip: values.zip } : {}), placement },
-      });
-      setSentTo(values.email);
     } catch {
-      setSubmitError(copy.errors.server);
+      // The request never reached the server: the same error.
     }
+    // Only an accepted signup is a success, or a conversion: the honeypot
+    // answers 200 too (T-217).
+    if (!reply?.accepted) {
+      leadFormError(formId, leadErrorType(reply));
+      setSubmitError(copy.errors.server);
+      return;
+    }
+    track({
+      event: "market_report_lead",
+      properties: { ...formContext(formId, placement), ...(values.zip ? { zip: values.zip } : {}) },
+    });
+    setSentTo(values.email);
   };
+  const onInvalid = (invalid: Record<string, unknown>) => leadFormInvalid(formId, invalid);
 
   const emailInput = (
     <input
@@ -205,7 +224,13 @@ export function NewsletterSignupForm({
           ) : null}
         </div>
         {sentTo ? null : (
-          <form onSubmit={handleSubmit(onSubmit)} noValidate className="mt-3 space-y-3">
+          <form
+            onSubmit={handleSubmit(onSubmit, onInvalid)}
+            onFocus={onStart}
+            onInput={onStart}
+            noValidate
+            className="mt-3 space-y-3"
+          >
             <Honeypot value={honeypot} onChange={setHoneypot} />
             <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
               <div className="w-full sm:max-w-sm">
@@ -269,7 +294,13 @@ export function NewsletterSignupForm({
       </div>
 
       {sentTo ? null : (
-        <form onSubmit={handleSubmit(onSubmit)} noValidate className="mt-8 space-y-6">
+        <form
+          onSubmit={handleSubmit(onSubmit, onInvalid)}
+          onFocus={onStart}
+          onInput={onStart}
+          noValidate
+          className="mt-8 space-y-6"
+        >
           <Honeypot value={honeypot} onChange={setHoneypot} />
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
             <div>

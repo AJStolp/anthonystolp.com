@@ -300,7 +300,11 @@ test.describe("Signing up", () => {
     expect(leads[0].visitorId).toBeTruthy();
     expect(String(leads[0].landingPage)).toContain("gclid=pw-river");
 
-    await expect.poll(() => named("market_report_lead")).toEqual([{ zip: "53012", placement: "home", page_path: "/", page_group: "home" }]);
+    // It names its form too (T-243).
+    await expect.poll(() => named("market_report_lead")).toEqual([
+      { form_id: "newsletter_home", zip: "53012", placement: "home", page_path: "/", page_group: "home" },
+    ]);
+    expect(leads[0].formId).toBe("newsletter_home");
     expect(await gtagEvents()).toContain("market_report_lead");
     await expect.poll(() => named("newsletter_view")).toEqual([{ placement: "home", page_path: "/", page_group: "home" }]);
     expect(await gtagEvents()).toContain("newsletter_view");
@@ -329,7 +333,9 @@ test.describe("Signing up", () => {
     });
     expect(leads[0]).not.toHaveProperty("postalCode");
     expect(leads[0]).not.toHaveProperty("firstName");
-    await expect.poll(() => named("market_report_lead")).toEqual([{ placement: "footer", page_path: "/about", page_group: "about" }]);
+    await expect.poll(() => named("market_report_lead")).toEqual([
+      { form_id: "newsletter_footer", placement: "footer", page_path: "/about", page_group: "about" },
+    ]);
   });
 
   // T-217: a 200 without `accepted` saved nothing, so it is not a success.

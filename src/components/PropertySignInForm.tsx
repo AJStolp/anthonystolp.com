@@ -8,7 +8,14 @@ import { captureAttribution, type Attribution } from "@/lib/attribution";
 import { track } from "@/lib/track";
 import { Field } from "@/components/Field";
 import { Honeypot } from "@/components/Honeypot";
-import { postLead } from "@/lib/lead-submit";
+import { leadErrorType, postLead, type LeadReply } from "@/lib/lead-submit";
+import {
+  formContext,
+  leadFormError,
+  leadFormInvalid,
+  leadFormSubmit,
+  onLeadFormStart,
+} from "@/lib/lead-form-events";
 import raw from "@content/templates/property";
 import { load } from "@/content/load";
 import { schema as templateSchema } from "@/content/schema/template-property";
@@ -34,7 +41,12 @@ const schema = z.object({
 });
 type FormValues = z.infer<typeof schema>;
 
+// The form's id and where it sits, on its events and its lead (T-243).
+const FORM_ID = "open_house_signin";
+const PLACEMENT = "property";
+
 export function PropertySignInForm({ propertySlug }: { propertySlug: string }) {
+  const onStart = onLeadFormStart(FORM_ID, PLACEMENT);
   const [submitted, setSubmitted] = useState(false);
   const [honeypot, setHoneypot] = useState("");
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -62,11 +74,14 @@ export function PropertySignInForm({ propertySlug }: { propertySlug: string }) {
 
   const onSubmit = async (values: FormValues) => {
     setSubmitError(null);
+    leadFormSubmit(FORM_ID, PLACEMENT);
+    let reply: LeadReply | null = null;
     try {
-      const reply = await postLead(
+      reply = await postLead(
         {
           ...values,
           source: "open-house",
+          formId: FORM_ID,
           propertySlug,
           landingPage:
             typeof window !== "undefined" ? window.location.href : undefined,
@@ -74,21 +89,22 @@ export function PropertySignInForm({ propertySlug }: { propertySlug: string }) {
         },
         honeypot,
       );
-      // Only an accepted sign in is a success, or a conversion: the honeypot
-      // answers 200 too (T-217).
-      if (!reply.accepted) {
-        setSubmitError(copy.failed);
-        return;
-      }
-      track({
-        event: "open_house_lead",
-        properties: { propertySlug, hasAgent: values.hasAgent },
-      });
-      setSubmitted(true);
-      reset();
     } catch {
-      setSubmitError(copy.failed);
+      // The request never reached the server: the same error.
     }
+    // Only an accepted sign in is a success, or a conversion: the honeypot
+    // answers 200 too (T-217).
+    if (!reply?.accepted) {
+      leadFormError(FORM_ID, leadErrorType(reply));
+      setSubmitError(copy.failed);
+      return;
+    }
+    track({
+      event: "open_house_lead",
+      properties: { ...formContext(FORM_ID, PLACEMENT), propertySlug, hasAgent: values.hasAgent },
+    });
+    setSubmitted(true);
+    reset();
   };
 
   if (submitted) {
@@ -113,7 +129,9 @@ export function PropertySignInForm({ propertySlug }: { propertySlug: string }) {
 
   return (
     <form
-      onSubmit={handleSubmit(onSubmit)}
+      onSubmit={handleSubmit(onSubmit, (invalid) => leadFormInvalid(FORM_ID, invalid))}
+      onFocus={onStart}
+      onInput={onStart}
       className="space-y-7 border border-white/15 bg-ink p-8 text-white md:p-10"
       noValidate
     >

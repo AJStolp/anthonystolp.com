@@ -4,6 +4,7 @@
 
 import { currentUtm, rememberCta } from "./attribution";
 import type { CtaIntent } from "./cta";
+import type { AnyFormPlacement, FormId } from "./form-ids";
 import type { ListingPlacement } from "./listing-search";
 import { pageGroup } from "./page-group";
 import { getOrCreateVisitorId } from "./visitor";
@@ -12,6 +13,24 @@ type BaseFields = {
   path?: string;
   referrer?: string;
 };
+
+// What every lead success event carries besides its own fields (T-243): the
+// form, where it sits, and the last call to action clicked in this tab before
+// it, so the home page's contact form and the Northwoods one are told apart.
+export type FormContext = {
+  form_id: FormId;
+  placement: AnyFormPlacement;
+  cta_id?: string;
+};
+
+// A step of a form that takes more than one. T-216's short form is address,
+// contact and details; the home value funnel is bndryiq's estimate, then the
+// contact form.
+export type FormStepName = "address" | "estimate" | "contact" | "details";
+
+// Why a submit did not go through: the form's own check, the server's answer,
+// or the server's limit on how often one visitor may send.
+export type FormErrorType = "validation" | "server" | "rate_limit";
 
 export type TrackEvent =
   | (BaseFields & { event: "page_view" })
@@ -28,21 +47,40 @@ export type TrackEvent =
       };
     })
   | (BaseFields & {
-      event: "form_started";
-      properties: { source: string; hasEstimate: boolean };
+      // The visitor's first focus or input in a lead form, once per form on a
+      // page view (T-243). `has_prefill` says the form opened with something
+      // the visitor typed elsewhere, such as the town page's address.
+      event: "lead_form_start";
+      properties: { form_id: FormId; placement: AnyFormPlacement; has_prefill: boolean };
+    })
+  | (BaseFields & {
+      // A step of a form that takes more than one, done (T-243).
+      event: "lead_form_step";
+      properties: { form_id: FormId; step_name: FormStepName; step_index: number };
+    })
+  | (BaseFields & {
+      // A submit that passed the form's own checks and is on its way (T-243).
+      event: "lead_form_submit";
+      properties: { form_id: FormId; placement: AnyFormPlacement; step_name?: FormStepName };
+    })
+  | (BaseFields & {
+      // A submit that did not go through (T-243). `field` names the first
+      // field the form's check refused, never what was typed in it.
+      event: "lead_form_error";
+      properties: { form_id: FormId; error_type: FormErrorType; field?: string };
     })
   | (BaseFields & { event: "home_value_view" })
   | (BaseFields & {
       event: "contact_form_lead";
-      properties: { intent?: string };
+      properties: FormContext & { intent?: string };
     })
   | (BaseFields & {
       event: "open_house_lead";
-      properties: { propertySlug: string; hasAgent?: string };
+      properties: FormContext & { propertySlug: string; hasAgent?: string };
     })
   | (BaseFields & {
       event: "home_value_lead";
-      properties: { hasEstimate: boolean; timeframe?: string };
+      properties: FormContext & { hasEstimate: boolean; timeframe?: string };
     })
   | (BaseFields & {
       event: "search_gate_view";
@@ -115,7 +153,7 @@ export type TrackEvent =
       // the newsletter and is kept so the GA4 conversion keeps counting.
       // `zip` is set only when one was picked.
       event: "market_report_lead";
-      properties: { zip?: string; placement: string };
+      properties: FormContext & { zip?: string };
     })
   | (BaseFields & {
       // A River Report signup scrolled into view, once a page view.
@@ -143,7 +181,7 @@ export type TrackEvent =
     })
   | (BaseFields & {
       event: "listing_alert_lead";
-      properties: {
+      properties: FormContext & {
         town: string;
         price_range?: string;
         beds?: string;
@@ -151,12 +189,16 @@ export type TrackEvent =
       };
     })
   | (BaseFields & {
-      event: "save_home_click" | "save_home_lead";
+      event: "save_home_click";
       properties: { property_slug: string; status: string; page_path: string };
     })
   | (BaseFields & {
+      event: "save_home_lead";
+      properties: FormContext & { property_slug: string; status: string; page_path: string };
+    })
+  | (BaseFields & {
       event: "similar_homes_lead";
-      properties: { property_slug: string; page_path: string };
+      properties: FormContext & { property_slug: string; page_path: string };
     })
   | (BaseFields & {
       event: "farm_visit";
@@ -239,8 +281,12 @@ export function firePixels(name: EventName, properties: Record<string, unknown> 
       window.gtag?.("event", name, props);
       window.fbq?.("trackCustom", name, props);
       break;
+    // GA4 only: Meta has no use for every click on the site, or for a form
+    // begun or a submit that failed (T-243). A form event's `field` and
+    // `has_prefill` are not on the allow-list, so they stay in tracking_events.
     case "cta_click":
-      // GA4 only: Meta has no use for every click on the site.
+    case "lead_form_start":
+    case "lead_form_error":
       window.gtag?.("event", name, props);
       break;
     case "estimate_seen":
@@ -248,7 +294,8 @@ export function firePixels(name: EventName, properties: Record<string, unknown> 
       window.fbq?.("trackCustom", name, props);
       window.fbq?.("track", "ViewContent", { content_category: "home_value" });
       break;
-    // page_view, form_started: stay internal — no pixel mirror.
+    // page_view, lead_form_step and lead_form_submit stay in tracking_events,
+    // with no pixel mirror.
     default:
       break;
   }

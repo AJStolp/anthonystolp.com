@@ -13,7 +13,15 @@ import {
 } from "@/lib/attribution";
 import { Field, FIELD_TONES, Select } from "@/components/Field";
 import { Honeypot } from "@/components/Honeypot";
-import { postLead } from "@/lib/lead-submit";
+import { leadErrorType, postLead, type LeadReply } from "@/lib/lead-submit";
+import { LEAD_FORMS, newsletterCheckboxId, sourceFormId } from "@/lib/form-ids";
+import {
+  formContext,
+  leadFormError,
+  leadFormInvalid,
+  leadFormSubmit,
+  onLeadFormStart,
+} from "@/lib/lead-form-events";
 import { telHref } from "@/lib/phone";
 import raw from "@content/site/forms";
 import { load } from "@/content/load";
@@ -47,9 +55,15 @@ const schema = z.object({
 
 type FormValues = z.infer<typeof schema>;
 
+// An address forwarded as ?address= fills the message: the form opened with
+// something the visitor typed elsewhere, for lead_form_start (T-243).
+const hasAddressPrefill = () =>
+  Boolean(new URLSearchParams(window.location.search).get("address")?.trim());
+
 type Props = {
-  // Lead source sent to /api/lead. Pages with their own funnel label pass one.
-  source?: string;
+  // Lead source sent to /api/lead: the homepage's, or /northwoods'. It names
+  // the form's id too, contact_home or contact_northwoods (T-243).
+  source?: "contact-form" | "northwoods";
   heading?: React.ReactNode;
   // Defaults to the homepage's: call or text the cell, or send a note.
   intro?: React.ReactNode;
@@ -109,6 +123,9 @@ export function LeadForm({
   messagePlaceholder = copy.messagePlaceholder,
 }: Props) {
   const failed = copy.failed;
+  const formId = sourceFormId(source);
+  const placement = LEAD_FORMS[formId].placements[0];
+  const onStart = onLeadFormStart(formId, placement, hasAddressPrefill);
   const sectionRef = useRef<HTMLElement | null>(null);
   const [submitted, setSubmitted] = useState(false);
   const [honeypot, setHoneypot] = useState("");
@@ -157,27 +174,32 @@ export function LeadForm({
 
   const onSubmit = async (values: FormValues) => {
     setSubmitError(null);
+    leadFormSubmit(formId, placement);
+    // The River Report box makes a signup of its own (T-243).
+    if (values.riverReport) leadFormSubmit(newsletterCheckboxId(formId), placement);
+    let reply: LeadReply | null = null;
     try {
-      const reply = await postLead(
-        { ...values, source, ...(attributionRef.current ?? {}) },
+      reply = await postLead(
+        { ...values, source, formId, ...(attributionRef.current ?? {}) },
         honeypot,
       );
-      // Success only when the lead was accepted: the honeypot answers 200 too,
-      // and a form that says "Got it." when nothing was saved loses the
-      // person (T-217).
-      if (!reply.accepted) {
-        setSubmitError(failed);
-        return;
-      }
-      track({
-        event: "contact_form_lead",
-        properties: { intent: values.intent },
-      });
-      setSubmitted(true);
-      reset();
     } catch {
-      setSubmitError(failed);
+      // The request never reached the server: the same error.
     }
+    // Success only when the lead was accepted: the honeypot answers 200 too,
+    // and a form that says "Got it." when nothing was saved loses the
+    // person (T-217).
+    if (!reply?.accepted) {
+      leadFormError(formId, leadErrorType(reply));
+      setSubmitError(failed);
+      return;
+    }
+    track({
+      event: "contact_form_lead",
+      properties: { ...formContext(formId, placement), intent: values.intent },
+    });
+    setSubmitted(true);
+    reset();
   };
 
   return (
@@ -253,7 +275,9 @@ export function LeadForm({
             </div>
           ) : (
             <form
-              onSubmit={handleSubmit(onSubmit)}
+              onSubmit={handleSubmit(onSubmit, (invalid) => leadFormInvalid(formId, invalid))}
+              onFocus={onStart}
+              onInput={onStart}
               className="lead-fade space-y-8"
               noValidate
             >

@@ -124,7 +124,7 @@ export default async function BuyPage() {
           (T-103), with the homepage's town dropdown. */}
       <div className="mx-auto max-w-3xl px-6">
         <div id="alerts" className="w-full scroll-mt-20">
-          <ListingAlertCard town="Ozaukee County" towns={ALERT_TOWNS} />
+          <ListingAlertCard town="Ozaukee County" towns={ALERT_TOWNS} placement="buy" />
         </div>
       </div>
 
