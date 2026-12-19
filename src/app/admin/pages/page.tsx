@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { AdminNavLinks } from "@/components/admin/AdminNavLinks";
 import { listAll } from "@/lib/niche-pages";
+import { nichePath } from "@/lib/niche-paths";
 
 export const metadata: Metadata = {
   title: "Niche pages",
@@ -93,7 +94,7 @@ export default async function AdminPagesIndex() {
                     </Link>
                     <span className="mx-2 text-ink-soft/30">·</span>
                     <Link
-                      href={`/search/${p.slug}`}
+                      href={nichePath(p.slug)}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="text-[11px] uppercase tracking-[0.24em] text-ink-soft/70 underline-offset-4 hover:underline"

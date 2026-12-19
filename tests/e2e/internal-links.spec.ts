@@ -1,6 +1,7 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
 import { escapeRegExp, home } from "./site-copy";
 import { getBlogPost } from "../../src/lib/blog-posts";
+import { MOVED_PAGES, pageAt } from "../moved-pages";
 
 // Google finds pages by following links in the HTML it fetches, and on
 // 2026-11-19 nothing it fetched linked to a city page or a seller guide, so
@@ -13,6 +14,7 @@ import { getBlogPost } from "../../src/lib/blog-posts";
 // live sitemap on 2026-11-20, and the Washington County ones against the
 // niche_pages rows inserted on 2026-11-26 (T-106). Importing the list would
 // let a dropped or misspelled entry change the expectation along with the bug.
+// Five of them moved out of /search/ (T-219); pageAt says where each is now.
 const TOWNS: [slug: string, name: string][] = [
   ["cedarburg", "Cedarburg"],
   ["mequon", "Mequon"],
@@ -26,16 +28,17 @@ const TOWNS: [slug: string, name: string][] = [
   ["germantown", "Germantown"],
 ];
 const CITY_PAGES = TOWNS.flatMap(([t]) => [
-  `/search/${t}-homes-for-sale`,
-  `/search/${t}-home-value`,
+  pageAt(`${t}-homes-for-sale`),
+  pageAt(`${t}-home-value`),
 ]);
 const GUIDES = [
-  "/search/selling-a-house-during-divorce-wisconsin",
-  "/search/selling-an-inherited-house-wisconsin",
-  "/search/selling-before-foreclosure-wisconsin",
-  "/search/downsizing-in-wisconsin",
-];
-const CEDARBURG = "/search/cedarburg-homes-for-sale";
+  "selling-a-house-during-divorce-wisconsin",
+  "selling-an-inherited-house-wisconsin",
+  "selling-before-foreclosure-wisconsin",
+  "downsizing-in-wisconsin",
+].map(pageAt);
+const CEDARBURG = pageAt("cedarburg-homes-for-sale");
+const MOVED = new Set(Object.values(MOVED_PAGES));
 
 async function serverHtml(request: APIRequestContext, path: string) {
   const res = await request.get(path, { maxRedirects: 0 });
@@ -59,7 +62,7 @@ test("the home page server HTML links to every city page and guide, and each ret
 
   const html = await serverHtml(request, "/");
   const links = hrefs(html);
-  const search = [...links].filter((h) => h.startsWith("/search/"));
+  const search = [...links].filter((h) => h.startsWith("/search/") || MOVED.has(h));
 
   for (const path of [...CITY_PAGES, ...GUIDES]) {
     expect(links, `home page links to ${path}`).toContain(path);
@@ -90,8 +93,9 @@ test("the home page server HTML links to every city page and guide, and each ret
       ["homes-for-sale", `${name} ${home.communities.homes}`],
       ["home-value", `${name} ${home.communities.values}`],
     ]) {
-      const anchor = new RegExp(`<a\\b[^>]*href="/search/${slug}-${suffix}"[^>]*>${escapeRegExp(text)}</a>`);
-      expect(anchors, `"${text}" links to /search/${slug}-${suffix}`).toMatch(anchor);
+      const path = pageAt(`${slug}-${suffix}`);
+      const anchor = new RegExp(`<a\\b[^>]*href="${escapeRegExp(path)}"[^>]*>${escapeRegExp(text)}</a>`);
+      expect(anchors, `"${text}" links to ${path}`).toMatch(anchor);
     }
   }
 
@@ -153,7 +157,7 @@ test("at 375px the home page community grid is one column", async ({ page }) => 
 
   // The community cards, each with its homes for sale link, and not the
   // seller guides list below them.
-  const cards = page.locator('#communities li:has(a[href$="-homes-for-sale"])');
+  const cards = page.locator('#communities li:has(a[href*="homes-for-sale"])');
   await expect(cards).toHaveCount(TOWNS.length);
 
   const lefts = await cards.evaluateAll((els) =>
@@ -172,9 +176,9 @@ async function bodyLinks(request: APIRequestContext, path: string) {
   return hrefs(html.slice(0, end));
 }
 
-const HOME_VALUES = TOWNS.map(([t]) => `/search/${t}-home-value`);
+const HOME_VALUES = TOWNS.map(([t]) => pageAt(`${t}-home-value`));
 const WASHINGTON = ["west-bend", "hartford", "germantown"];
-const OZAUKEE_VALUE = "/search/cedarburg-home-value";
+const OZAUKEE_VALUE = pageAt("cedarburg-home-value");
 
 test("/home-value links every town home value page and every seller guide in its body", async ({
   request,
@@ -187,12 +191,12 @@ test("/home-value links every town home value page and every seller guide in its
 
 for (const town of WASHINGTON) {
   for (const suffix of ["homes-for-sale", "home-value"]) {
-    test(`/search/${town}-${suffix} links the other Washington County towns in its body`, async ({
+    test(`${pageAt(`${town}-${suffix}`)} links the other Washington County towns in its body`, async ({
       request,
     }) => {
-      const links = await bodyLinks(request, `/search/${town}-${suffix}`);
+      const links = await bodyLinks(request, pageAt(`${town}-${suffix}`));
       for (const other of WASHINGTON.filter((t) => t !== town)) {
-        expect(links, `links to ${other}-${suffix}`).toContain(`/search/${other}-${suffix}`);
+        expect(links, `links to ${other}-${suffix}`).toContain(pageAt(`${other}-${suffix}`));
       }
     });
   }

@@ -47,7 +47,7 @@ export default {
     {
       paragraph: [
         "You have more choices than you did earlier this year. Compare the ",
-        { text: "homes for sale in Cedarburg", href: "/search/cedarburg-homes-for-sale" },
+        { text: "homes for sale in Cedarburg", href: "/homes-for-sale/cedarburg-wi" },
         ", look at how long a home has been listed, and do not be shy about asking for repairs or a credit when the condition or the price is off. The 98% sale to list figure from Realtor.com for October, and the 99.59% Metro MLS figure for October in Cedarburg, both say there is a little room to talk. That is not an invitation to lowball a sharp listing and hope it sits. A well priced, well presented home can still sell quickly. A 7.33% average 30 year fixed rate in October is a real headwind. If you find the right house, talk with your lender about the payment today and what a later refinance would look like.",
       ],
     },

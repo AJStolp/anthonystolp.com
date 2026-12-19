@@ -80,6 +80,8 @@ The multi tenant swap is meant to be local to that one file. **Keep passing or d
 
 `niche_pages` → `/search/[slug]` and `properties` → `/property/[slug]`. Both ISR via `revalidate` plus `generateStaticParams`, edited through `/admin`, with zod schemas defined alongside the data access in `src/lib/niche-pages.ts` and `src/lib/properties.ts`. New rows appear after revalidation, not instantly.
 
+Five `niche_pages` rows are served outside `/search/`, at `/home-value/[place]`, `/homes-for-sale/[place]` and `/guides/[guide]`, as a test of whether the URL keeps them out of Google's index (T-219). `src/lib/niche-paths.ts` says where every row is served: links, the sitemap, the canonical and the structured data all ask `nichePath(slug)`, and each moved page's old `/search/` URL answers 301 from `next.config.ts`. All four routes render `src/components/NichePage.tsx`.
+
 ### Market stats
 
 Monthly Vercel cron (`vercel.json` → `/api/cron/market-stats`, verified by `CRON_SECRET`, `maxDuration = 300`):
