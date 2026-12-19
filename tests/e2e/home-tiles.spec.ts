@@ -237,7 +237,10 @@ test.describe("Homes for sale now, with JavaScript on", () => {
       expectSearch(page.url(), key);
       await expect
         .poll(() => sent("search_outbound"))
-        .toEqual([{ town: key, source: "direct", placement: "home_tiles" }]);
+        .toEqual([
+          // Its cta_id, and the page and its group every event but page_view carries (T-239).
+          { town: key, source: "direct", placement: "home_tiles", cta_id: `listings.${key}`, page_path: "/", page_group: "home" },
+        ]);
     });
   }
 
@@ -251,7 +254,16 @@ test.describe("Homes for sale now, with JavaScript on", () => {
     expectSearch(page.url(), "marinette-land");
     await expect
       .poll(() => sent("search_outbound"))
-      .toEqual([{ town: "marinette-land", source: "direct", placement: "home_tiles" }]);
+      .toEqual([
+        {
+          town: "marinette-land",
+          source: "direct",
+          placement: "home_tiles",
+          cta_id: "listings.marinette-land",
+          page_path: "/",
+          page_group: "home",
+        },
+      ]);
   });
 
   test("home_tiles_view is sent once a page view, however often the section scrolls by", async ({ page }) => {
@@ -259,7 +271,7 @@ test.describe("Homes for sale now, with JavaScript on", () => {
     await gotoHydrated(page, "/");
     const homes = page.locator("section#homes");
     await homes.scrollIntoViewIfNeeded();
-    await expect.poll(() => sent("home_tiles_view")).toEqual([{ page_path: "/" }]);
+    await expect.poll(() => sent("home_tiles_view")).toEqual([{ page_path: "/", page_group: "home" }]);
 
     // Away and back, twice.
     for (let i = 0; i < 2; i++) {
@@ -385,7 +397,7 @@ test.describe("The homepage listing alert", () => {
       town: "Grafton",
       termsConsent: true,
     });
-    await expect.poll(() => sent("listing_alert_lead")).toEqual([{ town: "Grafton", page_path: "/" }]);
+    await expect.poll(() => sent("listing_alert_lead")).toEqual([{ town: "Grafton", page_path: "/", page_group: "home" }]);
   });
 
   test("sends nothing until a town is picked, and says so on the dropdown", async ({ page }) => {

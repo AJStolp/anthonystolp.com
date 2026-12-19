@@ -16,6 +16,7 @@ import { nearbyFor, sellerGuidesFor } from "@/lib/communities";
 import { OG_IMAGES } from "@/lib/og";
 import { getAgentProfile } from "@/lib/agent-profile";
 import { telHref } from "@/lib/phone";
+import { ctaProps, linkCtaProps } from "@/lib/cta";
 import { PublicShell } from "@/components/PublicShell";
 import raw from "@content/templates/search";
 import { load } from "@/content/load";
@@ -194,6 +195,7 @@ function MarketSnapshot({
         {copy.snapshot.source.lead}{" "}
         <a
           href={copy.snapshot.source.link.href}
+          {...ctaProps("town.source")}
           className="underline underline-offset-2 hover:text-ink-soft/80"
         >
           {copy.snapshot.source.link.text}
@@ -414,6 +416,7 @@ export default async function NichePage({ params }: { params: RouteParams }) {
                   <li key={g.href}>
                     <Link
                       href={g.href}
+                      {...linkCtaProps("town", g.href)}
                       className="text-[15px] text-ink-soft/80 underline underline-offset-4 hover:text-ink"
                     >
                       {g.label}
@@ -427,6 +430,7 @@ export default async function NichePage({ params }: { params: RouteParams }) {
                 {page.intent === "sell" ? (
                   <Link
                     href={`/search/${crossLink.slug}`}
+                    {...linkCtaProps("town", `/search/${crossLink.slug}`)}
                     className="underline underline-offset-4 hover:text-ink"
                   >
                     {fillSlots(copy.explore.homesFor, { geo: geoShort })}
@@ -434,6 +438,7 @@ export default async function NichePage({ params }: { params: RouteParams }) {
                 ) : (
                   <Link
                     href={`/search/${crossLink.slug}`}
+                    {...linkCtaProps("town", `/search/${crossLink.slug}`)}
                     className="underline underline-offset-4 hover:text-ink"
                   >
                     {fillSlots(copy.explore.valueOf, { geo: geoShort })}
@@ -454,6 +459,7 @@ export default async function NichePage({ params }: { params: RouteParams }) {
                   <li key={d.href}>
                     <Link
                       href={d.href}
+                      {...linkCtaProps("town", d.href)}
                       className="text-[14px] text-ink-soft/75 underline-offset-4 hover:text-ink hover:underline"
                     >
                       {d.label}
@@ -497,7 +503,7 @@ function TownHomeValueLine({ town }: { town: string }) {
   return (
     <p className="mt-8 text-[15px] leading-[1.7] text-ink-soft/80">
       {fillSlots(copy.townHomeValue.lead, { article, town })}{" "}
-      <Link href={copy.townHomeValue.link.href} className={HOME_VALUE_LINK}>
+      <Link href={copy.townHomeValue.link.href} {...ctaProps("town.home_value")} className={HOME_VALUE_LINK}>
         {copy.townHomeValue.link.text}
       </Link>
       {copy.townHomeValue.tail}
@@ -509,7 +515,7 @@ function GuideHomeValueLine() {
   return (
     <p className="mt-4 text-[15px] leading-[1.7] text-ink-soft/80">
       {copy.guideHomeValue.lead}{" "}
-      <Link href={copy.guideHomeValue.link.href} className={HOME_VALUE_LINK}>
+      <Link href={copy.guideHomeValue.link.href} {...ctaProps("town.guide_home_value")} className={HOME_VALUE_LINK}>
         {copy.guideHomeValue.link.text}
       </Link>
       {copy.guideHomeValue.tail}

@@ -242,7 +242,10 @@ test.describe("Town tiles, with JavaScript on", () => {
       expectSearch(page.url(), town);
       await expect
         .poll(() => sent("search_outbound"))
-        .toEqual([{ town, source: "direct", placement: "town_tiles" }]);
+        .toEqual([
+          // Its cta_id, and the page and its group every event but page_view carries (T-239).
+          { town, source: "direct", placement: "town_tiles", cta_id: `listings.${town}`, page_path: path, page_group: "town_page" },
+        ]);
     });
   }
 });

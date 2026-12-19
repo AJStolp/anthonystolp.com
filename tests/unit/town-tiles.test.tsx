@@ -70,12 +70,13 @@ const href = (key: string, placement: string) =>
   `https://exsellexperts.com/properties/${SEARCH[key]}&status=Active&utm_source=anthonystolp&utm_medium=referral&utm_campaign=town-search&utm_content=${key}&utm_term=${placement}`;
 
 // The whole tile, tag for tag. An added block, line, image or class anywhere
-// inside the link makes it differ.
+// inside the link makes it differ. Its cta_id is the search's (T-239), and its
+// label is the "See homes" line, not the whole card.
 const tile = (key: string, placement: string, wide: boolean) =>
-  `<a href="${href(key, placement).replaceAll("&", "&amp;")}" class="${LINK}">` +
+  `<a href="${href(key, placement).replaceAll("&", "&amp;")}" data-cta-id="listings.${key}" data-placement="${placement}" data-listing-search="" class="${LINK}">` +
   `<div class="${INNER}">` +
   `<h3 class="${wide ? WIDE_HEADING : SMALL_HEADING}">${NAME[key]}</h3>` +
-  `<span class="${LABEL}">${copy.seeHomes}</span>` +
+  `<span data-cta-label="true" class="${LABEL}">${copy.seeHomes}</span>` +
   `</div></a>`;
 
 // Every link whose markup holds an h3, in page order: the town tiles.

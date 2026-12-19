@@ -33,6 +33,30 @@ const FIXTURES: PropertyRow[] = [
     created_at: STAMP,
     updated_at: STAMP,
   },
+  // A sold listing, for the sell CTA a sold page shows in place of the sign in
+  // form (T-239's cta_click test).
+  {
+    slug: "e2e-fixture-sold",
+    status: "sold",
+    address: "200 Fixture Lane",
+    city: "Cedarburg",
+    state: "WI",
+    postal_code: "53012",
+    price: 450000,
+    beds: 3,
+    baths: 2,
+    sqft: 1800,
+    description: "Sold fixture listing for end to end tests.",
+    photo_url: null,
+    open_house_at: null,
+    open_house_end: null,
+    lender_name: null,
+    lender_photo_url: null,
+    lender_contact: null,
+    agent_id: null,
+    created_at: STAMP,
+    updated_at: STAMP,
+  },
 ];
 
 export function getFixtureProperty(slug: string): PropertyRow | null {

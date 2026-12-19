@@ -6,6 +6,7 @@ import { Fragment } from "react";
 import { STATUS_LABEL, type PropertyRow } from "@/lib/properties";
 import { PropertyPhoto } from "./PropertyPhoto";
 import { telHref } from "@/lib/phone";
+import { ctaProps } from "@/lib/cta";
 import type { HomeCopy } from "@/content/schema/home";
 
 type Props = {
@@ -46,12 +47,14 @@ export function Hero({ featured, cell, seasonal, copy }: Props) {
               {/* To the town tiles further down the page, no gate (T-088). */}
               <a
                 href="#homes"
+                {...ctaProps("hero.homes")}
                 className="inline-flex items-center justify-center whitespace-nowrap border border-ink bg-ink px-6 py-4 text-[11px] uppercase tracking-[0.2em] text-white transition-all hover:bg-transparent hover:text-ink"
               >
                 {copy.homes}
               </a>
               <Link
                 href={copy.value.href}
+                {...ctaProps("hero.value")}
                 className="group inline-flex items-center justify-center gap-3 whitespace-nowrap border border-ink/20 px-6 py-4 text-[11px] uppercase tracking-[0.2em] text-ink transition-all hover:border-ink"
               >
                 {copy.value.text}
@@ -120,6 +123,7 @@ function FeaturedCard({ p, copy }: { p: PropertyRow; copy: HomeCopy["hero"]["fea
   return (
     <Link
       href={`/property/${p.slug}`}
+      {...ctaProps("hero.featured")}
       className="group relative block overflow-hidden rounded-[20px] bg-ink/5 shadow-[0_18px_50px_-14px_rgba(26,28,28,0.3)] transition-shadow duration-500 hover:shadow-[0_26px_64px_-14px_rgba(26,28,28,0.36)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/60 focus-visible:ring-offset-4 focus-visible:ring-offset-white"
     >
       {p.photo_url ? (
@@ -148,7 +152,7 @@ function FeaturedCard({ p, copy }: { p: PropertyRow; copy: HomeCopy["hero"]["fea
         <p className="mt-2 font-display text-lg font-semibold leading-tight tracking-[-0.02em] text-ink">
           {p.address}
         </p>
-        <span className="mt-3 inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.24em] text-ink/70 underline underline-offset-4 transition-colors group-hover:text-ink">
+        <span data-cta-label className="mt-3 inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.24em] text-ink/70 underline underline-offset-4 transition-colors group-hover:text-ink">
           {copy.cta}
           <span aria-hidden className="transition-transform group-hover:translate-x-1">
             →

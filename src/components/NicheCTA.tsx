@@ -43,7 +43,7 @@ export function NicheCTA({ intent, slug, town }: Props) {
       >
         {town ? fillSlots(copy.buy.townLink, { town }) : copy.buy.link}
       </ListingSearchLink>
-      <GetAlertsLine town={town} />
+      <GetAlertsLine town={town} placement="town_page" />
     </>
   );
 }

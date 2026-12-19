@@ -20,7 +20,7 @@ export function LegalSections({ sections }: { sections: Section[] }) {
           {section.body.map((block, i) =>
             "p" in block ? (
               <p key={i} className="mt-3">
-                <Runs runs={block.p} linkClassName={LINK} />
+                <Runs runs={block.p} linkClassName={LINK} placement="legal" />
               </p>
             ) : "list" in block ? (
               <ul key={i} className="mt-3 list-disc space-y-1 pl-6">

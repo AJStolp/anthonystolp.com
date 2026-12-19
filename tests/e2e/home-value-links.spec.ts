@@ -43,16 +43,19 @@ const GUIDES = [
   "/search/downsizing-in-wisconsin",
 ];
 
-const linkLine = (line: { lead: string; link: { text: string; href: string }; tail: string }) =>
-  `${escapeRegExp(line.lead)} <a class="[^"]*" href="${escapeRegExp(line.link.href)}">${escapeRegExp(line.link.text)}</a>${escapeRegExp(line.tail)}`;
+// Each link carries its cta_id and placement before its class (T-239).
+const A = '<a (?:data-[a-z-]+="[^"]*" )*class="[^"]*"';
 
-const TOWN_LINK = `<a class="[^"]*" href="${escapeRegExp(T.townHomeValue.link.href)}">${escapeRegExp(T.townHomeValue.link.text)}</a>${escapeRegExp(T.townHomeValue.tail)}`;
+const linkLine = (line: { lead: string; link: { text: string; href: string }; tail: string }) =>
+  `${escapeRegExp(line.lead)} ${A} href="${escapeRegExp(line.link.href)}">${escapeRegExp(line.link.text)}</a>${escapeRegExp(line.tail)}`;
+
+const TOWN_LINK = `${A} href="${escapeRegExp(T.townHomeValue.link.href)}">${escapeRegExp(T.townHomeValue.link.text)}</a>${escapeRegExp(T.townHomeValue.tail)}`;
 const GUIDE = linkLine(T.guideHomeValue);
 // The town FAQ heading's own words, after the town's name.
 const QUESTIONS = fillSlots(T.faq.heading, { geo: "" }).trim();
 // /buy's words are in content/pages/buy.ts (T-211); its link must still go
 // to /home-value.
-const BUY_LINE = `${escapeRegExp(asHtml(buy.sellFirst.lead))} <a class="[^"]*" href="/home-value">${escapeRegExp(
+const BUY_LINE = `${escapeRegExp(asHtml(buy.sellFirst.lead))} ${A} href="/home-value">${escapeRegExp(
   asHtml(buy.sellFirst.link.text),
 )}</a>${escapeRegExp(asHtml(buy.sellFirst.tail))}`;
 

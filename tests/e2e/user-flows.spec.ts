@@ -597,7 +597,9 @@ test.describe("Listings links record the click and never gate it", () => {
       expect(watch.leadPosted()).toBe(false);
       await expect
         .poll(() => watch.pushed.filter((e) => e.name === "search_outbound").map((e) => e.props))
-        .toEqual([{ town: row.key, source: "direct", placement: row.term }]);
+        // GA4 is sent only the allow-listed params (T-239): the town and the
+        // source stay in tracking_events.
+        .toEqual([{ placement: row.term, cta_id: expect.stringMatching(/^(listings\.|approach\.search$)/), page_group: expect.any(String) }]);
       const gateEvents = watch.pushed.filter((e) => String(e.name).startsWith("search_gate_"));
       expect(gateEvents).toEqual([]);
     });

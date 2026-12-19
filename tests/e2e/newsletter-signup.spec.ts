@@ -300,9 +300,9 @@ test.describe("Signing up", () => {
     expect(leads[0].visitorId).toBeTruthy();
     expect(String(leads[0].landingPage)).toContain("gclid=pw-river");
 
-    await expect.poll(() => named("market_report_lead")).toEqual([{ zip: "53012", placement: "home" }]);
+    await expect.poll(() => named("market_report_lead")).toEqual([{ zip: "53012", placement: "home", page_path: "/", page_group: "home" }]);
     expect(await gtagEvents()).toContain("market_report_lead");
-    await expect.poll(() => named("newsletter_view")).toEqual([{ placement: "home", page_path: "/" }]);
+    await expect.poll(() => named("newsletter_view")).toEqual([{ placement: "home", page_path: "/", page_group: "home" }]);
     expect(await gtagEvents()).toContain("newsletter_view");
     expect(await fbqEvents()).toContain("newsletter_view");
   });
@@ -329,7 +329,7 @@ test.describe("Signing up", () => {
     });
     expect(leads[0]).not.toHaveProperty("postalCode");
     expect(leads[0]).not.toHaveProperty("firstName");
-    await expect.poll(() => named("market_report_lead")).toEqual([{ placement: "footer" }]);
+    await expect.poll(() => named("market_report_lead")).toEqual([{ placement: "footer", page_path: "/about", page_group: "about" }]);
   });
 
   test("the honeypot's silent 200 shows success but fires no market_report_lead", async ({ page }) => {
@@ -364,7 +364,7 @@ test.describe("Signing up", () => {
     await compact(page).scrollIntoViewIfNeeded();
     await expect.poll(async () => (await named("newsletter_view")).length).toBe(1);
     await page.waitForTimeout(500);
-    expect(await named("newsletter_view")).toEqual([{ placement: "blog", page_path: "/blog" }]);
+    expect(await named("newsletter_view")).toEqual([{ placement: "blog", page_path: "/blog", page_group: "blog" }]);
   });
 });
 
