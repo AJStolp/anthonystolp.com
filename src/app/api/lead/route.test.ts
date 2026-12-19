@@ -888,3 +888,134 @@ describe("the answer's notificationId", () => {
     expect(Object.keys(body).sort()).toEqual(["accepted", "leadId", "ok"]);
   });
 });
+
+// T-240: the lead keeps both touches. The last touch is funnel_leads' own UTM
+// columns; the first is raw.firstTouch, the earlier of the visitor's first
+// event on record and the first touch the browser kept.
+describe("a lead's first and last touch", () => {
+  const VISITOR = "visitor-t240-0001";
+  const NOW = Date.now();
+  const daysAgo = (n: number) => new Date(NOW - n * 24 * 60 * 60 * 1000).toISOString();
+
+  const send = (fields: Record<string, unknown>) =>
+    POST(
+      new Request("http://localhost:3000/api/lead", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          origin: "http://localhost:3000",
+          "x-forwarded-for": `10.0.12.${++ip}`,
+        },
+        body: JSON.stringify({
+          source: "contact-form",
+          funnelStep: "completed",
+          name: "Sam Tester",
+          email: "delivered+t240@resend.dev",
+          hp_ref_x7: "",
+          visitorId: VISITOR,
+          ...fields,
+        }),
+      }),
+    );
+
+  const saved = () => db!.tables.funnel_leads[0]!;
+  const firstTouchOf = () => (saved().raw as { firstTouch: unknown }).firstTouch;
+
+  test("an organic Google visitor: first touch google.com and the landing path, and no UTM", async () => {
+    db = fakeSupabase({ funnel_leads: [], tracking_events: [] }, { unique: LEAD_TABLES });
+    const res = await send({
+      landingPage: "/sell",
+      firstTouch: { referrerHost: "google.com", landingPath: "/sell", at: daysAgo(1) },
+    });
+    expect(res.status).toBe(200);
+    expect(firstTouchOf()).toEqual({ referrerHost: "google.com", landingPath: "/sell", at: daysAgo(1), from: "cookie" });
+    expect(saved()).toMatchObject({ utm_source: null, utm_medium: null, utm_campaign: null, landing_page: "/sell" });
+  });
+
+  test("Facebook stays the last touch, normalized, whatever the first touch was", async () => {
+    db = fakeSupabase({ funnel_leads: [], tracking_events: [] }, { unique: LEAD_TABLES });
+    await send({
+      utm: { source: " Facebook ", medium: "PAID", campaign: "x".repeat(150) },
+      firstTouch: { referrerHost: "google.com", landingPath: "/sell", at: daysAgo(3) },
+    });
+    expect(saved()).toMatchObject({ utm_source: "facebook", utm_medium: "paid", utm_campaign: "x".repeat(100) });
+  });
+
+  test("survives a Safari cookie expiry: the visitor's earliest event is the first touch", async () => {
+    db = fakeSupabase(
+      {
+        funnel_leads: [],
+        tracking_events: [
+          // Past the 90 days: not a first touch any more.
+          { visitor_id: VISITOR, event: "page_view", path: "/old", referrer: "https://bing.com/", properties: null, created_at: daysAgo(120) },
+          { visitor_id: VISITOR, event: "page_view", path: "/sell?address=1%20Main&utm_source=Google&utm_medium=cpc", referrer: "https://www.google.com/", properties: null, created_at: daysAgo(20) },
+          { visitor_id: VISITOR, event: "page_view", path: "/contact", referrer: "http://localhost:3000/sell", properties: null, created_at: daysAgo(19) },
+          { visitor_id: "someone-else-0001", event: "page_view", path: "/buy", referrer: null, properties: null, created_at: daysAgo(60) },
+          { visitor_id: VISITOR, event: "cta_click", path: "/", referrer: null, properties: null, created_at: daysAgo(30) },
+        ],
+      },
+      { unique: LEAD_TABLES },
+    );
+    // The cookie Safari cut short was written again on a later visit.
+    await send({ firstTouch: { landingPath: "/contact", at: daysAgo(2) } });
+    expect(firstTouchOf()).toEqual({
+      referrerHost: "google.com",
+      landingPath: "/sell?utm_source=google&utm_medium=cpc",
+      utm: { source: "google", medium: "cpc" },
+      at: daysAgo(20),
+      from: "event",
+    });
+  });
+
+  test("with no cookie at all, the event alone is the first touch; a short link scan counts", async () => {
+    db = fakeSupabase(
+      {
+        funnel_leads: [],
+        tracking_events: [
+          { visitor_id: VISITOR, event: "campaign_landing", path: "/n/sign-014", referrer: null, properties: { kind: "print", utm_source: "sign", utm_medium: "print", utm_campaign: "yard-sell", utm_content: "sign-014", token: "sign-014" }, created_at: daysAgo(10) },
+        ],
+      },
+      { unique: LEAD_TABLES },
+    );
+    await send({});
+    expect(firstTouchOf()).toEqual({
+      landingPath: "/n/sign-014",
+      utm: { source: "sign", medium: "print", campaign: "yard-sell", content: "sign-014" },
+      at: daysAgo(10),
+      from: "event",
+    });
+  });
+
+  test("a cookie older than the first event on record wins", async () => {
+    db = fakeSupabase(
+      { funnel_leads: [], tracking_events: [{ visitor_id: VISITOR, event: "page_view", path: "/buy", referrer: null, properties: null, created_at: daysAgo(5) }] },
+      { unique: LEAD_TABLES },
+    );
+    await send({ firstTouch: { referrerHost: "google.com", landingPath: "/sell", at: daysAgo(40) } });
+    expect(firstTouchOf()).toMatchObject({ landingPath: "/sell", from: "cookie" });
+  });
+
+  test("a malformed first touch is dropped, never a reason to refuse the lead", async () => {
+    db = fakeSupabase({ funnel_leads: [], tracking_events: [] }, { unique: LEAD_TABLES });
+    const res = await send({ firstTouch: { landingPath: 42, at: "yesterday" } });
+    expect(res.status).toBe(200);
+    expect(firstTouchOf()).toBeNull();
+  });
+
+  test("a failed event lookup falls back to the cookie", async () => {
+    db = fakeSupabase({ funnel_leads: [] }, { unique: LEAD_TABLES, failTables: ["tracking_events"] });
+    await send({ firstTouch: { landingPath: "/sell", at: daysAgo(1) } });
+    expect(firstTouchOf()).toMatchObject({ landingPath: "/sell", from: "cookie" });
+  });
+
+  test("the landing page keeps no typed address, lat or lng", async () => {
+    db = fakeSupabase({ funnel_leads: [], tracking_events: [] }, { unique: LEAD_TABLES });
+    await send({
+      landingPage: "https://anthonystolp.com/home-value?address=123%20Main%20St&lat=43.29&lng=-87.98&utm_source=niche",
+      firstTouch: { landingPath: "/home-value?address=123%20Main%20St&lat=43.29&lng=-87.98", at: daysAgo(1) },
+    });
+    expect(saved().landing_page).toBe("/home-value?utm_source=niche");
+    expect(firstTouchOf()).toMatchObject({ landingPath: "/home-value" });
+    expect(JSON.stringify(saved())).not.toMatch(/address=|lat=|lng=|Main%20St/);
+  });
+});
